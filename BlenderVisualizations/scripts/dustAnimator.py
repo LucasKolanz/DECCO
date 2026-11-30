@@ -7,6 +7,7 @@ from math import *
 import fnmatch
 import os
 import re
+import json
 
 import sys
 sys.path.append('/home/kolanzl/.local/lib/python3.11/site-packages')
@@ -22,6 +23,13 @@ sys.path.append('/home/kolanzl/.local/lib/python3.11/site-packages')
 # ## sys.path.append("/home/kolanzl/Desktop/SpaceLab/")
 # import utils as u
 
+
+def get_input_json(path):
+    with open(path+"input.json",'r') as fp:
+        return json.load(fp)
+
+def get_box_size(path):
+    return get_input_json(path)["boxDims"]
 
 def unwrap_periodic_positions(positions, box_size, box_min=None, recenter=True):
     """
@@ -307,9 +315,9 @@ path = '/mnt/49f170a6-c9bd-4bab-8e52-05b43b248577/SpaceLab_data/jobsNovus/constr
 path = '/mnt/49f170a6-c9bd-4bab-8e52-05b43b248577/SpaceLab_data/jobs/JKRTestest_0/'
 path = '/mnt/49f170a6-c9bd-4bab-8e52-05b43b248577/SpaceLab_data/jobs/spinTest0/N_3/T_3/'
 path = '/mnt/49f170a6-c9bd-4bab-8e52-05b43b248577/SpaceLab_data/jobs/WELDTEST_1/M_10/N_30/T_1000/'
-path = '/home/kolanzl/Desktop/Visualize/V3/'
-path = '/mnt/49f170a6-c9bd-4bab-8e52-05b43b248577/SpaceLab_branch/SpaceLab_data/jobs/bigbox_5/N_1000/B_3.000e-03/T_3/'
-path = '/mnt/49f170a6-c9bd-4bab-8e52-05b43b248577/SpaceLab_data/jobs/weldVerificationCollision_6/'
+path = '/mnt/49f170a6-c9bd-4bab-8e52-05b43b248577/SpaceLab_data/jobs/REBAPAWELD_0/M_150/N_300/T_1000/'
+path = '/home/pi/kolanzl/DECCO_branch/DECCO_data/testJobs/bigboxVerificationPeriodic_0/N_100/B_3.000e-03/T_3/'
+path = '/home/kolanzl/Desktop/Visualize/V1/'
 #9,12,
 
 simStart = 300
@@ -359,8 +367,14 @@ pos,m,r = pos_m_r(simData,constants)
 
 if bigbox or "bigbox" in path:
     boxsize = value_from_directory("B",path)
-    for i,p in enumerate(pos):
-        pos[i] = unwrap_periodic_positions(p,boxsize)  
+    if boxsize == None:
+        boxsize = [float(i) for i in get_box_size(path).split(',')]
+    print(f"boxsize: {boxsize}")
+    if just_last_line:
+        for i,p in enumerate(pos):
+            pos[i] = unwrap_periodic_positions(p,boxsize)  
+
+# print(pos)
 
 
 sphereSet = []
@@ -442,7 +456,7 @@ for i,sim in enumerate(sims):
         show_steps = list(range(startline,endline,stepline))
     for step in show_steps:
         if step%stepSkip == 0:
-            print("step: ",step) 
+            # print("step: ",step) 
             nan_data = (np.isnan(simData[step][0 + properties*0]) or np.isnan(simData[step][1 + properties*0]) or np.isnan(simData[step][2 + properties*0]))
             if not nan_data:
                 if step % steps / 10 == 0:
