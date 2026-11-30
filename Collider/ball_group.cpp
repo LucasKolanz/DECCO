@@ -4521,9 +4521,6 @@ void Ball_group::group_w_from_monomer()
 //Sums forces/torques of each group based on monomer forces/torques. 
 void Ball_group::group_accs_from_monomer(int step)
 {
-    // std::cerr<<"GROUP ACCS FROM MONOMER: "<<std::endl;
-    // std::cerr<<"attrs.num_particles: "<<attrs.num_particles<<std::endl;
-    // std::cerr<<"attrs.num_groups: "<<attrs.num_groups<<std::endl;
     for (int currgroup = 0; currgroup < attrs.num_groups; ++currgroup)
     {
         vec3 group_force_world = {0,0,0};
@@ -4542,12 +4539,10 @@ void Ball_group::group_accs_from_monomer(int step)
                 group_force_world += acc[Ball]*m[Ball];
                 //Make sure to include monomer friction torque (second term)
                 group_torque_world += rho_world.cross(acc[Ball]*m[Ball]) + aacc[Ball]*moi[Ball];
-                // g_mass += m[Ball];
             }
         }
 
 
-        // group_acc[currgroup] = group_force_world/g_mass;
         group_acc[currgroup] = group_force_world/group_mass[currgroup];
 
         // mat3 moi = calc_group_moi_world(currgroup, group_pos[currgroup]);//world
@@ -4558,18 +4553,15 @@ void Ball_group::group_accs_from_monomer(int step)
         //Do this calculation in local frame and convert final answer back to world
         //Iw
         vec3 Iw = matTimesVec(moi,omega_local);//local
-        // vec3 Iw = matTimesVec(moi,group_w[currgroup]);//world
         //w cross (Iw)
         vec3 wcrossIw = omega_local.cross(Iw);//local
-        // vec3 wcrossIw = group_w[currgroup].cross(Iw);//world
 
         mat3 moi_inverse = group_moi_inv_body[currgroup];
 
         vec3 tot_torque = group_torque_local - wcrossIw;//local
-        // vec3 tot_torque = group_torque_world - wcrossIw;//world
 
         group_aacc[currgroup] = group_q[currgroup].localToWorld(matTimesVec(moi_inverse,tot_torque));//local (change back to local)
-        // group_aacc[currgroup] = matTimesVec(moi_inverse,tot_torque);//world
+
 
         if (group_acc[currgroup][0] != group_acc[currgroup][0] || group_aacc[currgroup][0] != group_aacc[currgroup][0])
         {
@@ -4984,14 +4976,6 @@ void Ball_group::sim_one_step(int step,bool write_step)
         // Newton's equal and opposite forces applied to acceleration of each ball:
         acc[A] += totalForceOnA / m[A];
         acc[B] -= totalForceOnA / m[B];        
-        if (A == 2 && B == 2)
-        {
-            std::cerr<<totalForceOnA<<std::endl;
-        }
-        if (A == 2 && B == 2)
-        {
-            std::cerr<<m[A]<<std::endl;
-        }
 
 
         // So last distance can be known for COR:
