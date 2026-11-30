@@ -488,7 +488,7 @@ def main():
         data_folders = []
         # data_folders += [path + 'jobs/DBAPA_*']
         # data_folders += [path + 'jobs/CBAPA_*']
-        data_folders += [path + 'jobs/BAPAWELD_*']
+        data_folders += [path + 'jobs/REBAPAWELD_*']
         # data_folders += [path + 'jobs/BAPA_*']
         # data_folders += [path + 'jobsCosine/lognorm_*/N_300/T_1000/']
         # data_folders += ["/mnt/49f170a6-c9bd-4bab-8e52-05b43b248577/SpaceLab_branch/SpaceLab_data/" + 'jobs/bigbox_*']
@@ -687,7 +687,7 @@ def add_fractal_dimension_to_all(root):
 
 if __name__ == '__main__':
 
-    # for run in ["BAPA","CBAPA","BAPAWELD","DBAPA"]:
+    # for run in ["BAPA","CBAPA","REBAPAWELD","DBAPA"]:
     #     for folder in Path(Path(path) / Path("jobs")).glob(f"{run}_*"):
     #         add_fractal_dimension_to_all(folder)
 
