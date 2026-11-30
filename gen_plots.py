@@ -73,6 +73,13 @@ DATASET_INFO = {
         "linestyle": '-',
         "marker": '*',
     },
+    "REBAPAWELD": {
+        "sweep": M_VALUES,
+        "label": r"Welded const. agg. size (wCAS) $N=300$",
+        "color_index": 2,
+        "linestyle": '-',
+        "marker": '*',
+    },
     "DBAPA": {
         "sweep": C_VALUES,
         "label": r"Const. frag. size (CFS) $M=20$",
@@ -103,7 +110,7 @@ def get_m_n(dataset, sweep_value):
         return 20, 20 * sweep_value
     if dataset == "CBAPA":              # sweep value is M, with C=30
         return sweep_value, 30 * sweep_value
-    if dataset in ("BAPA", "BAPAWELD"):  # sweep value is M, with N=300
+    if dataset in ("BAPA", "BAPAWELD", "REBAPAWELD"):  # sweep value is M, with N=300
         return sweep_value, 300
     raise ValueError(f"Unknown dataset: {dataset!r}")
 
@@ -330,7 +337,7 @@ def summarize_dataset(raw):
     count = np.count_nonzero(~np.isnan(raw), axis=1)
     err = np.divide(std, np.sqrt(count),
                     out=np.full_like(std, np.nan), where=(count > 0))
-    return {"avg": mean, "std": std, "num": count, "err": err}
+    return {"avg": mean, "std": std, "num": count, "err": err, "raw":raw}
 
 
 def get_plot_x(dataset, x_axis):
@@ -439,8 +446,8 @@ def plot_bapa_comparison(dataset_names, x_axis, output_filename, *,
         ax.set_ylabel(label_from_header(header))
         ax.set_xscale("log")
         ax.grid(alpha=0.25)
-        ax.text(0.02, 0.04, f"({chr(97 + ax_order[h_i])})",
-                transform=ax.transAxes, ha="left", va="bottom")
+        ax.text(0.02, 0.96, f"({chr(97 + ax_order[h_i])})",
+                transform=ax.transAxes, ha="left", va="top")
 
     xlabels = {
         "M": r"Monomers in projectile $M$",
@@ -481,7 +488,7 @@ def gen_BAPA_plots(show_plots=True, save_plots=False, include_totals=False,
                    permutation_pair=_UNSET, seed=PERMUTATION_SEED,
                    xlimits=None, usetex=True):
     return plot_bapa_comparison(
-        ("BAPA", "CBAPA", "BAPAWELD"), "M", "all_metrics_vs_M.png",
+        ("BAPA", "CBAPA", "REBAPAWELD"), "M", "all_metrics_vs_M.png",
         show_plots=show_plots, save_plots=save_plots,
         include_totals=include_totals, data_file=data_file,
         permutation_pairs=permutation_pairs,
@@ -858,6 +865,602 @@ def gen_agg_im_plot_BAPA(show_plots=True,save_plots=False):
         plt.savefig(path + f'data/figures/ColoredFraggComp_{job_group}.png',dpi=600)
     if show_plots:
         plt.show()
+
+#This one puts wCAS up with CAS
+# def gen_agg_im_plot_paper2(show_plots=True, save_plots=False):
+#     import os
+#     import json
+#     import glob as g
+#     import math
+#     import numpy as np
+#     import matplotlib.pyplot as plt
+#     from matplotlib.patches import Rectangle
+#     from PIL import Image
+
+#     relative_path = ""
+#     relative_path = '/'.join(__file__.split('/')[:-1]) + '/' + relative_path
+#     project_path = os.path.abspath(relative_path) + '/'
+
+#     plt.rcdefaults()
+#     plt.rcParams['font.size'] = 30
+#     plt.rcParams.update({
+#         # 'font.size': 18,
+#         'text.usetex': True,
+#         'text.latex.preamble': r'\usepackage{amsmath} \usepackage{bm}'
+#     })
+
+#     with open(project_path + "default_files/default_input.json", 'r') as fp:
+#         input_json = json.load(fp)
+
+#     path = input_json["data_directory"]
+#     image_path = path + "data/figures/aggRenders/"
+
+#     temps = [1000]
+#     C = 30
+#     M_sp = 20
+
+#     # -----------------------------
+#     # Spacing controls
+#     # -----------------------------
+#     between_group_hspace = -0.3
+#     within_group_hspace = -0.2
+#     within_row_wspace = 0.0
+
+#     # Paired CAS/wCAS image positions within a single CAS cell.
+#     # Each tuple is (left, bottom, width, height) in axes coordinates.
+#     # Adjust these to shift wCAS relative to its CAS counterpart.
+#     cas_pair_rect = [0.13, 0.24, 0.52, 0.65]
+#     wcas_pair_rect = [0.45, 0.06, 0.52, 0.65]
+#     wcas_X = {3, 15, 100}
+
+#     # -----------------------------
+#     # Default box settings
+#     # -----------------------------
+#     default_box = {
+#         "x0": 0.02,
+#         "y0": 0.02,
+#         "width": 0.97,
+#         "height": 0.97,
+#         "label_x": -0.035,
+#         "label_y": 0.50,
+#         "linewidth": 1.5,
+#     }
+
+#     simulation_groups = [
+#         {
+#             "job_group": "BAPA",
+#             "title": "\\textbf{CAS / wCAS}\n$N=300$",
+#             "X": [3, 5, 10, 15, 20, 30, 50, 60, 75, 100, 150],
+#             "ncols": 6,
+#             "box": default_box,
+#         },
+#         {
+#             "job_group": "CBAPA",
+#             "title": "\\textbf{CNP}\n$C=30$",
+#             "X": [3, 5, 10, 15, 20, 30, 50, 60, 100],
+#             "ncols": 4,
+#             "box": default_box,
+#         },
+#         {
+#             "job_group": "DBAPA",
+#             "title": "\\textbf{CFS}\n$M=20$",
+#             "X": [1, 2, 3, 4, 5, 6, 10, 15, 20, 30, 60],
+#             "ncols": 5,
+#             "box": default_box,
+#         },
+#     ]
+
+#     def get_box_settings(group_box, default_box):
+#         box = default_box.copy()
+
+#         if group_box is not None:
+#             box.update(group_box)
+
+#         return box
+
+#     def get_image_path_and_label(job_group, x, t, C):
+#         """
+#         Return the image path and label for one aggregate image.
+#         """
+#         if job_group == "CBAPA":
+#             m = x
+#             c = C
+#             n = m * c
+#             xlab = "M"
+
+#         elif job_group == "DBAPA":
+#             c = x
+#             m = M_sp
+#             n = m * c
+#             xlab = "C"
+
+#         else:
+#             m = x
+#             n = 300
+#             xlab = "M"
+
+#         glob_me = (
+#             image_path
+#             + f"paper2/ColoredFragg-{job_group}_a-*_M-{m}_N-{n}_T-{t}.png"
+#         )
+
+#         glob_ret = g.glob(glob_me)
+
+#         if len(glob_ret) == 0:
+#             print(f"Missing image: {glob_me}")
+#             return None, None
+
+#         return glob_ret[0], f"{xlab}={x}"
+
+#     def get_crop_from_white_trim(image_path_i, white_thresh=245, pad=2):
+#         """
+#         Return tight crop coords around non-white pixels.
+
+#         Coords are PIL-style:
+#             [x0, y0, x1, y1]
+
+#         where x1 and y1 are exclusive.
+#         """
+#         img = Image.open(image_path_i).convert("RGB")
+#         arr = np.array(img)
+
+#         nonwhite = np.any(arr < white_thresh, axis=2)
+
+#         if not np.any(nonwhite):
+#             return [0, 0, arr.shape[1], arr.shape[0]]
+
+#         ys, xs = np.where(nonwhite)
+
+#         x0 = max(0, xs.min() - pad)
+#         y0 = max(0, ys.min() - pad)
+#         x1 = min(arr.shape[1], xs.max() + pad + 1)
+#         y1 = min(arr.shape[0], ys.max() + pad + 1)
+
+#         return [x0, y0, x1, y1]
+
+#     def get_centered_common_crop(image_paths, white_thresh=245, pad=2):
+#         """
+#         Find one crop box for all images.
+
+#         Important:
+#         This crop is centered on the original image center, not centered on
+#         the union of non-white pixels. This preserves the original centering
+#         of every aggregate and keeps relative aggregate sizes meaningful.
+#         """
+#         if len(image_paths) == 0:
+#             raise RuntimeError("No image paths were found. Cannot compute crop.")
+
+#         max_half_width = 0.0
+#         max_half_height = 0.0
+
+#         image_width = None
+#         image_height = None
+
+#         for image_path_i in image_paths:
+#             img = Image.open(image_path_i).convert("RGB")
+#             arr = np.array(img)
+
+#             h, w = arr.shape[:2]
+
+#             if image_width is None:
+#                 image_width = w
+#                 image_height = h
+#             else:
+#                 if w != image_width or h != image_height:
+#                     raise ValueError(
+#                         "Images are not all the same original size. "
+#                         "A single common crop is only safe if they all have "
+#                         "the same width and height."
+#                     )
+
+#             cx = w / 2.0
+#             cy = h / 2.0
+
+#             crop_coords = get_crop_from_white_trim(
+#                 image_path_i,
+#                 white_thresh=white_thresh,
+#                 pad=pad
+#             )
+
+#             x0, y0, x1, y1 = crop_coords
+
+#             max_half_width = max(
+#                 max_half_width,
+#                 cx - x0,
+#                 x1 - cx
+#             )
+
+#             max_half_height = max(
+#                 max_half_height,
+#                 cy - y0,
+#                 y1 - cy
+#             )
+
+#         x0_common = int(np.floor(image_width / 2.0 - max_half_width))
+#         x1_common = int(np.ceil(image_width / 2.0 + max_half_width))
+#         y0_common = int(np.floor(image_height / 2.0 - max_half_height))
+#         y1_common = int(np.ceil(image_height / 2.0 + max_half_height))
+
+#         # Keep crop inside the original image.
+#         x0_common = max(0, x0_common)
+#         y0_common = max(0, y0_common)
+#         x1_common = min(image_width, x1_common)
+#         y1_common = min(image_height, y1_common)
+
+#         return [x0_common, y0_common, x1_common, y1_common]
+
+#     def load_and_crop(image_path_i, crop_coords):
+#         """
+#         Load one image and crop it using common crop coords.
+#         """
+#         img = Image.open(image_path_i).convert("RGB")
+
+#         crop_coords = [int(v) for v in crop_coords]
+#         return img.crop(tuple(crop_coords))
+
+#     def load_images_from_paths(image_full_paths, labels, crop_coords):
+#         images = []
+#         cmaps = []
+
+#         for image_path_i in image_full_paths:
+#             im = load_and_crop(image_path_i, crop_coords)
+#             image_array = np.array(im)
+
+#             if image_array.ndim == 2:
+#                 cmaps.append("gray")
+#             else:
+#                 cmaps.append(None)
+
+#             images.append(im)
+
+#         return images, cmaps, labels
+
+#     # -----------------------------
+#     # First collect image paths and labels
+#     # -----------------------------
+#     all_image_paths = []
+#     group_path_data = []
+
+#     for group in simulation_groups:
+#         image_full_paths = []
+#         wcas_image_full_paths = []
+#         labels = []
+
+#         for t in temps:
+#             for x in group["X"]:
+#                 image, label = get_image_path_and_label(
+#                     group["job_group"],
+#                     x,
+#                     t,
+#                     C
+#                 )
+
+#                 if image is None:
+#                     continue
+
+#                 image_full_paths.append(image)
+#                 labels.append(label)
+#                 all_image_paths.append(image)
+
+#                 # Each wCAS image is associated with its matching CAS M.
+#                 # The list stays aligned with the CAS images; no extra
+#                 # group rows or columns are introduced.
+#                 wcas_image = None
+#                 if group["job_group"] == "BAPA" and x in wcas_X:
+#                     wcas_image, _ = get_image_path_and_label(
+#                         "BAPAWELD", x, t, C
+#                     )
+#                     if wcas_image is not None:
+#                         all_image_paths.append(wcas_image)
+#                 wcas_image_full_paths.append(wcas_image)
+
+#         group_path_data.append({
+#             "group": group,
+#             "image_full_paths": image_full_paths,
+#             "wcas_image_full_paths": wcas_image_full_paths,
+#             "labels": labels,
+#         })
+
+#     # -----------------------------
+#     # One centered common crop for all images
+#     # -----------------------------
+#     common_crop_coords = get_centered_common_crop(all_image_paths)
+
+#     print("Common crop coords:", common_crop_coords)
+
+#     # -----------------------------
+#     # Load all images and compute layout
+#     # -----------------------------
+#     group_data = []
+#     max_cols = 0
+
+#     for item in group_path_data:
+#         group = item["group"]
+#         image_full_paths = item["image_full_paths"]
+#         labels = item["labels"]
+
+#         images, cmaps, labels = load_images_from_paths(
+#             image_full_paths,
+#             labels,
+#             common_crop_coords
+#         )
+
+#         # Apply the same centered crop to wCAS and all other series so
+#         # the paired aggregates preserve their relative size.
+#         wcas_images = [
+#             load_and_crop(p, common_crop_coords) if p is not None else None
+#             for p in item["wcas_image_full_paths"]
+#         ]
+
+#         nimgs = len(images)
+#         ncols = group["ncols"]
+
+#         if nimgs == 0:
+#             print(f"No images found for group {group['title']}")
+#             nrows_group = 1
+#         else:
+#             nrows_group = math.ceil(nimgs / ncols)
+
+#         box = get_box_settings(group.get("box", None), default_box)
+
+#         group_data.append({
+#             "title": group["title"],
+#             "images": images,
+#             "wcas_images": wcas_images,
+#             "cmaps": cmaps,
+#             "labels": labels,
+#             "ncols": ncols,
+#             "nrows_group": nrows_group,
+#             "box": box,
+#         })
+
+#         max_cols = max(max_cols, ncols)
+
+#     # -----------------------------
+#     # Figure layout
+#     # -----------------------------
+#     constant = 1.5
+#     total_group_rows = sum(data["nrows_group"] for data in group_data)
+
+#     fig_width = constant * 1.6 * max_cols
+#     fig_height = constant * 1.6 * total_group_rows
+
+#     fig = plt.figure(figsize=(fig_width, fig_height))
+
+#     # Explicit spacer rows make the vertical gaps equal even when
+#     # group heights are different.
+#     group_height_ratios = [data["nrows_group"] for data in group_data]
+
+#     spacer_height = 0.04  # tune this instead of between_group_hspace
+    
+
+#     outer_height_ratios = []
+#     for i, ratio in enumerate(group_height_ratios):
+#         outer_height_ratios.append(ratio)
+
+#         # Add a spacer row after every group except the last.
+#         if i < len(group_height_ratios) - 1:
+#             outer_height_ratios.append(spacer_height)
+
+#     outer_grid = fig.add_gridspec(
+#         nrows=len(outer_height_ratios),
+#         ncols=1,
+#         height_ratios=outer_height_ratios,
+#         hspace=0.0
+#     )
+
+#     # Make room on the left for group names.
+#     fig.subplots_adjust(
+#         left=0.08,
+#         right=0.995,
+#         top=0.98,
+#         bottom=0.02
+#     )
+#     # fig.subplots_adjust(
+#     #     left=0.14,
+#     #     right=0.98,
+#     #     top=0.98,
+#     #     bottom=0.02
+#     # )
+
+#     axes = []
+#     group_box_axes = []
+
+#     # -----------------------------
+#     # Plot each group
+#     # -----------------------------
+#     label_y_offset = [[-0.1, -0.1], [-0.1, 0.05], [-0.1, -0.1]]
+#     group_y_shift = [-0.01, 0.005, -0.01]
+#     for group_i, data in enumerate(group_data):
+#         grid_row = 2 * group_i
+#         images = data["images"]
+#         wcas_images = data["wcas_images"]
+#         cmaps = data["cmaps"]
+#         labels = data["labels"]
+#         ncols = data["ncols"]
+#         nrows_group = data["nrows_group"]
+#         title = data["title"]
+#         box = data["box"]
+
+#         group_axes = []
+
+
+#         # -------------------------------------------------
+#         # Background axes for this whole group.
+#         # The rectangle and group label are drawn on this.
+#         # -------------------------------------------------
+#         box_ax = fig.add_subplot(outer_grid[grid_row, 0])
+#         box_ax.set_zorder(100)
+#         box_ax.patch.set_alpha(0.0)
+#         box_ax.set_xticks([])
+#         box_ax.set_yticks([])
+#         box_ax.set_frame_on(False)
+
+
+#         box_ax.add_patch(
+#             Rectangle(
+#                 (box["x0"], box["y0"]),
+#                 box["width"],
+#                 box["height"],
+#                 transform=box_ax.transAxes,
+#                 fill=False,
+#                 edgecolor="black",
+#                 linewidth=box["linewidth"],
+#                 clip_on=False,
+#                 zorder=1
+#             )
+#         )
+
+#         box_ax.text(
+#             box["label_x"],
+#             box["label_y"],
+#             title,
+#             transform=box_ax.transAxes,
+#             ha="center",
+#             va="center",
+#             fontsize=24,
+#             rotation=90,
+#             clip_on=False
+#         )
+
+#         group_box_axes.append(box_ax)
+
+#         # -------------------------------------------------
+#         # Subgrid inside this group.
+#         # This controls row spacing within the group.
+#         # -------------------------------------------------
+#         # First make a padded image area inside the group box.
+#         # Increasing image_top_pad shifts the image rows downward. 
+#         image_area_grid = outer_grid[grid_row, 0].subgridspec(
+#             nrows=3,
+#             ncols=1,
+#             height_ratios=[
+#                 0,
+#                 1.0,
+#                 0
+#             ],
+#             hspace=0.0
+#         )
+
+#         # Then put the actual image rows only in the middle area.
+#         group_grid = image_area_grid[1, 0].subgridspec(
+#             nrows=nrows_group,
+#             ncols=1,
+#             hspace=within_group_hspace
+#         )
+
+#         for local_row in range(nrows_group):
+#             start_idx = local_row * ncols
+#             end_idx = min(start_idx + ncols, len(images))
+
+#             row_images = images[start_idx:end_idx]
+#             row_wcas_images = wcas_images[start_idx:end_idx]
+#             row_cmaps = cmaps[start_idx:end_idx]
+#             row_labels = labels[start_idx:end_idx]
+
+#             n_this_row = len(row_images)
+
+#             if n_this_row == 0:
+#                 continue
+
+#             # Each row has the same total possible width.
+#             # Incomplete rows are centered.
+#             inner_grid = group_grid[local_row, 0].subgridspec(
+#                 nrows=1,
+#                 ncols=2 * max_cols,
+#                 wspace=within_row_wspace
+#             )
+
+#             # Center row in half-image increments.
+#             start_col = max_cols - n_this_row
+
+#             for j, im in enumerate(row_images):
+#                 col0 = start_col + 2 * j
+#                 col1 = col0 + 2
+
+#                 ax = fig.add_subplot(inner_grid[0, col0:col1])
+#                 image_y_shift = group_y_shift[group_i]
+
+#                 pos = ax.get_position()
+#                 ax.set_position([
+#                     pos.x0,
+#                     pos.y0 + image_y_shift,
+#                     pos.width,
+#                     pos.height
+#                 ])
+#                 ax.set_zorder(2)
+
+#                 ax.set_aspect("equal", adjustable="box")
+#                 ax.set_anchor("C")
+#                 ax.axis("off")
+
+#                 wcas_im = row_wcas_images[j]
+#                 if wcas_im is None:
+#                     # Original appearance for all unpaired images.
+#                     ax.imshow(im, cmap=row_cmaps[j])
+#                 else:
+#                     # Both insets use the same dimensions, so CAS and
+#                     # wCAS are rendered at the same scale as each other.
+#                     cas_ax = ax.inset_axes(cas_pair_rect)
+#                     cas_ax.imshow(im, cmap=row_cmaps[j])
+#                     cas_ax.axis("off")
+
+#                     wcas_ax = ax.inset_axes(wcas_pair_rect)
+#                     wcas_ax.patch.set_alpha(0)
+
+#                     # Make wCAS's white background transparent to avoid
+#                     # covering any overlapping portion of CAS.
+#                     rgb = np.asarray(wcas_im.convert("RGB"))
+#                     alpha = np.where(np.all(rgb >= 245, axis=2), 0, 255)
+#                     rgba = np.dstack((rgb, alpha)).astype(np.uint8)
+#                     wcas_ax.imshow(rgba)
+#                     wcas_ax.axis("off")
+#                     wcas_ax.text(
+#                         0.5, 1.03, r"\textbf{wCAS}",
+#                         transform=wcas_ax.transAxes,
+#                         ha="center", va="bottom", fontsize=10,
+#                         clip_on=False
+#                     )
+
+#                     # Labels on the parent axes can be hidden behind inset
+#                     # axes, so label the CAS inset itself instead.
+#                     cas_ax.text(
+#                         0.5, 1.03, row_labels[j],
+#                         transform=cas_ax.transAxes,
+#                         ha="center", va="bottom", fontsize=14,
+#                         clip_on=False
+#                     )
+
+#                 if wcas_im is None:
+#                     # Some groups have more rows than custom offsets.
+#                     offset_list = label_y_offset[group_i]
+#                     label_offset = offset_list[min(local_row, len(offset_list) - 1)]
+#                     ax.text(
+#                         0.5,
+#                         0.98 + label_offset,
+#                         row_labels[j],
+#                         transform=ax.transAxes,
+#                         ha="center",
+#                         va="top",
+#                         fontsize=14
+#                     )
+
+#                 group_axes.append(ax)
+
+#         axes.append(group_axes)
+
+#     if save_plots:
+#         plt.savefig(
+#             path + "data/figures/ColoredFraggComp_all_groups.png",
+#             dpi=600,
+#             bbox_inches="tight",
+#             pad_inches=0.05
+#         )
+
+#     if show_plots:
+#         plt.show()
+
+#     return fig, axes
 
 def gen_agg_im_plot_paper2(show_plots=True, save_plots=False):
     import os
@@ -2540,6 +3143,9 @@ def gen_BAPA_plots_images(show_plots=True,save_plots=False,include_totals=False,
     import glob as g
     from PIL import Image
     from matplotlib.lines import Line2D
+    from matplotlib.legend_handler import HandlerBase
+    from matplotlib.offsetbox import OffsetImage, AnnotationBbox
+    from matplotlib.container import ErrorbarContainer
 
     image_zoom = 0.02
 
@@ -2551,7 +3157,7 @@ def gen_BAPA_plots_images(show_plots=True,save_plots=False,include_totals=False,
     relax = False
 
     # job_name = ["DBAPA"]
-    job_name = ["BAPA","BAPAWELD","CBAPA","DBAPA"]
+    job_name = ["BAPA","REBAPAWELD","CBAPA","DBAPA"]
     data_prefolders = [path + f'jobs/{name}_' for name in job_name]
 
 
@@ -2634,7 +3240,7 @@ def gen_BAPA_plots_images(show_plots=True,save_plots=False,include_totals=False,
     headers = requested_data_headers
     seed = PERMUTATION_SEED
 
-    names_to_load = ["BAPA","CBAPA","DBAPA","BAPAWELD"]
+    names_to_load = ["BAPA","CBAPA","DBAPA","REBAPAWELD"]
     for first, second in pairs:
         for name, _ in (first, second):
             if name not in names_to_load:
@@ -2652,7 +3258,7 @@ def gen_BAPA_plots_images(show_plots=True,save_plots=False,include_totals=False,
     BAPA_summary = stats["BAPA"]
     CBAPA_summary = stats["CBAPA"]
     DBAPA_summary = stats["DBAPA"]
-    BAPAWELD_summary = stats["BAPAWELD"]
+    BAPAWELD_summary = stats["REBAPAWELD"]
 
 
     print("======================Starting combined BAPA figures======================")
@@ -2673,7 +3279,7 @@ def gen_BAPA_plots_images(show_plots=True,save_plots=False,include_totals=False,
             "xlabel": "Monomers in fragment $M$",
             "xdata": M,
             "legend_label": "$N=300$",
-            "legend_loc": [0.5,0.3],
+            "legend_loc": [0.5,0.40],
         },
         {
             "avg": BAPAWELD_summary["avg"],
@@ -2684,7 +3290,7 @@ def gen_BAPA_plots_images(show_plots=True,save_plots=False,include_totals=False,
             "xlabel": "Monomers in fragment $M$",
             "xdata": M,
             "legend_label": "$N=300$",
-            "legend_loc": [0.5,0.3],
+            "legend_loc": [0.5,0.4],
         },
         {
             "avg": CBAPA_summary["avg"][:,:8,:],
@@ -2896,7 +3502,129 @@ def gen_BAPA_plots_images(show_plots=True,save_plots=False,include_totals=False,
                 va='bottom'
             )
 
+        class HandlerImage(HandlerBase):
+            def __init__(self, image_path, **kwargs):
+                super().__init__(**kwargs)
+                self.image_path = image_path
+
+            def create_artists(self, legend, orig_handle,
+                               xdescent, ydescent, width, height,
+                               fontsize, trans):
+                image = Image.open(self.image_path).convert("RGBA")
+                image = np.asarray(image)
+
+                artist = OffsetImage(image, zoom=2.0*height / image.shape[0])
+                artist = AnnotationBbox(
+                    artist,
+                    (width / 2 - xdescent, height / 2 - ydescent),
+                    xycoords=trans,
+                    frameon=False
+                )
+                return [artist]
+
+        from matplotlib.legend_handler import HandlerErrorbar
+        if d_i == 1:
+
+            # Use an aggregate image from the CAS dataset
+            cas_image = BAPA_image_paths[0, 5, 0]
+
+            image_handle = Line2D([], [], linestyle="None")
+
+            # Dummy error-bar artist for the wCAS legend entry
+            error_handle = ax.errorbar(
+                [], [], yerr=[0.01],
+                color=colors[2],
+                marker="*",
+                linestyle="None",
+                linewidth=1.0,
+                capsize=2,
+                alpha=0.6
+            )
+
+            legend = ax.legend(
+                [image_handle, error_handle],
+                ["CAS aggregates", "wCAS aggregates"],
+                handler_map={
+                    image_handle: HandlerImage(cas_image),
+                    ErrorbarContainer: HandlerErrorbar(xerr_size=0, yerr_size=0.7)
+                },
+                loc="lower center",
+                bbox_to_anchor=(0.5, -0.02),
+                fontsize=16,
+                markerscale=1.5,
+                handleheight=1.5,
+                labelspacing=0.6,
+                frameon=False
+            )
+            legend.set_zorder(-100)
+
+        elif d_i == 2:
+            # Use an aggregate image from the CAS dataset
+            cnp_image = CBAPA_image_paths[0, 7, 0]
+
+            image_handle = Line2D([], [], linestyle="None")
+
+            # Dummy error-bar artist for the wCAS legend entry
+            error_handle = ax.errorbar(
+                [], [], yerr=[0.01],
+                color=colors[2],
+                marker="*",
+                linestyle="None",
+                linewidth=1.0,
+                capsize=2,
+                alpha=0.6
+            )
+
+            legend = ax.legend(
+                [image_handle, error_handle],
+                ["CNP aggregates"],
+                handler_map={
+                    image_handle: HandlerImage(cnp_image),
+                    ErrorbarContainer: HandlerErrorbar(xerr_size=0, yerr_size=0.7)
+                },
+                loc="upper left",
+                bbox_to_anchor=(0.02, 0.98),
+                fontsize=16,
+                markerscale=1.5,
+                handleheight=1.5,
+                labelspacing=0.6,
+                frameon=False
+            )
+            legend.set_zorder(-100)
+        elif d_i == 3:
+            # Use an aggregate image from the CAS dataset
+            cfs_image = DBAPA_image_paths[0, 8, 0]
+
+            image_handle = Line2D([], [], linestyle="None")
+
+            # Dummy error-bar artist for the wCAS legend entry
+            error_handle = ax.errorbar(
+                [], [], yerr=[0.01],
+                color=colors[2],
+                marker="*",
+                linestyle="None",
+                linewidth=1.0,
+                capsize=2,
+                alpha=0.6
+            )
+
+            legend = ax.legend(
+                [image_handle, error_handle],
+                ["CFS aggregates"],
+                handler_map={
+                    image_handle: HandlerImage(cfs_image),
+                    ErrorbarContainer: HandlerErrorbar(xerr_size=0, yerr_size=0.7)
+                },
+                loc="upper left",
+                bbox_to_anchor=(0.02, 0.98),
+                fontsize=16,
+                markerscale=1.5,
+                handleheight=1.5,
+                labelspacing=0.6,
+                frameon=False
+            )
         
+            legend.set_zorder(-100)
 
         if save_plots and d_i != 0:
             if d_i == 1:
@@ -6961,12 +7689,12 @@ def gen_geometry_plot(show_plots=True,save_plots=False,include_totals=False):
 
     # bool_headers = [1,0,0,0,1,0,0,0,0,0]
     # requested_data_functions = [data_functions[i] for i in range(len(data_functions)) if bool_headers[i]]
-    requested_data_headers = ["c over a"]
+    requested_data_headers = ["a over c"]
 
     data_prefolders = []
 
     data_prefolders.append(path + 'jobs/BAPA_')
-    data_prefolders.append(path + 'jobs/BAPAWELD_')
+    data_prefolders.append(path + 'jobs/REBAPAWELD_')
     data_prefolders.append(path + 'jobs/CBAPA_')
     data_prefolders.append(path + 'jobs/SeqStickLognorm_')
     data_prefolders.append(path + 'jobs/DBAPA_')
@@ -7048,9 +7776,9 @@ def gen_geometry_plot(show_plots=True,save_plots=False,include_totals=False):
                         raw_data[h_i,a_i,n_i,m_i] = np.nan
                     else:
                         effective_radius = np.power(np.sum(np.power(radius,3)),1/3) 
-                        c,b,a = u.calc_equivalent_ellipsoid_principal_axes(effective_radius,pos,mass,radius,folder,write=False)
-                        raw_data[h_i,a_i,n_i,x_i,0] = b/a
-                        raw_data[h_i,a_i,n_i,x_i,1] = c/a
+                        a,b,c = u.calc_equivalent_ellipsoid_principal_axes(effective_radius,pos,mass,radius,folder,write=False)
+                        raw_data[h_i,a_i,n_i,x_i,0] = b/c
+                        raw_data[h_i,a_i,n_i,x_i,1] = a/c
         
                 else:
                     print(f"DNE: {folder}")
@@ -7110,6 +7838,8 @@ def gen_geometry_plot(show_plots=True,save_plots=False,include_totals=False):
     axes_order = [0,1,2,0,3]
 
     for d_i, data_prefolder in enumerate(data_prefolders):
+        if d_i == 3:
+            continue
 
         ax = axes[axes_order[d_i]]
         X = M
@@ -7252,8 +7982,8 @@ def gen_geometry_plot(show_plots=True,save_plots=False,include_totals=False):
         ax.legend(loc="upper left")
 
     # Shared axis labels
-    fig.supxlabel("b/a",x=0.54)
-    fig.supylabel("c/a",y=0.545)
+    fig.supxlabel("b/c",x=0.54)
+    fig.supylabel("a/c",y=0.545)
 
     plt.tight_layout()
 
@@ -7270,178 +8000,49 @@ def gen_geometry_plot(show_plots=True,save_plots=False,include_totals=False):
 
 
 def gen_BAPA_porosity_vs_asymmetry(show_plots=True,save_plots=False,include_totals=False,data_file="job_data.csv"):
-    with open(project_path+"default_files/default_input.json",'r') as fp:
-        input_json = json.load(fp)
-    
-    path = input_json["data_directory"]
-    bbpath = "/mnt/49f170a6-c9bd-4bab-8e52-05b43b248577/SpaceLab_branch/SpaceLab_data/"
+
+    path = get_data_directory()
+
+    relax = False
+
+    figure_folder = path / Path('data/figures/')
+
+    temps = [1000]
+    BAPA_M = [1,3,5,10,15,20,30,50,60,75,100,150,300]
+    CBAPA_M = [1,3,5,10,15,20,30,50,60]
+    DBAPA_C = [1,2,3,4,5,6,10,15,20,30]
+    BAPAWELD_M = [3,5,10,15,20,30,50,60,75,100,150]
 
 
-    attempts = [i for i in range(30)]
-    N = [300]
-    M = [1,3,5,10,15,20,30,50,60,75,100,150]
-    B = [3e-3]
-    C=30
-    
-    # data_files = []
-    # data_files.append("nonrelax_job_data.csv") #This nonrelax data follows the Df figure in paper
 
-
-    # bool_headers = [0,0,0,0,1,0,0,0,0,1,0] #Pgcs
-    # bool_headers = [0,1,0,0,1,0,0,0,0,0,0] #PKBM
     bool_headers = [1,0,0,0,1,0,0,0,0,0,0] #Pabc
 
-    # requested_data_functions = [data_functions[i] for i in range(len(data_functions)) if bool_headers[i]]
     requested_data_headers = [gd.data_headers[i] for i in range(len(gd.data_headers)) if bool_headers[i]]
     requested_data_headers = list(reversed(requested_data_headers))
 
-    data_prefolders = []
 
-    data_prefolders.append(path + 'jobs/BAPA_')
-    data_prefolders.append(path + 'jobs/CBAPA_')
-    data_prefolders.append(path + 'jobs/DBAPA_')
-    data_prefolders.append(path + 'jobs/BAPAWELD_')
-    # data_prefolders.append(bbpath + 'jobs/bigbox_')
+    pairs = validate_permutation_pairs(DEFAULT_PERMUTATION_PAIRS or ())
+    headers = requested_data_headers
+    seed = PERMUTATION_SEED
 
-    avg_data = np.full(shape=(len(requested_data_headers),len(N),len(M)),fill_value=np.nan,dtype=np.float64)
-    std_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    num_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    err_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    
-    BAPA_avg_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    BAPA_std_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    BAPA_num_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    BAPA_err_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    CBAPA_avg_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    CBAPA_std_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    CBAPA_num_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    CBAPA_err_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    BAPAWELD_avg_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    BAPAWELD_std_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    BAPAWELD_num_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    BAPAWELD_err_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    
-    C_sp = [1,2,3,4,5,6,10,15,20,30,60]
-    M_sp = 20
-    DBAPA_avg_data = np.full(shape=(len(requested_data_headers),len(N),len(M)),fill_value=np.nan,dtype=np.float64)
-    DBAPA_std_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    DBAPA_num_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    DBAPA_err_data = np.full(shape=avg_data.shape,fill_value=np.nan,dtype=np.float64)
+    names_to_load = ["BAPA","CBAPA","DBAPA","REBAPAWELD"]
+    for first, second in pairs:
+        for name, _ in (first, second):
+            if name not in names_to_load:
+                names_to_load.append(name)
 
-    bb_avg_data = np.full(shape=(len(requested_data_headers),len(N),len(M)),fill_value=np.nan,dtype=np.float64)
-    bb_std_data = np.full(shape=bb_avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    bb_num_data = np.full(shape=bb_avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    bb_err_data = np.full(shape=bb_avg_data.shape,fill_value=np.nan,dtype=np.float64)
-    
+    raw_by_dataset = {
+        name: load_dataset(name, path, headers, data_file=data_file)
+        for name in names_to_load
+    }
+    used_permutations = permute_dataset_pairs(raw_by_dataset, pairs, seed=seed)
 
-    for d_i,data_prefolder in enumerate(data_prefolders):
-        dataset_name = data_prefolder.split("/")[-1].strip("_")
-        figure_folder = path+f'data/figures/{dataset_name}/'
-
-        if save_plots and not os.path.exists(figure_folder):
-            os.makedirs(figure_folder)
-
-        relax = ("relax" in data_prefolder)
-        # relax = not ("nonrelax" in data_file)
-        # relax = False
-        print(f"relax: {relax}")
-        rel = ""
-        if relax:
-            rel = "relax_"
-
-        if "DBAPA" in data_prefolder:
-            xdata = C_sp
-        elif "bigbox" in data_prefolder:
-            xdata = B
-        else:
-            xdata = M
-
-        raw_data = np.full(shape=(len(requested_data_headers),len(attempts),len(N),len(M)),fill_value=np.nan,dtype=np.float64)
-        for a_i,a in enumerate(attempts):
-            size = N[0]
-            n_i = 0
-            n=size
-            if "bigbox" in data_prefolder:
-                n = 1000
-                size = n
-
-            
-            for x_i,x in enumerate(xdata):
-
-                m = x
-                if "CBAPA" in data_prefolder: #CBAPA
-                    size = C*m
-                    n = size
-                elif "DBAPA" in data_prefolder: #DBAPA
-                    size = x*M_sp
-                    m = M_sp
-                    n = size
-                elif "bigbox" in data_prefolder:
-                    b = x
-                if "bigbox" not in data_prefolder:
-                    folder = f"{data_prefolder}{a}/M_{m}/N_{n}/T_1000/"
-                else:
-                    folder = f"{data_prefolder}{a}/N_{n}/B_{b:.3e}/T_3/"
-                full_data_path = folder+f"{rel}{data_file}"
-                if data_prefolder == "bigbox_":
-                    print(full_data_path)
-                if os.path.exists(full_data_path):
-                    print(f"opening {full_data_path}")
-                    with open(full_data_path,'r') as fp:
-                        existing_data = fp.readlines()
-
-                    existing_sizes = [int(i.split('=')[1].strip("\n\t ")) for i in existing_data if i[:2] == "N="]
-
-                    #even though the data can have other sizes in it, 
-                    #we only want the data of size n
-                    if size not in existing_sizes:
-                        print(f"ERROR: Data of size {size} does not exist for {folder}.")
-                        continue
-                    index = existing_sizes.index(size)*4
-                    existing_headers_for_size = existing_data[index+1].strip("\n\t ").split(",")
-                    existing_values_for_size = existing_data[index+2].strip("\n\t ").split(",")
-                    
-                    for h_i,header in enumerate(requested_data_headers):
-                        if header in existing_headers_for_size:
-                            raw_data[h_i,a_i,n_i,x_i] = u.get_plottable_value_from_saved_value(existing_values_for_size[existing_headers_for_size.index(header)],header,folder,size,relax)
-                else:
-                    print(f"DNE: {full_data_path}")
-
-
-        avg_data = np.nanmean(raw_data,axis=1)
-        std_data = np.nanstd(raw_data,axis=1)
-        num_data = np.count_nonzero(~np.isnan(raw_data),axis=1)
-        err_data = std_data/np.sqrt(num_data)
-
-        if data_prefolder == data_prefolders[0]:
-            BAPA_avg_data = avg_data
-            BAPA_std_data = std_data
-            BAPA_num_data = num_data
-            BAPA_err_data = err_data
-        elif data_prefolder == data_prefolders[1]:
-            CBAPA_avg_data = avg_data
-            CBAPA_std_data = std_data
-            CBAPA_num_data = num_data
-            CBAPA_err_data = err_data
-        elif data_prefolder == data_prefolders[2]:
-            DBAPA_avg_data = avg_data
-            DBAPA_std_data = std_data
-            DBAPA_num_data = num_data
-            DBAPA_err_data = err_data
-        elif data_prefolder == data_prefolders[3]:
-            BAPAWELD_avg_data = avg_data
-            BAPAWELD_std_data = std_data
-            BAPAWELD_num_data = num_data
-            BAPAWELD_err_data = err_data
-        elif data_prefolder == data_prefolders[4]:
-            bb_avg_data = avg_data
-            bb_std_data = std_data
-            bb_num_data = num_data
-            bb_err_data = err_data
+    stats = {name: summarize_dataset(raw_by_dataset[name])
+             for name in names_to_load}
 
     print("======================Starting figures======================")
     # print(data.shape)
-    print("Data has {} nan values".format(np.count_nonzero(np.isnan(raw_data))))
+    # print("Data has {} nan values".format(np.count_nonzero(np.isnan(raw_data))))
 
     #   plt.close("all")
     plt.rcParams.update({
@@ -7455,57 +8056,49 @@ def gen_BAPA_porosity_vs_asymmetry(show_plots=True,save_plots=False,include_tota
 
     fig,ax = plt.subplots(figsize=(8.5,7))
 
-    for d_i,data_prefolder in enumerate(data_prefolders):
-        if data_prefolder == data_prefolders[0]:
-            avg_data = BAPA_avg_data
-            std_data = BAPA_std_data 
-            num_data = BAPA_num_data 
-            err_data = BAPA_err_data 
+    for d_i,data_prefolder in enumerate(names_to_load):
+        if data_prefolder == names_to_load[0]:
+            avg_data = stats["BAPA"]["avg"].reshape((2,-1))[:,:-1]
+            std_data = stats["BAPA"]["std"].reshape((2,-1))[:,:-1]
+            num_data = stats["BAPA"]["num"].reshape((2,-1))[:,:-1]
+            err_data = stats["BAPA"]["err"].reshape((2,-1))[:,:-1]
             label = "Const. agg. size (CAS) $N=300$"
             color = colors[0]
-        elif data_prefolder == data_prefolders[1]:
-            avg_data = CBAPA_avg_data
-            std_data = CBAPA_std_data 
-            num_data = CBAPA_num_data 
-            err_data = CBAPA_err_data 
+        elif data_prefolder == names_to_load[1]:
+            avg_data = stats["CBAPA"]["avg"].reshape((2,-1))[:,:len(CBAPA_M)]
+            std_data = stats["CBAPA"]["std"].reshape((2,-1))[:,:len(CBAPA_M)]
+            num_data = stats["CBAPA"]["num"].reshape((2,-1))[:,:len(CBAPA_M)]
+            err_data = stats["CBAPA"]["err"].reshape((2,-1))[:,:len(CBAPA_M)] 
             label = "Const. num. projectiles (CNP) $C=30$"
             color = colors[1]
             # print(avg_data)
             # print(err_data)
             # print(num_data)
-        elif data_prefolder == data_prefolders[2]:
-            avg_data = DBAPA_avg_data
-            std_data = DBAPA_std_data
-            num_data = DBAPA_num_data
-            err_data = DBAPA_err_data
+        elif data_prefolder == names_to_load[2]:
+            avg_data = stats["DBAPA"]["avg"].reshape((2,-1))[:,:len(DBAPA_C)]
+            std_data = stats["DBAPA"]["std"].reshape((2,-1))[:,:len(DBAPA_C)]
+            num_data = stats["DBAPA"]["num"].reshape((2,-1))[:,:len(DBAPA_C)]
+            err_data = stats["DBAPA"]["err"].reshape((2,-1))[:,:len(DBAPA_C)] 
             label = "Const. frag. size (CFS) $M=20$"
             color = colors[4]
-        elif data_prefolder == data_prefolders[3]:
-            avg_data = BAPAWELD_avg_data
-            std_data = BAPAWELD_std_data
-            num_data = BAPAWELD_num_data
-            err_data = BAPAWELD_err_data
+        elif data_prefolder == names_to_load[3]:
+            avg_data = stats["REBAPAWELD"]["avg"].reshape((2,-1))[:,:len(BAPAWELD_M)]
+            std_data = stats["REBAPAWELD"]["std"].reshape((2,-1))[:,:len(BAPAWELD_M)]
+            num_data = stats["REBAPAWELD"]["num"].reshape((2,-1))[:,:len(BAPAWELD_M)]
+            err_data = stats["REBAPAWELD"]["err"].reshape((2,-1))[:,:len(BAPAWELD_M)] 
             label = "welded const. agg. size (wCAS) $N=300$"
             color = colors[2]
-        elif data_prefolder == data_prefolders[4]:
-            avg_data = bb_avg_data
-            std_data = bb_std_data
-            num_data = bb_num_data
-            err_data = bb_err_data
-            label = "big box"
-            color = colors[3]
-        n_i = 0
 
-        ax.errorbar(avg_data[1,n_i,:],avg_data[0,n_i,:],\
-                yerr=err_data[0,n_i,:],\
-                xerr=err_data[1,n_i,:],\
+        ax.errorbar(avg_data[1,:],avg_data[0,:],\
+                yerr=err_data[0,:],\
+                xerr=err_data[1,:],\
                 label=f"{label}",\
                 color=color,\
-                linestyle=styles[n_i],\
+                linestyle=styles[0],\
                 marker='.',markersize=10,zorder=d_i)
 
-        y = avg_data[0,n_i,:]
-        x = avg_data[1,n_i,:]
+        y = avg_data[0,:]
+        x = avg_data[1,:]
         for i in range(len(x) - 1):
             if np.any(np.isnan([x[i], y[i], x[i+1], y[i+1]])):
                 continue
@@ -7539,19 +8132,14 @@ def gen_BAPA_porosity_vs_asymmetry(show_plots=True,save_plots=False,include_tota
     ax.set_ylabel(label_from_header(requested_data_headers[0]))
     ax.set_xlabel(label_from_header(requested_data_headers[1]))
 
-    # ax.set_ylabel(label_from_header(header))
-    # ax.set_title(f'{data_prefolder}')
-    # ax.set_title('Both relaxed')
-    # ax.set_xscale('log')
-    # if header == requested_data_headers[-1]:
-    # fig.legend(loc='upper right',bbox_to_anchor=(0.97, 0.96))
+    
 
     #Shade the region:
     # Save current limits so autoscaling from fill doesn't move them
     xmin, xmax = ax.get_xlim()
     ymin, ymax = ax.get_ylim()
-    print(xmin,xmax)
-    print(ymin,ymax)
+    # print(xmin,xmax)
+    # print(ymin,ymax)
     # xmin = 0.19372391814719478
     # xmax = 0.8785258083583009
     # ymin = 1.1907081154363666
@@ -7598,12 +8186,190 @@ def gen_BAPA_porosity_vs_asymmetry(show_plots=True,save_plots=False,include_tota
     print(ymin,ymax)
 
     if save_plots:
-        sav = f"{path}data/figures/asymmetry_vs_porosity.png"
+        sav = f"{path}/data/figures/asymmetry_vs_porosity.png"
         print(f"saving to {sav}")
         plt.savefig(sav)
     if show_plots:
         plt.show() 
     plt.close()
+
+
+def gen_porosity_vs_asymmetry_stats(show_plots=True,save_plots=False,include_totals=False,data_file="job_data.csv"):
+    path = get_data_directory()
+
+    relax = False
+
+    figure_folder = path / Path('data/figures/')
+
+    temps = [1000]
+    BAPA_M = [1,3,5,10,15,20,30,50,60,75,100,150,300]
+    CBAPA_M = [1,3,5,10,15,20,30,50,60]
+    DBAPA_C = [1,2,3,4,5,6,10,15,20,30]
+    BAPAWELD_M = [3,5,10,15,20,30,50,60,75,100,150]
+
+
+
+    requested_data_headers = [gd.data_headers[0],gd.data_headers[4]]
+    # requested_data_headers = gd.data_headers[:2] + gd.data_headers[3:6] + [gd.data_headers[9]]
+    print(requested_data_headers)
+    # requested_data_headers = gd.data_headers[:2] + [gd.data_headers[3]] + [gd.data_headers[4]]
+
+
+    pairs = validate_permutation_pairs(DEFAULT_PERMUTATION_PAIRS or ())
+    headers = requested_data_headers
+    seed = PERMUTATION_SEED
+
+    names_to_load = ["BAPA","CBAPA","DBAPA","REBAPAWELD"]
+    for first, second in pairs:
+        for name, _ in (first, second):
+            if name not in names_to_load:
+                names_to_load.append(name)
+
+    raw_by_dataset = {
+        name: load_dataset(name, path, headers, data_file=data_file)
+        for name in names_to_load
+    }
+    used_permutations = permute_dataset_pairs(raw_by_dataset, pairs, seed=seed)
+
+    stats = {name: summarize_dataset(raw_by_dataset[name])
+             for name in names_to_load}
+
+
+
+    print("======================Starting stats======================")
+    
+    from scipy.integrate import quad
+    from scipy.stats import norm
+    # from scipy.stats import multivariate_normal
+    # from scipy.integrate import dblquad
+    for n_i,name in enumerate(names_to_load):
+        rawP = stats[name]["raw"][0]
+        rawA = stats[name]["raw"][1]
+
+        xdata = []
+        if name == "BAPA":
+            xdata = BAPA_M
+            xname = "M"
+        elif name == "CBAPA":
+            xdata = CBAPA_M
+            xname = "M"
+        elif name == "DBAPA":
+            xdata = DBAPA_C
+            xname = "C"
+        elif name == "REBAPAWELD":
+            rawP = rawP[:,1:-1,:]
+            rawA = rawA[:,1:-1,:]
+            xdata = BAPAWELD_M
+            xname = "M"
+
+        results = []
+        for x_i,x in enumerate(xdata):
+            P = rawP[:,x_i,0] 
+            A = rawA[:,x_i,0]
+
+            pairs = np.column_stack((P, A))
+
+            pairs = pairs[np.isfinite(pairs).all(axis=1)]
+
+            n = len(pairs)
+            if n < 3:
+                raise ValueError(
+                    f"{name} {xname}={x}: need at least three valid pairs; got {n}"
+                )
+
+            mu = pairs.mean(axis=0)
+            S = np.cov(pairs, rowvar=False, ddof=1)
+            C = S / n  # Gaussian approximation for the mean
+
+            if np.linalg.eigvalsh(C).min() <= 0:
+                raise ValueError(
+                    f"{name} {xname}={x}: covariance matrix is not positive definite"
+                )
+
+            sigma_P = np.sqrt(C[0, 0])
+
+            # Standard deviation of A conditional on P.
+            sigma_A_given_P = np.sqrt(
+                C[1, 1] - C[0, 1]**2 / C[0, 0]
+            )
+
+            # Integrate in standardized P coordinates to resolve narrow Gaussians.
+            z_min = (0.0 - mu[0]) / sigma_P
+            z_max = (1.0 - mu[0]) / sigma_P
+
+            def integrand(z):
+                p = mu[0] + sigma_P * z
+
+                if p >= 1.0:
+                    return 0.0
+
+                a_lower = 1.0 + 0.49 / (1.0 - p)**(4.0 / 3.0)
+
+                mean_A_given_P = mu[1] + C[1, 0] / sigma_P * z
+
+                # Probability A >= a_lower, conditional on this P.
+                probability_above = norm.sf(
+                    (a_lower - mean_A_given_P) / sigma_A_given_P
+                )
+
+                return norm.pdf(z) * probability_above
+
+            if z_min < z_max:
+                q_allowed, integration_error = quad(
+                    integrand,
+                    z_min,
+                    z_max,
+                    points=[
+                        z for z in np.arange(-100.0, 101.0, 1.0)
+                        if z_min < z < z_max
+                    ],
+                    epsabs=1e-10,
+                    epsrel=1e-8,
+                    limit=1000,
+                )
+            else:
+                q_allowed, integration_error = 0.0, 0.0
+
+            q_allowed = float(np.clip(q_allowed, 0.0, 1.0))
+            
+
+            rho = S[0, 1] / np.sqrt(S[0, 0] * S[1, 1])
+
+
+            results.append({
+                "x": x,
+                "n": n,
+                "rho": rho,
+                "q_allowed": q_allowed,
+                "integration_error": integration_error,
+            })
+
+        if results:
+            print(name)
+            for i,r in enumerate(results):
+                # print(r)
+                if r['q_allowed'] < r['integration_error']:
+                    print(r)
+            # largest_probability = max(results, key=lambda r: r["q_allowed"])
+            # largest_x = max(results, key=lambda r: r["x"])
+
+            # print(f"\n{name}")
+            # for description, result in [
+            #     ("Largest probability", largest_probability),
+            #     ("Largest x", largest_x),
+            # ]:
+            #     print(
+            #         f"  {description}: {xname}={result['x']}, "
+            #         f"n={result['n']}, rho={result['rho']:.4f}, "
+            #         f"q_allowed={result['q_allowed']:.8g}, "
+            #         f"integration_error={result['integration_error']:.3g}"
+            #     )
+
+
+
+
+
+    
 
 def gen_porosity_vs_asymmetry_fragments(
         show_plots=True,
@@ -7611,1009 +8377,244 @@ def gen_porosity_vs_asymmetry_fragments(
         include_totals=False,
         data_file="job_data.csv",
         projectile_origins_file=None):
+    """Plot aggregate and projectile tracks in porosity--asymmetry space.
 
+    Aggregate data use the same loading, permutation, and summarization
+    workflow as gen_BAPA_porosity_vs_asymmetry.
+    """
     import csv
     from pathlib import Path
 
-    # ============================================================
-    # SETUP
-    # ============================================================
+    path = get_data_directory()
+    figure_folder = path / "data" / "figures"
 
-    with open(project_path + "default_files/default_input.json", "r") as fp:
-        input_json = json.load(fp)
-
-    root = Path(input_json["data_directory"])
-
-    attempts = list(range(30))
-
-    M_values = [1, 3, 5, 10, 15, 20, 30, 50, 60, 75, 100, 150]
+    BAPA_M = [1, 3, 5, 10, 15, 20, 30, 50, 60, 75, 100, 150, 300]
+    CBAPA_M = [1, 3, 5, 10, 15, 20, 30, 50, 60]
+    DBAPA_C = [1, 2, 3, 4, 5, 6, 10, 15, 20, 30]
+    BAPAWELD_M = [3, 5, 10, 15, 20, 30, 50, 60, 75, 100, 150]
     projectile_M = [3, 5, 10, 15, 20, 30, 50, 60, 75, 100, 150]
-
-    C = 30
-    C_sp = [1, 2, 3, 4, 5, 6, 10, 15, 20, 30, 60]
-    M_sp = 20
+    attempts = range(30)
 
     bool_headers = [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]
-
     headers = [
-        gd.data_headers[i]
-        for i in range(len(gd.data_headers))
-        if bool_headers[i]
-    ]
-
-    headers = list(reversed(headers))
-
+        header for header, use in zip(gd.data_headers, bool_headers) if use
+    ][::-1]
     n_headers = len(headers)
 
+    # ------------------------------------------------------------
+    # Aggregate datasets: same workflow as gen_BAPA_porosity_vs_asymmetry
+    # ------------------------------------------------------------
+    pairs = validate_permutation_pairs(DEFAULT_PERMUTATION_PAIRS or ())
+    names_to_load = ["BAPA", "CBAPA", "DBAPA", "REBAPAWELD"]
+    for first, second in pairs:
+        for name, _ in (first, second):
+            if name not in names_to_load:
+                names_to_load.append(name)
 
-    # ============================================================
-    # READ ONE SIZE FROM ONE job_data.csv
-    # ============================================================
+    raw_by_dataset = {
+        name: load_dataset(name, path, headers, data_file=data_file)
+        for name in names_to_load
+    }
+    used_permutations = permute_dataset_pairs(
+        raw_by_dataset, pairs, seed=PERMUTATION_SEED
+    )
+    stats = {
+        name: summarize_dataset(raw_by_dataset[name])
+        for name in names_to_load
+    }
 
+    aggregate_specs = [
+        ("BAPA", len(BAPA_M) - 1,
+         "Const. agg. size (CAS) $N=300$", colors[0]),
+        ("CBAPA", len(CBAPA_M),
+         "Const. num. projectiles (CNP) $C=30$", colors[1]),
+        ("DBAPA", len(DBAPA_C),
+         "Const. frag. size (CFS) $M=20$", colors[4]),
+        ("REBAPAWELD", len(BAPAWELD_M),
+         "welded const. agg. size (wCAS) $N=300$", colors[2]),
+    ]
+
+    # ------------------------------------------------------------
+    # Read projectile values for a specified monomer count.
+    # Projectile sources don't follow the aggregate dataset layout.
+    # ------------------------------------------------------------
     def read_values(directory, size):
-        # data_file = "job_data_temp.csv"
-        # if "lognorm_" in str(directory):
-        #     data_file = "job_data_temp.csv"
-
         directory = Path(directory)
         full_path = directory / data_file
-
         if not full_path.exists():
             print(f"DNE: {full_path}")
             return None
 
-        with open(full_path, "r") as fp:
+        with full_path.open("r") as fp:
             lines = fp.readlines()
 
-        block_start = None
-
-        for i, line in enumerate(lines):
-
-            if not line.startswith("N="):
-                continue
-
-            saved_size = int(line.split("=", 1)[1].strip())
-
-            if saved_size == size:
-                block_start = i
-                break
-
-        if block_start is None:
-            print(
-                f"ERROR: Data of size {size} "
-                f"does not exist in {full_path}"
-            )
+        block_start = next(
+            (i for i, line in enumerate(lines)
+             if line.startswith("N=")
+             and int(line.split("=", 1)[1].strip()) == size),
+            None,
+        )
+        if block_start is None or block_start + 2 >= len(lines):
+            print(f"ERROR: Data of size {size} does not exist in {full_path}")
             return None
 
         saved_headers = lines[block_start + 1].strip().split(",")
         saved_values = lines[block_start + 2].strip().split(",")
-
         saved_data = dict(zip(saved_headers, saved_values))
-
         values = np.full(n_headers, np.nan)
 
-        folder = str(directory) + "/"
-
         for h_i, header in enumerate(headers):
-
             if header in saved_data:
-
-                values[h_i] = (
-                    u.get_plottable_value_from_saved_value(
-                        saved_data[header],
-                        header,
-                        folder,
-                        size,
-                        False
-                    )
+                values[h_i] = u.get_plottable_value_from_saved_value(
+                    saved_data[header], header, str(directory) + "/",
+                    size, False,
                 )
-
         return values
 
-
-    # ============================================================
-    # STATISTICS
-    # ============================================================
-
-    def get_stats(raw, axis):
-
-        avg = np.nanmean(raw, axis=axis)
-        std = np.nanstd(raw, axis=axis)
-
-        num = np.count_nonzero(
-            ~np.isnan(raw),
-            axis=axis
-        )
-
-        err = np.full_like(std, np.nan)
-
-        np.divide(
-            std,
-            np.sqrt(num),
-            out=err,
-            where=(num > 0)
-        )
-
-        return avg, std, err
-
-
-    # ============================================================
-    # READ ACTUAL M=20 PROJECTILE ORIGINS
-    # ============================================================
-
+    # ------------------------------------------------------------
+    # Match the actual M=20 sources used by individual DBAPA runs.
+    # ------------------------------------------------------------
     if projectile_origins_file is None:
+        raise FileNotFoundError(
+            "Pass the M=20 source CSV with projectile_origins_file=..."
+        )
 
-        # candidates = [
-        #     Path("projectile_origins_M_20.csv"),
-        #     root / "projectile_origins_M_20.csv",
-        #     root / "data" / "projectile_origins_M_20.csv",
-        # ]
-
-        # for candidate in candidates:
-
-        #     if candidate.exists():
-        #         projectile_origins_file = candidate
-        #         break
-
-        if projectile_origins_file is None:
-
-            raise FileNotFoundError(
-                "Could not find projectile_origins_M_20.csv. "
-                "Pass its path with projectile_origins_file=..."
-            )
-
-
-    projectile_origins_file = Path(projectile_origins_file)
-
-    # Maps:
-    #
-    #     DBAPA attempt -> actual jobsCosine source folder
-    #
-    # e.g.
-    #
-    #     0 -> jobsCosine/lognorm_18/N_300/T_1000
-    #
     M20_sources = {}
-
-
-    with open(projectile_origins_file, newline="") as fp:
-
+    with Path(projectile_origins_file).open(newline="") as fp:
         reader = csv.DictReader(fp)
-
-        required_columns = {
-            "destination",
-            "M",
-            "sources",
-            "status"
-        }
-
-        if not required_columns.issubset(reader.fieldnames):
-
+        required = {"destination", "M", "sources", "status"}
+        if not required.issubset(reader.fieldnames or []):
             raise ValueError(
-                f"{projectile_origins_file} must contain columns "
-                f"{required_columns}"
+                f"{projectile_origins_file} must contain columns {required}"
             )
-
 
         for row in reader:
-
-            # Only care about M=20
-            if int(row["M"]) != 20:
+            if int(row["M"]) != 20 or row["status"].strip() != "UNIQUE":
                 continue
 
-            # Only use unambiguous matches
-            if row["status"].strip() != "UNIQUE":
+            destination = Path(row["destination"].strip())
+            parts = [p for p in destination.parts if p.startswith("DBAPA_")]
+            if len(parts) != 1:
+                print(f"WARNING: Cannot determine DBAPA attempt: {destination}")
                 continue
-
-            destination = Path(
-                row["destination"].strip()
-            )
-
-            source = Path(
-                row["sources"].strip()
-            )
-
-
-            # Find DBAPA_<attempt> in destination
-            #
-            # Example:
-            # jobs/DBAPA_12/M_20/N_300/T_1000
-            #
-            dbapa_parts = [
-                part
-                for part in destination.parts
-                if part.startswith("DBAPA_")
-            ]
-
-            if len(dbapa_parts) != 1:
-
-                print(
-                    f"WARNING: Could not determine DBAPA attempt "
-                    f"from {destination}"
-                )
-                continue
-
-
-            attempt = int(
-                dbapa_parts[0].split("_")[-1]
-            )
-
-
-            # CSV paths are relative to SpaceLab_data
+            attempt = int(parts[0].rsplit("_", 1)[-1])
+            source = Path(row["sources"].strip())
             if not source.is_absolute():
-                source = root / source
-
-
+                source = path / source
             if attempt in M20_sources:
-
                 raise ValueError(
-                    f"More than one M=20 source found "
-                    f"for DBAPA_{attempt}:\n"
-                    f"    {M20_sources[attempt]}\n"
-                    f"    {source}"
+                    f"Multiple M=20 sources for DBAPA_{attempt}: "
+                    f"{M20_sources[attempt]}, {source}"
                 )
-
-
             M20_sources[attempt] = source
-    
 
-
-    # ============================================================
-    # LOAD PROJECTILE DATA
-    # ============================================================
-
-    projectile_pattern = (
-        str(
-            root
-            / "jobsCosine"
-            / "lognorm_*"
-            / "N_300"
-            / "T_1000"
-        )
-        + "/"
-    )
-
-
-    all_projectile_dirs = [
-        Path(d)
-        for d in u.get_directores_containing(
-            projectile_pattern,
-            ["timing.txt"]
-        )
+    # ------------------------------------------------------------
+    # Projectile ensemble: full jobsCosine set except M=20, which
+    # uses only the provenance-matched sources.
+    # ------------------------------------------------------------
+    pattern = str(path / "jobsCosine" / "lognorm_*" / "N_300" / "T_1000") + "/"
+    projectile_dirs = [
+        Path(d) for d in u.get_directores_containing(pattern, ["timing.txt"])
     ]
 
-
-    projectile_avg = np.full(
-        (n_headers, len(projectile_M)),
-        np.nan
-    )
-
-    projectile_std = np.full_like(
-        projectile_avg,
-        np.nan
-    )
-
-
-    # Also retain the actual M=20 samples so we can
-    # compare them to the first CFS point later.
-    projectile_M20_raw = np.full(
-        (n_headers, len(attempts)),
-        np.nan
-    )
-
+    projectile_avg = np.full((n_headers, len(projectile_M)), np.nan)
+    projectile_std = np.full_like(projectile_avg, np.nan)
 
     for m_i, m in enumerate(projectile_M):
-
-        samples = []
-
-
-        # --------------------------------------------------------
-        # M=20:
-        #
-        # Use exactly one source per DBAPA realization.
-        # --------------------------------------------------------
-
         if m == 20:
-
-            for a_i, attempt in enumerate(attempts):
-
-                if attempt not in M20_sources:
-                    continue
-
-                source_directory = M20_sources[attempt]
-
-                values = read_values(
-                    source_directory,
-                    20
-                )
-
-                if values is None:
-                    continue
-
-                projectile_M20_raw[:, a_i] = values
-                samples.append(values)
-
-
-        # --------------------------------------------------------
-        # Other projectile sizes:
-        #
-        # Use the complete jobsCosine ensemble.
-        # --------------------------------------------------------
-
+            directories = [M20_sources[a] for a in attempts if a in M20_sources]
         else:
+            directories = projectile_dirs
 
-            for directory in all_projectile_dirs:
-
-                values = read_values(
-                    directory,
-                    m
-                )
-
-                if values is not None:
-                    samples.append(values)
-
-
-        if len(samples) == 0:
+        samples = [read_values(directory, m) for directory in directories]
+        samples = [values for values in samples if values is not None]
+        if not samples:
             continue
 
-
         samples = np.asarray(samples)
+        projectile_avg[:, m_i] = np.nanmean(samples, axis=0)
+        projectile_std[:, m_i] = np.nanstd(samples, axis=0)
 
-        projectile_avg[:, m_i] = np.nanmean(
-            samples,
-            axis=0
+    # Preserve the existing function's replacement of the M=30
+    # projectile point with the first CNP (M=1, N=30) point.
+    cnp_avg = np.asarray(stats["CBAPA"]["avg"]).reshape(n_headers, -1)
+    cnp_std = np.asarray(stats["CBAPA"]["std"]).reshape(n_headers, -1)
+    m30_i = projectile_M.index(30)
+    projectile_avg[:, m30_i] = cnp_avg[:, 0]
+    projectile_std[:, m30_i] = cnp_std[:, 0]
+
+    # ------------------------------------------------------------
+    # Plotting
+    # ------------------------------------------------------------
+    def plot_track(ax, avg, spread, label, color, alpha, zorder):
+        x, y = avg[1], avg[0]
+        ax.errorbar(
+            x, y, xerr=spread[1], yerr=spread[0], label=label,
+            color=color, alpha=alpha, linestyle=styles[0],
+            marker=".", markersize=10, zorder=zorder,
         )
-
-        projectile_std[:, m_i] = np.nanstd(
-            samples,
-            axis=0
-        )
-
-
-    # ============================================================
-    # LOAD AGGREGATE TRAJECTORY
-    # ============================================================
-
-    def load_aggregate(prefix, mode):
-
-        if mode == "CFS":
-            x_values = C_sp
-        else:
-            x_values = M_values
-
-
-        raw = np.full(
-            (
-                n_headers,
-                len(attempts),
-                len(x_values)
-            ),
-            np.nan
-        )
-
-
-        for a_i, attempt in enumerate(attempts):
-
-            for x_i, x in enumerate(x_values):
-
-                # -----------------------------------------------
-                # Constant aggregate size
-                # -----------------------------------------------
-
-                if mode == "CAS":
-
-                    m = x
-                    n = 300
-
-
-                # -----------------------------------------------
-                # Constant number of projectiles
-                # -----------------------------------------------
-
-                elif mode == "CNP":
-
-                    m = x
-                    n = C * m
-
-
-                # -----------------------------------------------
-                # Constant fragment size
-                # -----------------------------------------------
-
-                elif mode == "CFS":
-
-                    m = M_sp
-                    n = M_sp * x
-
-
-                else:
-
-                    raise ValueError(
-                        f"Unknown mode: {mode}"
-                    )
-
-
-                directory = (
-                    root
-                    / "jobs"
-                    / f"{prefix}_{attempt}"
-                    / f"M_{m}"
-                    / f"N_{n}"
-                    / "T_1000"
-                )
-
-
-                values = read_values(
-                    directory,
-                    n
-                )
-
-
-                if values is not None:
-
-                    raw[:, a_i, x_i] = values
-
-
-        avg, std, err = get_stats(
-            raw,
-            axis=1
-        )
-
-        return raw, avg, err
-
-
-    # ============================================================
-    # AGGREGATE DEFINITIONS
-    # ============================================================
-
-    aggregate_specs = [
-
-        (
-            "BAPA",
-            "CAS",
-            "Const. agg. size (CAS) $N=300$",
-            colors[0],
-        ),
-
-        (
-            "CBAPA",
-            "CNP",
-            "Const. num. projectiles (CNP) $C=30$",
-            colors[1],
-        ),
-
-        (
-            "DBAPA",
-            "CFS",
-            "Const. frag. size (CFS) $M=20$",
-            colors[4],
-        ),
-
-        (
-            "BAPAWELD",
-            "CAS",
-            "welded const. agg. size (wCAS) $N=300$",
-            colors[2],
-        ),
-    ]
-
-
-    aggregate_data = {}
-
-
-    for prefix, mode, label, color in aggregate_specs:
-
-        raw, avg, err = load_aggregate(
-            prefix,
-            mode
-        )
-
-        aggregate_data[prefix] = {
-            "raw": raw,
-            "avg": avg,
-            "err": err,
-            "label": label,
-            "color": color,
-        }
-
-
-    # ============================================================
-    # DIAGNOSTIC:
-    # M=20 PROJECTILES VS FIRST CFS POINT
-    # ============================================================
-
-    cfs_raw = aggregate_data["DBAPA"]["raw"]
-
-    # First CFS point corresponds to C=1:
-    #
-    # M = 20
-    # N = 20
-    #
-    cfs_first_raw = cfs_raw[:, :, 0]
-
-
-
-
-
-    # ============================================================
-    # PLOTTING HELPERS
-    # ============================================================
-
-    def add_arrows(ax, x, y, color, alpha=1.0, zorder=10):
-
         for i in range(len(x) - 1):
-
-            if np.any(np.isnan([x[i], y[i], x[i + 1], y[i + 1]])):
+            if not np.all(np.isfinite([x[i], y[i], x[i + 1], y[i + 1]])):
                 continue
-
-            dx = x[i + 1] - x[i]
-            dy = y[i + 1] - y[i]
-
+            dx, dy = x[i + 1] - x[i], y[i + 1] - y[i]
             ax.annotate(
                 "",
-                xy=(
-                    x[i] + 0.60 * dx,
-                    y[i] + 0.60 * dy
-                ),
-                xytext=(
-                    x[i] + 0.59 * dx,
-                    y[i] + 0.59 * dy
-                ),
+                xy=(x[i] + 0.60 * dx, y[i] + 0.60 * dy),
+                xytext=(x[i] + 0.59 * dx, y[i] + 0.59 * dy),
                 arrowprops=dict(
-                    arrowstyle="->",
-                    color=color,
-                    lw=1.5,
-                    alpha=alpha,
-                    shrinkA=0,
-                    shrinkB=0
+                    arrowstyle="->", color=color, lw=1.5,
+                    alpha=alpha, shrinkA=0, shrinkB=0,
                 ),
-                zorder=zorder
+                zorder=zorder + 1,
             )
 
-
-    def plot_track(
-            ax,
-            x,
-            y,
-            xerr,
-            yerr,
-            label,
-            color,
-            alpha=1.0,
-            zorder=10):
-
-        ax.errorbar(
-            x,
-            y,
-            xerr=xerr,
-            yerr=yerr,
-            label=label,
-            color=color,
-            alpha=alpha,
-            linestyle=styles[0],
-            marker=".",
-            markersize=10,
-            zorder=zorder
-        )
-
-
-        add_arrows(
-            ax,
-            x,
-            y,
-            color=color,
-            alpha=alpha,
-            zorder=zorder + 1
-        )
-
-
-    # ============================================================
-    # FIGURE
-    # ============================================================
-
+    print("======================Starting figures======================")
     plt.rcParams.update({
         "font.size": 18,
         "text.usetex": True,
-        "text.latex.preamble":
-            r"\usepackage{amsmath} \usepackage{bm}"
+        "text.latex.preamble": r"\usepackage{amsmath} \usepackage{bm}",
     })
+    fig, ax = plt.subplots(figsize=(8.5, 7))
 
-
-    fig, ax = plt.subplots(
-        figsize=(8.5, 7)
-    )
-
-
-    # ------------------------------------------------------------
-    # Aggregate trajectories
-    # ------------------------------------------------------------
-
-    aggregate_alpha = 0.40
-
-
-    for i, (prefix, mode, label, color) in enumerate(
-        aggregate_specs
-    ):
-
-        data = aggregate_data[prefix]
-
-        avg = data["avg"]
-        err = data["err"]
-
-
-        plot_track(
-            ax,
-            x=avg[1, :],
-            y=avg[0, :],
-            xerr=err[1, :],
-            yerr=err[0, :],
-            label=label,
-            color=color,
-            alpha=aggregate_alpha,
-            zorder=5 + i
-        )
-
-
-    # ------------------------------------------------------------
-    # Projectile trajectory
-    # ------------------------------------------------------------
+    for i, (name, n_points, label, color) in enumerate(aggregate_specs):
+        avg = np.asarray(stats[name]["avg"]).reshape(n_headers, -1)[:, :n_points]
+        std = np.asarray(stats[name]["std"]).reshape(n_headers, -1)[:, :n_points]
+        plot_track(ax, avg, std, label, color, alpha=0.40, zorder=5 + i)
 
     plot_track(
-        ax,
-        x=projectile_avg[1, :],
-        y=projectile_avg[0, :],
-        xerr=projectile_std[1, :],
-        yerr=projectile_std[0, :],
-        label="Projectiles",
-        color="brown",
-        alpha=1.0,
-        zorder=20
+        ax, projectile_avg, projectile_std, "Projectiles", "brown",
+        alpha=1.0, zorder=20,
     )
+    ax.set_ylabel(label_from_header(headers[0]))
+    ax.set_xlabel(label_from_header(headers[1]))
 
-
-    # ============================================================
-    # LABELS
-    # ============================================================
-
-    ax.set_ylabel(
-        label_from_header(headers[0])
-    )
-
-    ax.set_xlabel(
-        label_from_header(headers[1])
-    )
-
-
-    # Save current limits before adding boundary
     xmin, xmax = ax.get_xlim()
     ymin, ymax = ax.get_ylim()
+    pmin, pmax = 0.2, min(xmax, 1 - 1e-12)
+    if pmax <= pmin:
+        raise ValueError("No valid P range: boundary requires 0 < P < 1")
 
-
-    # ============================================================
-    # ALLOWABLE REGION
-    # ============================================================
-
-    Pmin = max(
-        0.2,
-        1e-12
-    )
-
-    Pmax = min(
-        xmax,
-        1 - 1e-12
-    )
-
-
-    if Pmax <= Pmin:
-
-        raise ValueError(
-            "No valid P range: "
-            "boundary requires 0 < P < 1"
-        )
-
-
-    P = np.linspace(
-        Pmin,
-        Pmax,
-        500
-    )
-
-
-    A_boundary = (
-        1
-        + 0.49
-        / (1 - P)**(4.0 / 3.0)
-    )
-
-
-    ax.plot(
-        P,
-        A_boundary,
-        linestyle="--",
-        linewidth=1.5,
-        zorder=3
-    )
-
-
+    P = np.linspace(pmin, pmax, 500)
+    A_boundary = 1 + 0.49 / (1 - P)**(4.0 / 3.0)
+    ax.plot(P, A_boundary, linestyle="--", linewidth=1.5, zorder=3)
     ax.fill_between(
-        P,
-        A_boundary,
-        ymax,
-        alpha=0.12,
-        zorder=0,
-        label="Allowable"
+        P, A_boundary, ymax, alpha=0.12, zorder=0, label="Allowable"
     )
-
-
-    # Restore limits
-    ax.set_xlim(
-        xmin,
-        xmax
-    )
-
-    ax.set_ylim(
-        ymin,
-        ymax
-    )
-
-
-    # ============================================================
-    # FINISH
-    # ============================================================
-
-    ax.legend(
-        loc="lower center",
-        bbox_to_anchor=(0.5, 1.02)
-    )
-
-
+    ax.set_xlim(xmin, xmax)
+    ax.set_ylim(ymin, ymax)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.02))
     plt.tight_layout()
 
-
     if save_plots:
-
-        sav = (
-            root
-            / "data"
-            / "figures"
-            / "projectile_asymmetry_vs_porosity.png"
-        )
-
-
-        sav.parent.mkdir(
-            parents=True,
-            exist_ok=True
-        )
-
-
-        print(
-            f"saving to {sav}"
-        )
-
-
+        figure_folder.mkdir(parents=True, exist_ok=True)
+        sav = figure_folder / "projectile_asymmetry_vs_porosity.png"
+        print(f"saving to {sav}")
         plt.savefig(sav)
-
-
     if show_plots:
         plt.show()
+    plt.close(fig)
 
 
-    plt.close()
-
-# def gen_porosity_vs_asymmetry_fragments(show_plots=True,save_plots=False,include_totals=False):
-#     with open(project_path+"default_files/default_input.json",'r') as fp:
-#         input_json = json.load(fp)
-    
-#     path = input_json["data_directory"]
-
-
-#     attempts = [i for i in range(30)]
-
-#     data_files = []
-#     data_file = "job_data.csv"
-
-#     bool_headers = [1,0,0,0,1,0,0,0,0,0,0] #Pabc
-
-#     # #projectiles
-#     projectile_folders = []
-#     projectile_indices = []
-#     projectile_folders += [path + 'jobsCosine/lognorm_*/N_300/T_1000/']
-#     projectile_indices.append([3,5,10,15,20,30,50,60,75,100,150])
-    
-#     requested_data_headers = [gd.data_headers[i] for i in range(len(gd.data_headers)) if bool_headers[i]]
-#     requested_data_headers = list(reversed(requested_data_headers))
-    
-#     projectile_avg_data = np.full(shape=(len(requested_data_headers),max([len(i) for i in projectile_indices])),fill_value=np.nan,dtype=np.float64)
-#     projectile_std_data = np.full(shape=projectile_avg_data.shape,fill_value=np.nan,dtype=np.float64)
-#     projectile_num_data = np.full(shape=projectile_avg_data.shape,fill_value=np.nan,dtype=np.float64)
-#     projectile_err_data = np.full(shape=projectile_avg_data.shape,fill_value=np.nan,dtype=np.float64)
-   
-
-
-
-#     figure_folder = path+f'data/figures/'
-
-#     data_folders = [projectile_folders]
-#     data_indices = [projectile_indices]
-    
-#     for df_i,df in enumerate(data_folders):
-#         dirs = []
-#         for f_i,folder in enumerate(df):
-#             dirs.extend(u.get_directores_containing(folder,["timing.txt"]))
-
-#         if save_plots and not os.path.exists(figure_folder):
-#             os.makedirs(figure_folder)
-
-#         relax = False
-
-#         raw_data = np.full(shape=(len(requested_data_headers),len(dirs),max([len(i) for i in data_indices[df_i]])),fill_value=np.nan,dtype=np.float64)
-
-#         for d_i,directory in enumerate(dirs):
-            
-#             indices = data_indices[df_i][0]
-
-#             full_data_path = directory+f"{rel}{data_file}"
-
-#             if os.path.exists(full_data_path):
-#                 print(f"opening {full_data_path}")
-#                 for ind_i,ind in enumerate(indices):
-
-#                     with open(full_data_path,'r') as fp:
-#                         existing_data = fp.readlines()
-
-#                     existing_sizes = [int(i.split('=')[1].strip("\n\t ")) for i in existing_data if i[:2] == "N="]
-
-#                     #even though the data can have other sizes in it, 
-#                     #we only want the data of size n
-#                     if ind not in existing_sizes:
-#                         print(f"ERROR: Data of size {ind} does not exist for {folder}.")
-#                         continue
-#                     index = existing_sizes.index(ind)*4
-#                     existing_headers_for_size = existing_data[index+1].strip("\n\t ").split(",")
-#                     existing_values_for_size = existing_data[index+2].strip("\n\t ").split(",")
-                    
-#                     for h_i,header in enumerate(requested_data_headers):
-#                         if header in existing_headers_for_size:
-#                             raw_data[h_i,d_i,ind_i] = u.get_plottable_value_from_saved_value(existing_values_for_size[existing_headers_for_size.index(header)],header,folder,ind,relax)
-#             else:
-#                 print(f"DNE: {full_data_path}")
-
-
-#         avg_data = np.nanmean(raw_data,axis=1)
-#         std_data = np.nanstd(raw_data,axis=1)
-#         num_data = np.count_nonzero(~np.isnan(raw_data),axis=1)
-#         err_data = std_data/np.sqrt(num_data)
-
-
-
-#         if df_i == 0:
-#             projectile_avg_data = avg_data
-#             projectile_std_data = std_data
-#             projectile_num_data = num_data
-#             projectile_err_data = err_data
-
-
-
-#     print("======================Starting figures======================")
-#     # print(data.shape)
-#     print("Data has {} nan values".format(np.count_nonzero(np.isnan(raw_data))))
-
-#     #   plt.close("all")
-#     plt.rcParams.update({
-#         'font.size': 18,
-#         'text.usetex': True,
-#         'text.latex.preamble': r'\usepackage{amsmath} \usepackage{bm}'
-#     })
-
-#     #Plot metric vs M for all metrics and all N and temps
-#     # for t_i,temp in enumerate(temps):(NMC)
-
-#     fig,ax = plt.subplots(figsize=(8.5,7))
-
-#     for df_i,df in enumerate(data_folders):
-#         if df_i == 0:
-#             avg_data = projectile_avg_data
-#             std_data = projectile_std_data 
-#             num_data = projectile_num_data 
-#             err_data = projectile_err_data 
-#             label = "Projectiles"
-#             color = 'brown'
-        
-    
-
-#         ax.errorbar(avg_data[1,:],avg_data[0,:],\
-#                 yerr=std_data[0,:],\
-#                 xerr=std_data[1,:],\
-#                 label=f"{label}",\
-#                 color=color,\
-#                 linestyle=styles[0],\
-#                 marker='.',markersize=10,zorder=10)
-
-#         y = avg_data[0,:]
-#         x = avg_data[1,:]
-#         for i in range(len(x) - 1):
-#             if np.any(np.isnan([x[i], y[i], x[i+1], y[i+1]])):
-#                 continue
-
-#             dx = x[i+1] - x[i]
-#             dy = y[i+1] - y[i]
-
-#             # Short arrow centered halfway between the points
-#             start_x = x[i]
-#             start_y = y[i]
-#             end_x   = x[i] + 0.60 * dx
-#             end_y   = y[i] + 0.60 * dy
-
-#             ax.annotate(
-#                 "",
-#                 xy=(end_x, end_y),
-#                 xytext=(start_x, start_y),
-#                 arrowprops=dict(
-#                     arrowstyle="->",
-#                     color=color,
-#                     lw=1.5
-#                 ),
-#                 zorder=d_i + 10
-#             )
-
-
-
-#     bbox = ax.get_window_extent().transformed(fig.dpi_scale_trans.inverted())
-
-#     ax.set_ylabel(label_from_header(requested_data_headers[0]))
-#     ax.set_xlabel(label_from_header(requested_data_headers[1]))
-
-#     xmin, xmax = ax.get_xlim()
-#     ymin, ymax = ax.get_ylim()
-#     # print(xmin,xmax)
-#     # # print(ymin,ymax)
-#     # xmin = 0.19372391814719478
-#     # xmax = 0.8785258083583009
-#     # ymin = 1.1907081154363666
-#     # ymax = 2.6704132160058816
-
-
-#     Pmin = 1e-12#max(xmin, 1e-12)
-#     Pmax = min(xmax, 1 - 1e-12)
-
-#     if Pmax <= Pmin:
-#         raise ValueError("No valid P range: boundary requires 0 < P < 1")
-
-#     if ax.get_xscale() == 'log':
-#         P = np.geomspace(Pmin, Pmax, 500)
-#     else:
-#         P = np.linspace(Pmin, Pmax, 500)
-
-#     A_boundary = 1 + 0.49 / (1 - P)**(4.0/3.0)
-
-#     ax.plot(P, A_boundary, linestyle='--', linewidth=1.5, zorder=3)
-
-#     # Fill region above the boundary up to the top of the current axes
-#     ax.fill_between(
-#         P,
-#         A_boundary,
-#         ymax,
-#         alpha=0.12,
-#         zorder=0,
-#         label="Allowable"
-#     )
-    
-
-#     # Restore limits so fill doesn't change view
-#     ax.set_xlim(0.2, xmax)
-#     ax.set_ylim(ymin, ymax)
-
-#     ax.legend(loc="lower center",bbox_to_anchor=(0.5, 1.02))
-
-
-#     plt.tight_layout()
-#     if save_plots:
-#         sav = f"{path}data/figures/projectile_asymmetry_vs_porosity.png"
-#         print(f"saving to {sav}")
-#         plt.savefig(sav)
-#     if show_plots:
-#         plt.show() 
-#     plt.close()
 
 
 def gen_individual_BAPA_porosity_vs_asymmetry(show_plots=True,save_plots=False,include_totals=False):
@@ -8855,7 +8856,7 @@ def gen_KS_test(show_plots=True,save_plots=False,include_totals=False,data_file=
 
     relax = False
 
-    data_prefolders = [str(path) + '/jobs/BAPA_', str(path) + '/jobs/BAPAWELD_']
+    # data_prefolders = [str(path) + '/jobs/BAPA_', str(path) + '/jobs/BAPAWELD_']
 
     figure_folder = path / Path('data/figures/')
 
@@ -8876,7 +8877,7 @@ def gen_KS_test(show_plots=True,save_plots=False,include_totals=False,data_file=
     headers = requested_data_headers
     seed = PERMUTATION_SEED
 
-    names_to_load = ["BAPA","CBAPA","DBAPA","BAPAWELD"]
+    names_to_load = ["BAPA","CBAPA","DBAPA","REBAPAWELD"]
     for first, second in pairs:
         for name, _ in (first, second):
             if name not in names_to_load:
@@ -8903,7 +8904,7 @@ def gen_KS_test(show_plots=True,save_plots=False,include_totals=False,data_file=
             if m == 1 or m == 300: #skip the data we dont have for welded stuff
                 continue
             BAPA_raw = raw_by_dataset["BAPA"][rh_i,:,m_i].reshape(30)
-            BAPAWELD_raw = raw_by_dataset["BAPAWELD"][rh_i,:,m_i].reshape(30)
+            BAPAWELD_raw = raw_by_dataset["REBAPAWELD"][rh_i,:,m_i].reshape(30)
             if ~np.isnan(BAPA_raw).all() and ~np.isnan(BAPAWELD_raw).all(): 
                 ks = u.generate_ks(BAPA_raw,BAPAWELD_raw, alpha=0.05)
                 D_plot_data[rh_i,m_i-1] = ks["D"]
@@ -8917,12 +8918,17 @@ def gen_KS_test(show_plots=True,save_plots=False,include_totals=False,data_file=
                 #     )
 
 
-    valid = np.isfinite(p_plot_data)
+        valid = np.isfinite(p_plot_data[rh_i])
 
-    if valid.any():
-        p_adjusted[valid] = false_discovery_control(
-            p_plot_data[valid], method="by"
-        )
+        if valid.any():
+            p_adjusted[rh_i,valid] = false_discovery_control(
+                p_plot_data[rh_i,valid], method="bh"
+            )
+
+    # if valid.any():
+    #     p_adjusted[valid] = p_plot_data[valid]
+
+    print()
 
     print("======================Starting KS figures======================")
 
@@ -8952,8 +8958,9 @@ def gen_KS_test(show_plots=True,save_plots=False,include_totals=False,data_file=
     print([requested_data_headers[i] for i in ax_order])
 
     M_array = np.asarray(plot_M)
-    # alpha = 0.05
-    alpha = 0.0027
+    # alpha = 0.3173
+    alpha = 0.0455
+    # alpha = 0.0027
 
     for h_i, header in enumerate(requested_data_headers):
         ax = axs[ax_order[h_i]]
@@ -9023,12 +9030,12 @@ def gen_KS_test(show_plots=True,save_plots=False,include_totals=False,data_file=
     Line2D(
         [], [], linestyle="none", marker="o",
         color="black", markerfacecolor="black",
-        label=r"Difference detected ($p_{\mathrm{adj}}<0.0027$)",
+        label=rf"Difference detected ($p_{{\mathrm{{adj}}}}<{alpha}$)",
     ),
     Line2D(
         [], [], linestyle="none", marker="o",
         color="black", markerfacecolor="none",
-        label=r"No difference detected (adjusted $p_{\mathrm{adj}}\geq0.0027$)",
+        label=rf"No difference detected (adjusted $p_{{\mathrm{{adj}}}}\geq{alpha}$)",
     ),
     ]
 
@@ -9078,7 +9085,7 @@ def gen_welch_test(show_plots=True,save_plots=False,include_totals=False,data_fi
     headers = requested_data_headers
     seed = PERMUTATION_SEED
 
-    names_to_load = ["BAPA","CBAPA","DBAPA","BAPAWELD"]
+    names_to_load = ["BAPA","CBAPA","DBAPA","REBAPAWELD"]
     for first, second in pairs:
         for name, _ in (first, second):
             if name not in names_to_load:
@@ -9093,18 +9100,21 @@ def gen_welch_test(show_plots=True,save_plots=False,include_totals=False,data_fi
     from scipy.stats import false_discovery_control
     from matplotlib.lines import Line2D
     
-    # alpha = 0.05
-    alpha = 0.0027
+    # alpha = 0.3173
+    alpha = 0.0455
+    # alpha = 0.0027
     shape = (len(requested_data_headers), len(plot_M))
 
     delta = np.full(shape, np.nan)
     ci_low = np.full(shape, np.nan)
     ci_high = np.full(shape, np.nan)
     p_plot_data = np.full(shape, np.nan)
+    # Adjust across all valid M comparisons.
+    p_adjusted = np.full_like(p_plot_data, np.nan)
 
     for rh_i, rh in enumerate(requested_data_headers):
         for m_i, m in enumerate(plot_M):
-            wcas = raw_by_dataset["BAPAWELD"][rh_i,:,m_i+1].reshape(30)
+            wcas = raw_by_dataset["REBAPAWELD"][rh_i,:,m_i+1].reshape(30)
             cas = raw_by_dataset["BAPA"][rh_i,:,m_i+1].reshape(30)
 
             if np.isfinite(wcas).sum() < 2 or np.isfinite(cas).sum() < 2:
@@ -9120,21 +9130,20 @@ def gen_welch_test(show_plots=True,save_plots=False,include_totals=False,data_fi
                 print(f"Skipping Welch test: {rh}, M={m}, both variances zero.")
                 continue
 
-            welch = u.generate_welch(wcas, cas, alpha=alpha)
+            welch = u.generate_welch(wcas_valid, cas_valid, alpha=alpha)
 
             delta[rh_i, m_i] = welch["difference"]
             ci_low[rh_i, m_i] = welch["ci_low"]
             ci_high[rh_i, m_i] = welch["ci_high"]
             p_plot_data[rh_i, m_i] = welch["p"]
 
-    # Adjust across all valid metric/M comparisons together.
-    p_adjusted = np.full_like(p_plot_data, np.nan)
-    valid_p = np.isfinite(p_plot_data)
 
-    if valid_p.any():
-        p_adjusted[valid_p] = false_discovery_control(
-            p_plot_data[valid_p], method="by"
-        )
+        valid = np.isfinite(p_plot_data[rh_i])
+
+        if valid.any():
+            p_adjusted[rh_i,valid] = false_discovery_control(
+                p_plot_data[rh_i,valid], method="bh"
+            )
 
     print("Starting Welch figures")
 
@@ -9220,10 +9229,10 @@ def gen_welch_test(show_plots=True,save_plots=False,include_totals=False,data_fi
         ax.axhline(0, color="gray", linestyle="--", linewidth=1)
 
         ax.text(
-            0.95, 0.95,
+            0.05, 0.95,
             label_from_header(header),
             transform=ax.transAxes,
-            ha="right",
+            ha="left",
             va="top",
             fontsize=14,
         )
@@ -9258,12 +9267,12 @@ def gen_welch_test(show_plots=True,save_plots=False,include_totals=False,data_fi
         Line2D(
             [], [], linestyle="none", marker="o",
             color="black", markerfacecolor="black",
-            label=r"Mean difference detected ($p_{\mathrm{adj}}<0.0027$)",
+            label=rf"Mean difference detected ($p_{{\mathrm{{adj}}}}<{alpha}$)",
         ),
         Line2D(
             [], [], linestyle="none", marker="o",
             color="black", markerfacecolor="white",
-            label=r"No mean difference detected ($p_{\mathrm{adj}}\geq0.0027$)",
+            label=rf"No mean difference detected ($p_{{\mathrm{{adj}}}}\geq{alpha}$)",
         ),
     ]
 
@@ -9314,40 +9323,41 @@ if __name__ == '__main__':
     #     (("DBAPA", 9), ("CBAPA", 5)),
     # )
 
-    gen_other_BAPA_plots(
-        show_plots=show_plots,
-        save_plots=save_plots,
-        include_totals=include_totals,
-        data_file=data_file,
-        # permutation_pairs=((("DBAPA", 9), ("CBAPA", 5)),(("BAPA", 5), ("DBAPA", 7)),),
-        permutation_pairs=DEFAULT_PERMUTATION_PAIRS,
-        seed=2,
-    )
-    gen_DBAPA_plots(
-        show_plots=show_plots,
-        save_plots=save_plots,
-        include_totals=include_totals,
-        data_file=data_file,
-        # permutation_pairs=((("DBAPA", 9), ("CBAPA", 5)),(("BAPA", 5), ("DBAPA", 7)),),
-        permutation_pairs=DEFAULT_PERMUTATION_PAIRS,
-        seed=2,
-    )
-    gen_BAPA_plots(
-        show_plots=show_plots,
-        save_plots=save_plots,
-        include_totals=include_totals,
-        data_file=data_file,
-        # permutation_pairs=((("BAPA", 5), ("DBAPA", 7)),),
-        # permutation_pairs=((("DBAPA", 9), ("CBAPA", 5)),(("BAPA", 5), ("DBAPA", 7)),),
-        permutation_pairs=DEFAULT_PERMUTATION_PAIRS,
-        seed=2, 
-    )
-    # gen_metric_plots(show_plots=show_plots,save_plots=save_plots,include_totals=include_totals,data_file=data_file)
-    gen_BAPA_plots_images(show_plots=show_plots,save_plots=save_plots,include_totals=include_totals,data_file=data_file)
-    gen_BAPA_porosity_vs_asymmetry(show_plots=show_plots,save_plots=save_plots,include_totals=include_totals,data_file=data_file)
-    gen_porosity_vs_asymmetry_fragments(show_plots=show_plots,save_plots=save_plots,include_totals=include_totals,data_file=data_file,projectile_origins_file="/mnt/49f170a6-c9bd-4bab-8e52-05b43b248577/SpaceLab_data/projectile_origins_M_20.csv")
-    gen_KS_test(show_plots=show_plots,save_plots=save_plots,include_totals=include_totals,data_file=data_file)
-    gen_welch_test(show_plots=show_plots,save_plots=save_plots,include_totals=include_totals,data_file=data_file)
+    # gen_other_BAPA_plots(
+    #     show_plots=show_plots,
+    #     save_plots=save_plots,
+    #     include_totals=include_totals,
+    #     data_file=data_file,
+    #     # permutation_pairs=((("DBAPA", 9), ("CBAPA", 5)),(("BAPA", 5), ("DBAPA", 7)),),
+    #     permutation_pairs=DEFAULT_PERMUTATION_PAIRS,
+    #     seed=2,
+    # )
+    # gen_DBAPA_plots(
+    #     show_plots=show_plots,
+    #     save_plots=save_plots,
+    #     include_totals=include_totals,
+    #     data_file=data_file,
+    #     # permutation_pairs=((("DBAPA", 9), ("CBAPA", 5)),(("BAPA", 5), ("DBAPA", 7)),),
+    #     permutation_pairs=DEFAULT_PERMUTATION_PAIRS,
+    #     seed=2,
+    # )
+    # gen_BAPA_plots(
+    #     show_plots=show_plots,
+    #     save_plots=save_plots,
+    #     include_totals=include_totals,
+    #     data_file=data_file,
+    #     # permutation_pairs=((("BAPA", 5), ("DBAPA", 7)),),
+    #     # permutation_pairs=((("DBAPA", 9), ("CBAPA", 5)),(("BAPA", 5), ("DBAPA", 7)),),
+    #     permutation_pairs=DEFAULT_PERMUTATION_PAIRS,
+    #     seed=2, 
+    # )
+    # ###### gen_metric_plots(show_plots=show_plots,save_plots=save_plots,include_totals=include_totals,data_file=data_file)
+    # gen_BAPA_plots_images(show_plots=show_plots,save_plots=save_plots,include_totals=include_totals,data_file=data_file)
+    # gen_BAPA_porosity_vs_asymmetry(show_plots=show_plots,save_plots=save_plots,include_totals=include_totals,data_file=data_file)
+    gen_porosity_vs_asymmetry_stats(show_plots=show_plots,save_plots=save_plots,include_totals=include_totals,data_file=data_file)
+    # gen_porosity_vs_asymmetry_fragments(show_plots=show_plots,save_plots=save_plots,include_totals=include_totals,data_file=data_file,projectile_origins_file="/mnt/49f170a6-c9bd-4bab-8e52-05b43b248577/SpaceLab_data/projectile_origins_M_20.csv")
+    # gen_KS_test(show_plots=show_plots,save_plots=save_plots,include_totals=include_totals,data_file=data_file)
+    # gen_welch_test(show_plots=show_plots,save_plots=save_plots,include_totals=include_totals,data_file=data_file)
     # gen_geometry_plot(save_plots=save_plots,show_plots=show_plots)
     # gen_agg_im_plot_paper2(save_plots=save_plots,show_plots=show_plots)
 
