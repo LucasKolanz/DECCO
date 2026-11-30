@@ -2,6 +2,8 @@
 #include <iostream>
 #include <fstream>
 #include <cmath>
+#include <limits>
+#include <iomanip>
 #include <algorithm>
 #include <regex>
 #include <cstring>
@@ -285,6 +287,7 @@ bool CSVHandler::writeSimData(std::vector<double> data, int width, std::string f
 
 		std::ofstream simWrite;
 		simWrite.open(filename, std::ofstream::app);
+		simWrite << std::setprecision(std::numeric_limits<double>::max_digits10);
 
 
 		simWrite << meta;
@@ -325,6 +328,7 @@ bool CSVHandler::writeEnergy(std::vector<double> data, int width, std::string fi
 		
 		std::ofstream energyWrite;
 		energyWrite.open(filename, std::ofstream::app);
+		energyWrite << std::setprecision(std::numeric_limits<double>::max_digits10);
 
 		energyWrite << meta;
 
@@ -365,6 +369,7 @@ bool CSVHandler::writeConstants(std::vector<double> data, int width, std::string
 		
 		std::ofstream constsWrite;
 		constsWrite.open(filename, std::ofstream::app);
+		constsWrite << std::setprecision(std::numeric_limits<double>::max_digits10);
 
 		for (int i = 0; i < data.size(); ++i)
 		{
@@ -832,7 +837,7 @@ bool HDF5Handler::sim_finished(std::string path, std::string file)
     return false;
 }
 
-int HDF5Handler::get_num_groups(std::string path, std::string filename)
+int HDF5Handler::get_num_groups(std::string path, std::string file)
 {
 	std::unordered_set<int> group_local;
 	int n_particles = get_num_particles(path,file);
@@ -1465,6 +1470,7 @@ std::vector<double> DECCOData::Read(std::string data_type, bool all, int line,st
 	{
 		file = filename;
 	}
+
 	
 	std::vector<double> data_read;
 	if (file.substr(file.size()-3,file.size()) == ".h5")
@@ -1500,13 +1506,14 @@ std::vector<double> DECCOData::Read(std::string data_type, bool all, int line,st
 					// start = line*widths[data_index];
 				}
 
-				data_read = H.readFile(data_type,start,widths[data_index]);
+				data_read = H.static_readFile(data_type,start,widths[data_index],false,file);
 
 			}
 		#else // csv's are still being read by functions in ball_group
 			MPIsafe_print(std::cerr,"ERROR: csv file type not yet readable by DECCOData.\n");
 			MPIsafe_exit(-1);
 		#endif	
+		// std::cerr<<data_read<<std::endl;
 	}
 	else if (file.substr(file.size()-4,file.size()) == ".csv")
 	{
