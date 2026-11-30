@@ -1375,7 +1375,7 @@ def calc_gyration_radius(effective_radius,pos,mass,radii,directory,write=False):
     return RKBM
 
 def calc_equivalent_ellipsoid_principal_axes(effective_radius,pos,mass,radii,directory,write=False):
-    principal_moi = get_principal_moi(mass,pos,radii)[::-1]
+    principal_moi = np.sort(get_principal_moi(mass, pos, radii))[::-1]
 
     total_mass = np.sum(mass)
     alphai = principal_moi/(0.4*total_mass*effective_radius**2)
@@ -1396,7 +1396,6 @@ def calc_equivalent_ellipsoid_principal_axes(effective_radius,pos,mass,radii,dir
         
         #Eigendecomposition: principal moments and axes
         vals, vecs = np.linalg.eigh(moi_com)
-        # vals = principal moments (I1, I2, I3)
         # vecs[:, i] = eigenvector for vals[i]
         
         #Sort for consistent axis order (e.g. ascending inertia)
@@ -1404,12 +1403,12 @@ def calc_equivalent_ellipsoid_principal_axes(effective_radius,pos,mass,radii,dir
         vals = vals[idx]
         vecs = vecs[:, idx]
 
-        R = vecs
+        R = vecs[:, ::-1].copy()
         # Ensure right-handed coordinate system (det = +1)
         if np.linalg.det(R) < 0:
             R[:, 0] *= -1  # flip one axis
 
-        axes = [c,b,a]
+        axes = [a,b,c]
         write_equivalent_ellipsoid(center, axes, R, directory)
 
     return a,b,c
