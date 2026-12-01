@@ -5,6 +5,7 @@
 
 # Generated documentation
 docs_build/
+Collider/objs/
 
 #.o files
 **/*.o
