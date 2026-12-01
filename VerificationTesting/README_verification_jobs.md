@@ -1,0 +1,136 @@
+# Additional simulation verification jobs
+
+These generators follow `make_weld_verification.py`: build/copy `Collider.x`,
+write each job's `input.json`, and optionally run locally or submit to Slurm.
+They use only the Python standard library. Existing welding and big-box
+generators are unchanged.
+
+| Generator | Default cases | Purpose |
+| --- | --- | --- |
+| `make_collision_verification.py` | Head-on and off-axis non-welded collisions | Exercise loading, collision setup, particle forces, and integration |
+| `make_growth_verification.py` | BPCA and symmetric BCCA to 8 particles | Exercise projectile creation, copying/merging, and repeated output initialization |
+| `make_recording_verification.py` | Sparse/dense output for non-welded and welded collisions | Check whether recording frequency changes the simulated trajectory |
+
+All cases use a fixed seed (101 by default), CSV output, one thread, and the
+non-JKR force model used by the existing welding generator. They inherit
+material/force constants from `default_files/default_input.json`. For comparisons
+across code versions, keep that file, executable build settings, and source
+aggregate files unchanged. Archive the baseline job folders before refactoring.
+
+## Prepare or run
+
+From the repository root:
+
+```bash
+# Prepare only; builds but does not launch simulations.
+python3 VerificationTesting/make_collision_verification.py --attempt-id 2
+python3 VerificationTesting/make_growth_verification.py --attempt-id 2
+python3 VerificationTesting/make_recording_verification.py --attempt-id 2
+
+# Launch the prepared jobs locally (one at a time).
+python3 VerificationTesting/make_collision_verification.py --attempt-id 2 --run
+python3 VerificationTesting/make_growth_verification.py --attempt-id 2 --run
+python3 VerificationTesting/make_recording_verification.py --attempt-id 2 --run
+```
+
+Jobs go under `<data_directory>/testJobs/<suite>_<attempt>/<case>/`.
+`--data-dir /your/data` overrides the root from the default input file.
+`--executable /path/to/Collider.x` uses an existing build instead of calling make.
+`--help` lists the common timing, seed, thread, and speed settings.
+For growth, `--tot-time` is the duration of **each addition**, not the whole job.
+`--mode BPCA` or `--mode BCCA` selects one growth mode.
+
+`run_tests.sh` now runs welding plus these three generators. Its existing
+big-box invocation remains commented out, as it was before this change.
+The commands in that file include `-r`: **running the shell script launches
+simulations**. Edit its attempt IDs/paths/compute options as needed; remove `-r`
+from each active command to prepare only. The shell script stops on command
+failure; the unchanged welding generator still has its original subprocess
+error-handling behavior.
+
+## Inputs you may need to fill in
+
+Collision and recording jobs default to the same aggregate locations as the
+welding test:
+
+```text
+<data_directory>/testData/lognorm_0/N_300/T_1000/15_simData.csv
+<data_directory>/testData/lognorm_1/N_300/T_1000/15_simData.csv
+```
+
+Change `--N-collide`, or pass `--projectile /path/15_simData.csv` and
+`--target /path/15_simData.csv`. Each input needs its matching `*_constants.csv`
+and the original `input.json` alongside it. Keep the source aggregates fixed
+between comparison runs. The generator warns about missing inputs when
+preparing, and refuses to launch until they exist. BPCA and symmetric BCCA
+generate their own initial particles and need no aggregate files.
+
+Existing completed/submitted jobs are skipped. Changed configurations and
+partial runs are refused, preserving their outputs; use a fresh `--attempt-id`.
+To resubmit a failed Slurm job, also use a new attempt ID. Launch failures return
+a nonzero status; local stdout/stderr are saved as `sim_output.txt` and
+`sim_errors.txt` in each job directory.
+
+For Slurm:
+
+```bash
+python3 VerificationTesting/make_growth_verification.py --attempt-id 3 \
+  --run --compute slurm --partition YOUR_PARTITION \
+  --account YOUR_ACCOUNT --slurm-setup /path/to/modules.sh
+```
+
+The optional setup file contains your site's module loads/environment setup.
+Build in the appropriate environment first. The generated batch script uses
+one Slurm task with OpenMP threads. Submission is not a verification pass;
+inspect the resulting output after the job finishes.
+
+## Analysis still to fill in
+
+Every job contains `verification.json` with a `checks_to_implement` checklist.
+These are simulation generators, not automatic physics validators. The local
+runner checks the exit code and presence of output/timing files only.
+
+- **Collisions:** verify finite data, mass/particle count, momentum drift,
+  contact occurrence, energy loss, and final geometry against a trusted baseline.
+  Use an absolute physical scale when initial momentum is near zero. Dissipation
+  means constant total mechanical energy is not an appropriate general test.
+- **Growth:** verify final particle count, expected size progression, mass,
+  connectedness, and reproducibility of each stage. Tune the seed, speed, and
+  per-collision duration if the chosen particles do not stick.
+- **Recording:** compare sparse and dense runs *within* each physics mode.
+  Match physical timestamps from energy output rather than row numbers. Rounding
+  the output interval to integration steps can produce different last saved
+  times. Check simulated duration before comparing states, then choose tolerances
+  for position, velocity, spin, momentum, and welded pair distances.
+
+Adaptive stepping is not included: in the current source the calls guarded by
+`dynamicTime` in the integration loops are commented out. A fixed/adaptive test
+needs that behavior restored/defined first. A mid-step restart comparison is
+also deferred: the CSV loader explicitly does not support mid-simulation
+restart. That test should use an HDF5 build and a deliberately controlled
+checkpoint, with restart timing and random-state expectations defined.
+
+Check the job-generator plumbing without running simulations:
+
+```bash
+python3 -m unittest discover -s VerificationTesting -p test_verification_jobs.py -v
+bash -n VerificationTesting/run_tests.sh
+```
+
+## Validation performed for this addition
+
+The six Python launcher tests and shell syntax check passed. Using the CPU build
+at repository commit `184a287`, both default growth modes completed at N=8.
+The two collision cases and four recording cases also completed locally using
+the generated four-particle BPCA/BCCA aggregates as projectile/target inputs.
+Particle output was checked for finite values in all eight cases; collision and
+recording energy output was checked too. These were execution smoke tests,
+not a validation of physical tolerances or the user's external 15-particle
+fixtures. Actual Slurm submission was not tested; the submission test uses a
+stub command.
+
+In that recording smoke test, sparse and dense cases saved 11 and 51 rows,
+respectively, but only their initial timestamps matched exactly. The final
+saved times differed slightly because of timestep rounding. A trajectory
+comparison needs a defined interpolation/alignment policy before it can be
+used as an automated pass/fail test.
