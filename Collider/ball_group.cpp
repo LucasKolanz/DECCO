@@ -13,6 +13,8 @@
 // #include <algorithm>
 
 #include "ball_group.hpp"
+#include "simulation_config.hpp"
+#include "simulation_io.hpp"
 #include "../utilities/math.hpp"
 #include "../utilities/vec3.hpp"
 #include "../utilities/Utils.hpp"
@@ -641,45 +643,7 @@ void Ball_group::JKRreducedInit()
 //Initializes the instance of DECCOData for reading and writing data
 void Ball_group::init_data(int counter = 0)
 {
-
-    if (data != nullptr)
-    {
-        delete data;
-        data = nullptr; 
-    }
-
-    std::string type = "";
-    
-    if (attrs.typeSim == relax)
-    {
-        type = "RELAX";
-    }
-
-    std::string sav_file;
-    if (attrs.data_type == 0) //h5
-    {
-        sav_file = attrs.output_folder+std::to_string(counter)+"_"+type+"data."+attrs.filetype;
-    }
-    else if (attrs.data_type == 1) //csv
-    {
-        sav_file = attrs.output_folder+std::to_string(counter)+"_"+type+"simData.csv";
-    }
-    else
-    {
-        std::string message("ERROR: data_type '"+attrs.filetype+"' not supported.\n"); 
-        MPIsafe_print(std::cerr,message);
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-
-    if(attrs.skip > 0)
-    {
-        data = new DECCOData(sav_file,attrs.num_particles,attrs.steps/attrs.skip+1,attrs.steps);
-    }
-    else
-    {
-        data = new DECCOData(sav_file,attrs.num_particles,0,attrs.steps);
-    }
-    
+    simulation_io::init_data(*this, counter);
 }
 
 
@@ -712,263 +676,7 @@ int Ball_group::set_num_groups()
 //Parses input.json file that is in the same folder the executable is in
 void Ball_group::parse_input_file(std::string location)
 {
-    MPIsafe_print(std::cerr,std::string("Parsing input file: "+location+"input.json\n"));
-    json inputs = getJsonFromFolder(location);
-    set_attribute(inputs,"output_folder",attrs.output_folder);
-    if (attrs.output_folder == "")
-    {
-        MPIsafe_print(std::cerr,"ERROR: output_folder not specified in input.json. This cannot be left blank.");
-        MPIsafe_exit(-1);
-    }
-
-    set_attribute(inputs,"data_directory",attrs.data_directory);
-    set_attribute(inputs,"random_folder_template",attrs.random_folder_template);
-    std::string temp_sim_type = "";
-    set_attribute(inputs,"simType",temp_sim_type);
-    std::string temp_symmetric = "";
-    set_attribute(inputs,"symmetric",temp_symmetric);
-    if (temp_sim_type == "BPCA")
-    {
-        attrs.typeSim = BPCA;
-    }
-    else if (temp_sim_type == "BCCA")
-    {
-        attrs.typeSim = BCCA;
-        if (temp_symmetric == "True" || temp_symmetric == "true" || temp_symmetric == "1")
-        {
-            attrs.symmetric = true;
-        }
-        else if (temp_symmetric == "False" || temp_symmetric == "false" || temp_symmetric == "0")
-        {
-            attrs.symmetric = false;
-        }
-        else
-        {
-            MPIsafe_print(std::cerr,"Simulation input 'symmetric' must be either true or false. Setting to 'true' as default.");
-            attrs.symmetric = true;
-        }
-    }
-    else if (temp_sim_type == "BAPA")
-    {
-        attrs.typeSim = BAPA;
-    }
-    else if (temp_sim_type == "collider")
-    {
-        attrs.typeSim = collider;
-    }
-    else if (temp_sim_type == "relax")
-    {
-        attrs.typeSim = relax;
-        set_attribute(inputs,"relaxIndex",attrs.relax_index);
-        // attrs.relax_index = inputs["relaxIndex"];
-    }
-    else if (temp_sim_type == "custom")
-    {
-        attrs.typeSim = custom;
-    }
-
-    attrs.JKR = get_JKR(location);
-    if (attrs.JKR)
-    {
-        std::string temp_material = "";
-        set_attribute(inputs,"material",temp_material);
-        if (temp_material == "amorphousCarbon")
-        {
-            attrs.material = amorphousCarbon;
-        }
-        else if (temp_material == "quartz")
-        {
-            attrs.material = quartz;
-        }
-        else
-        {
-            MPIsafe_print(std::cerr,"attribute 'material' with value '"+temp_material+"' is not valid.\n");
-            MPIsafe_exit(-1);
-        }
-    }
-
-    std::string temp_weld = "";
-    set_attribute(inputs,"weld", temp_weld);
-    if (temp_weld == "True" || temp_weld == "true" || temp_weld == "1")
-    {
-        attrs.weld = true;
-    }
-    else if (temp_weld == "False" || temp_weld == "false" || temp_weld == "0")
-    {
-        attrs.weld = false;
-    }
-
-
-    std::string temp_dataFormat = "";
-    set_attribute(inputs,"dataFormat",temp_dataFormat);
-    if (temp_dataFormat == "h5" || temp_dataFormat == "hdf5")
-    {
-        attrs.data_type = 0;
-        attrs.filetype = "h5";
-    }
-    else if (temp_dataFormat == "csv")
-    {
-        attrs.data_type = 1;
-        attrs.filetype = "csv";
-    }
-
-
-    
-
-    std::string temporary_distribution = "";
-    set_attribute(inputs,"radiiDistribution",temporary_distribution);
-    std::transform(temporary_distribution.begin(), temporary_distribution.end(), temporary_distribution.begin(), ::tolower);
-    if (temporary_distribution == "lognormal" || temporary_distribution == "lognorm")
-    {
-        attrs.radiiDistribution = logNorm;
-    }
-    else if (temporary_distribution == "const" || temporary_distribution == "constant")
-    {
-        attrs.radiiDistribution = constant;
-    }
-    else
-    {
-        MPIsafe_print(std::cerr, "WARNING: radiiDistribution not specified. Defaulting to 'constant'.\n");
-        attrs.radiiDistribution = constant;
-    }
-
-    set_attribute(inputs,"N",attrs.N);
-    set_attribute(inputs,"M",attrs.M);
-    if (attrs.M < 0)
-    {
-        std::string temp_m_range;
-        set_attribute(inputs,"M_range",temp_m_range);
-        if (temp_m_range != "")
-        {
-            char colon;
-            std::stringstream ss(temp_m_range);
-            ss >> attrs.M_min >> colon >> attrs.M_max;
-
-            if (!(ss && colon == ':'))
-            {
-                MPIsafe_print(std::cerr, "ERROR: Format error in M_range. Should be two integers separated by a colon.\n");
-                MPIsafe_exit(-1);
-            }
-        }
-        // else
-        // {
-        //     MPIsafe_print(std::cerr,"ERROR: attribute M < 0 but M_range not specified in input file.\n");
-        //     MPIsafe_exit(-1);
-        // }
-    }
-
-
-    set_attribute(inputs,"dynamicTime",attrs.dynamicTime);
-    set_attribute(inputs,"G",attrs.G);
-    set_attribute(inputs,"density",attrs.density);
-    set_attribute(inputs,"u_s",attrs.u_s);
-    set_attribute(inputs,"u_r",attrs.u_r);
-    set_attribute(inputs,"sigma",attrs.sigma);
-    set_attribute(inputs,"Y",attrs.Y);
-    set_attribute(inputs,"cor",attrs.cor);
-    set_attribute(inputs,"simTimeSeconds",attrs.simTimeSeconds);
-    set_attribute(inputs,"timeResolution",attrs.timeResolution);
-    attrs.fourThirdsPiRho = 4. / 3. * pi * attrs.density;
-    set_attribute(inputs,"scaleBalls",attrs.scaleBalls);
-    set_attribute(inputs,"maxOverlap",attrs.maxOverlap);
-    set_attribute(inputs,"KEfactor",attrs.KEfactor);
-
-    set_attribute(inputs,"MPInodes",attrs.MAXMPInodes);
-    attrs.MPInodes = attrs.MAXMPInodes;
-    set_attribute(inputs,"OMPthreads",attrs.MAXOMPthreads);
-    attrs.MAXOMPthreads = inputs["OMPthreads"];
-    attrs.OMPthreads = attrs.MAXOMPthreads;
- 
-    //Specifying one of these will modify the velocity of the collision
-    //If both are specified, then print out a warning and use eta.
-    //However, v_custom can't be set until you know the mass of the projectile
-    //if you are setting based on temp, so we do this in the init functions.
-    set_attribute(inputs,"temp",attrs.temp);
-    set_attribute(inputs,"eta",attrs.eta);
-
-    std::string temp_v_custom = "";    
-    set_attribute(inputs,"v_custom",temp_v_custom);
-    if (temp_v_custom == std::string("default") || temp_v_custom == "")
-    {
-        attrs.v_custom = -1;
-    }
-    else
-    {
-        attrs.v_custom = std::stod(temp_v_custom);
-    }
-
-    double temp_kConst = -1.0;
-    set_attribute(inputs,"kConsts",temp_kConst);
-    attrs.kConsts = temp_kConst * (attrs.fourThirdsPiRho / (attrs.maxOverlap * attrs.maxOverlap));
-    set_attribute(inputs,"impactParameter",attrs.impactParameter);
-    set_attribute(inputs,"Ha",attrs.Ha);
-    double temp_h_min = -1.0;
-    set_attribute(inputs,"h_min",temp_h_min);
-    attrs.h_min = temp_h_min * attrs.scaleBalls;
-
-    std::string temp_cone = "default";
-    set_attribute(inputs,"cone",temp_cone);
-    if (temp_cone == std::string("default"))
-    {
-        attrs.cone = pi/2;
-    }
-    else
-    {
-        attrs.cone = std::stod(temp_cone);
-    }
-
-    set_attribute(inputs,"properties",attrs.properties);
-    set_attribute(inputs,"genBalls",attrs.genBalls);
-    set_attribute(inputs,"attempts",attrs.attempts);
-    set_attribute(inputs,"skip",attrs.skip);
-    set_attribute(inputs,"steps",attrs.steps);
-    set_attribute(inputs,"dt",attrs.dt);
-    set_attribute(inputs,"kin",attrs.kin);
-    set_attribute(inputs,"kout",attrs.kout);
-
-    std::string temp_spaceRange = "default";
-    set_attribute(inputs,"spaceRange",temp_spaceRange);
-    if (temp_spaceRange == std::string("default"))
-    {
-        attrs.spaceRange = 4 * std::pow(
-                        (1. / .74 * attrs.scaleBalls * attrs.scaleBalls * attrs.scaleBalls * attrs.genBalls),
-                        1. / 3.); 
-    }
-    else
-    {
-        attrs.spaceRange = std::stod(temp_spaceRange);
-    }
-
-    std::string temp_spaceRangeIncrement = "default";
-    set_attribute(inputs,"spaceRangeIncrement",temp_spaceRangeIncrement);
-    if (temp_spaceRangeIncrement == std::string("default"))
-    {
-        attrs.spaceRangeIncrement = attrs.scaleBalls * 3;
-    }
-    else
-    {
-        attrs.spaceRangeIncrement = std::stod(temp_spaceRangeIncrement);
-    }
-
-    set_attribute(inputs,"z0Rot",attrs.z0Rot);
-    set_attribute(inputs,"y0Rot",attrs.y0Rot);
-    set_attribute(inputs,"z1Rot",attrs.z1Rot);
-    set_attribute(inputs,"y1Rot",attrs.y1Rot);
-
-    set_attribute(inputs,"simTimeElapsed",attrs.simTimeElapsed);
-    set_attribute(inputs,"projectileName",attrs.projectileName);
-    set_attribute(inputs,"targetName",attrs.targetName);
-
-    std::string temp_output_prefix = "default";
-    set_attribute(inputs,"output_prefix",temp_output_prefix);
-    if (temp_output_prefix == std::string("default"))
-    {
-        attrs.output_prefix = "";
-    }
-
-    set_attribute(inputs,"radiiFraction",attrs.radiiFraction);
-    attrs.output_width = attrs.num_particles;
-
+    simulation_config::parse_input_file(attrs, location);
 }
 
 vec3 Ball_group::calc_group_com(const int group_num)
@@ -1546,102 +1254,12 @@ void Ball_group::updatePE()
 
 std::string Ball_group::get_data_info()
 {
-    std::ostringstream out_stream;
-    out_stream << std::setprecision(std::numeric_limits<double>::max_digits10);
-    
-    out_stream<<"steps:"<<attrs.steps<<",skip:"<<attrs.skip;
-    out_stream<<",kin:"<<attrs.kin<<",kout:"<<attrs.kout<<",dt:"<<attrs.dt;
-
-    return out_stream.str();
+    return simulation_io::get_data_info(*this);
 }
 
 void Ball_group::sim_init_write(int counter)
 {
-    MPIsafe_print(std::cerr,"Sim init write for index: " + std::to_string(counter) + '\n');
-    init_data(counter);
-
-    // if (counter > 0) { filename.insert(0, std::to_string(counter) + '_'); }
-
-    std::vector<double> constData(data->getWidth("constants")*attrs.num_particles);
-    // Write constant data:
-    int pt = 0;
-    int jump = data->getSingleWidth("constants");
-    for (int i = 0; i < attrs.num_particles; i++) 
-    {
-        constData[pt] = R[i];
-        constData[pt+1] = m[i];
-        constData[pt+2] = moi[i];
-        pt += jump;
-    }
-
-    data->Write(constData,"constants"); //THIS MUST COME BEFORE THE NEXT WRITE METADATA otherwise the h5 file wont be initiated
-    if (attrs.data_type == 0) //This meta write is for restarting jobs. Only necessary for hdf5
-    {
-        data->WriteMeta(get_data_info(),attrs.sim_meta_data_name,"constants");
-    }
-
-
-    energyBuffer = std::vector<double> (data->getWidth("energy"));
-    energyBuffer[0] = attrs.simTimeElapsed;
-    energyBuffer[1] = PE;
-    energyBuffer[2] = KE;
-    energyBuffer[3] = PE+KE;
-    energyBuffer[4] = mom.norm();
-    energyBuffer[5] = ang_mom.norm();
-    data->Write(energyBuffer,"energy");
-
-    // Reinitialize energies for next step:
-    KE = 0;
-    PE = 0;
-    mom = {0, 0, 0};
-    ang_mom = {0, 0, 0};
-
-    // Send position and rotation to buffer:
-    ballBuffer = std::vector<double> (data->getWidth("simData"));
-    pt = 0;
-    jump = data->getSingleWidth("simData");
-    for (int i = 0; i < attrs.num_particles; i++) 
-    {
-        ballBuffer[pt] = pos[i].x;
-        ballBuffer[pt+1] = pos[i].y;
-        ballBuffer[pt+2] = pos[i].z;
-        ballBuffer[pt+3] = w[i].x;
-        ballBuffer[pt+4] = w[i].y;
-        ballBuffer[pt+5] = w[i].z;
-        ballBuffer[pt+6] = w[i].norm();
-        ballBuffer[pt+7] = vel[i].x;
-        ballBuffer[pt+8] = vel[i].y;
-        ballBuffer[pt+9] = vel[i].z;
-        ballBuffer[pt+10] = group[i];
-        pt += jump;
-    }
-    data->Write(ballBuffer,"simData",1);
-
-    //Initialize ballBuffer and energyBuffer to the size they should be for actual sim
-    energyBuffer.clear();
-    ballBuffer.clear();
-
-    energyBuffer = std::vector<double> (data->getWidth("energy")*bufferlines);
-    ballBuffer = std::vector<double> (data->getWidth("simData")*bufferlines);
-
-    //initialize num_writes
-    attrs.num_writes = 0;
-
-    std::cerr << "\nSimulating " << attrs.steps * attrs.dt / 60 / 60 << " hours.\n";
-    std::cerr << "Total mass: " << attrs.m_total << '\n';
-    std::cerr << "\n===============================================================\n";
-
-
-    //test writing out the angular position
-    // std::ofstream outfile;
-    // outfile.open("/mnt/49f170a6-c9bd-4bab-8e52-05b43b248577/SpaceLab_branch/SpaceLab_data/jobs/JKRTest/angularPosition.txt", std::ios_base::app);
-
-    // for (int i = 0; i < attrs.num_particles; ++i)
-    // {
-    //     outfile<<scientific(Eu0[i])<<','<<scientific(Eu[i])<<";";
-    // }
-    // outfile<<'\n';
-
+    simulation_io::sim_init_write(*this, counter);
 }
 
 
@@ -3022,79 +2640,13 @@ void Ball_group::init_conditions()
 
 void Ball_group::parseSimData(std::string line)
 {
-    std::string lineElement;
-    // Get number of balls in file
-    int count = 54 / attrs.properties;
-    attrs.num_particles = static_cast<int>((static_cast<int>(std::count(line.begin(), line.end(), ',')) + 1)/11);
-    if (attrs.num_particles > 0)
-    {
-        count = attrs.num_particles;
-    }
-    if (attrs.properties == -1)
-    {
-        std::cerr<<"WARNING: attrs.properties not set. Setting attrs.properties = 11 by default."<<std::endl;
-        attrs.properties = 11;
-    }
-    // int count = std::count(line.begin(), line.end(), ',') / properties + 1;
-
-    allocate_group(count);
-    if (attrs.JKR)
-    {
-        allocate_group_JKR(count);
-    }
-    std::stringstream chosenLine(line);  // This is the last line of the read file, containing all data
-                                         // for all balls at last time step
-    
-
-    // Get position and angular velocity data:
-    for (int A = 0; A < attrs.num_particles; A++) {
-        for (int i = 0; i < 3; i++)  // Position
-        {
-            std::getline(chosenLine, lineElement, ',');
-            pos[A][i] = std::stod(lineElement);
-        }
-        for (int i = 0; i < 3; i++)  // Angular Velocity
-        {
-            std::getline(chosenLine, lineElement, ',');
-            w[A][i] = std::stod(lineElement);
-        }
-        std::getline(chosenLine, lineElement, ',');  // Angular velocity magnitude skipped
-        for (int i = 0; i < 3; i++)                  // velocity
-        {
-            std::getline(chosenLine, lineElement, ',');
-            vel[A][i] = std::stod(lineElement);
-        }
-        std::getline(chosenLine,lineElement);
-        group[A] = std::stod(lineElement);
-        for (int i = 0; i < attrs.properties - 11; i++)  // We used 11 elements. This skips the rest.
-        {
-            std::getline(chosenLine, lineElement, ',');
-        }
-    }
+    simulation_io::parseSimData(*this, line);
 }
 
 /// Get previous sim constants by filename.
 void Ball_group::loadConsts(const std::string& path, const std::string& filename)
 {
-    // Get radius, mass, moi:
-    std::string constantsFilename = path + filename;// + "constants.csv";
-    if (auto ConstStream = std::ifstream(constantsFilename, std::ifstream::in)) {
-        std::string line, lineElement;
-        for (int A = 0; A < attrs.num_particles; A++) {
-            std::getline(ConstStream, line);  // Ball line.
-            std::stringstream chosenLine(line);
-            std::getline(chosenLine, lineElement, ',');  // Radius.
-            R[A] = std::stod(lineElement);
-            std::getline(chosenLine, lineElement, ',');  // Mass.
-            m[A] = std::stod(lineElement);
-            std::getline(chosenLine, lineElement, ',');  // Moment of inertia.
-            moi[A] = std::stod(lineElement);
-        }
-    } else {
-        MPIsafe_print(std::cerr,"Could not open constants file: " + constantsFilename + " ... Exiting program.\n");
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-    getMass();
+    simulation_io::loadConsts(*this, path, filename);
 }
 
 
@@ -3102,42 +2654,7 @@ void Ball_group::loadConsts(const std::string& path, const std::string& filename
 /// Get last line of previous simData by filename.
 [[nodiscard]] std::string Ball_group::getLastLine(const std::string& path, const std::string& filename)
 {
-
-
-    if (auto simDataStream = std::ifstream(path+filename, std::ifstream::in)) {
-        MPIsafe_print(std::cerr,"\nParsing last line of data.\n");
-
-        simDataStream.seekg(-1, std::ios_base::end);  // go to 
-         // spot before the EOF
-
-        bool keepLooping = true;
-        bool first_run = true;
-        while (keepLooping) {
-            char ch = ' ';
-            simDataStream.get(ch);  // Get current byte's data
-
-            if (static_cast<int>(simDataStream.tellg()) <=
-                1) {                     // If the data was at or before the 0th byte
-                simDataStream.seekg(0);  // The first line is the last line
-                keepLooping = false;     // So stop there
-            } else if (ch == '\n' && not first_run) {     // If the data was a newline
-                keepLooping = false;     // Stop at the current position (if we arent on the first character).
-            } else {                     // If the data was neither a newline nor at the 0 byte
-                simDataStream.seekg(-2, std::ios_base::cur);  // Move to the front of that data, then to
-                                                              // the front of the data before it
-            }
-            first_run = false;
-        }
-        std::string line;
-        std::getline(simDataStream, line);  // Read the current line
-        return line;
-    } else {
-
-        std::string message("Could not open simData file: "+path+filename+"... Exiting program.\n");
-        MPIsafe_print(std::cerr,message);
-        MPIsafe_exit(EXIT_FAILURE);
-        return "ERROR"; //This shouldn't return but not returning anything is giving a warning
-    }
+    return simulation_io::getLastLine(path, filename);
 }
 
 
@@ -3287,352 +2804,25 @@ void Ball_group::generate_ball_field(const int nBalls)
 /// Make ballGroup from file data.
 void Ball_group::loadSim(const std::string& path, const std::string& filename,const bool verbose)
 {
-    std::string file = filename;
-    //file we are loading is csv file
-    size_t _pos;
-    int file_index;
-
-
-    if (file.substr(file.size()-4,file.size()) == ".csv")
-    {
-        loadDatafromCSV(path,file);
-    }
-    else if (file.substr(file.size()-3,file.size()) == ".h5")
-    {
-        #ifdef HDF5_ENABLE
-            loadDatafromH5(path,file);
-        #else
-            MPIsafe_print(std::cerr,"ERROR: HDF5 not enabled, could not open file '"+path+file+"'. Please recompile with -DHDF5_ENABLE and try again.\n");
-            MPIsafe_exit(EXIT_FAILURE);
-        #endif
-    }
-    else
-    {
-        MPIsafe_print(std::cerr,"ERROR: filename in loadSim is of unknown type.\n");
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-
-    calc_helpfuls();
-
-    if (verbose)
-    {
-        std::string message("Balls: " + std::to_string(attrs.num_particles) + '\n' + 
-                            "Mass: " + dToSci(attrs.m_total) + '\n' +
-                            "Approximate radius: " + dToSci(attrs.initial_radius) + " cm.\n" +
-                            "SOC: " + dToSci(attrs.soc) + '\n');
-        MPIsafe_print(std::cerr,message);
-    }
-
-    if (attrs.weld)
-    {
-        set_num_groups();
-        allocate_weld_group(attrs.num_groups);
-    }
+    simulation_io::loadSim(*this, path, filename, verbose);
 }
 
 void Ball_group::parse_meta_data(std::string metadata)
 {
-    std::string subdata,data_t,intstr;
-    size_t comma_pos,colon_pos;
-    bool run = true;    
-
-    while (run)
-    {
-        comma_pos = metadata.find_first_of(",");      
-        subdata = metadata.substr(0,comma_pos);
-        colon_pos = subdata.find_first_of(":");
-
-        data_t = subdata.substr(0,colon_pos);
-        intstr = subdata.substr(colon_pos+1,subdata.length());
-
-        if (data_t == "steps")
-        {
-            attrs.steps = stoi(intstr);
-        }
-        else if (data_t == "skip")
-        {
-            attrs.skip = stoi(intstr);
-        }
-        else if (data_t == "kin")
-        {
-            std::istringstream in_stream(intstr);
-            double retrieved_double;
-            in_stream >> retrieved_double;
-            attrs.kin = retrieved_double;
-        }
-        else if (data_t == "kout")
-        {
-            std::istringstream in_stream(intstr);
-            double retrieved_double;
-            in_stream >> retrieved_double;
-            attrs.kout = retrieved_double;
-        }
-        else if (data_t == "dt")
-        {
-            std::istringstream in_stream(intstr);
-            double retrieved_double;
-            in_stream >> retrieved_double;
-            attrs.dt = retrieved_double;
-        }
-        else
-        {
-            MPIsafe_print(std::cerr,"DECCO ERROR: sim metadata '"+data_t+"' doesn't exist.\n");
-            exit(EXIT_FAILURE);
-        }
-
-
-        metadata = metadata.substr(comma_pos+1,metadata.length());
-
-        if (comma_pos == std::string::npos)
-        {
-            run = false;
-        }
-    }
-
+    simulation_io::parse_meta_data(*this, metadata);
 }
 
 
 void Ball_group::loadDatafromCSV(std::string path,std::string file)
 {
-    //read metadata to determine steps and skip variables
-    std::string meta = "";//CSVHandler::readMetadataFromDataset("constants",path+file,attrs.sim_meta_data_name);
-    size_t _pos = file.find_first_of("_");
-    int file_index = stoi(file.substr(0,_pos));
-    //Need to make metadata for csv before we can read it
-    bool has_meta = false;
-    //If this error happens then then we cannot restart from midway through a sim.
-    //This is because the metadata containing the info needed was missing for somereason
-  
-    //CSV cannot restart from midway through a sim at the moment. 
-    //At the moment this code is copied from loadDatafromH5
-    // if (meta == ERR_RET_MET)  
-    if (false)  
-    {
-        // has_meta = false;
-        // //If the highest sim is not finished, we need to load up the previous one and delete the partially completed sim
-        // if (!HDF5Handler::sim_finished(path,file))
-        // {
-        //     std::string rmfile = file;
-
-        //     #ifdef MPI_ENABLE
-        //         MPI_Barrier(MPI_COMM_WORLD);
-                
-        //         int status;
-        //         int send_result;
-        //         //If multiple nodes, we don't want to delete until everyone has loaded
-        //         if (getRank() == 0)
-        //         {
-        //             status = remove(rmfile.c_str());
-        //             if (getSize() > 1)
-        //             {
-        //                 for (int i = 1; i < getSize(); i++)
-        //                 {
-        //                     send_result = MPI_Send(&status, 1, MPI_INT, i, 0, MPI_COMM_WORLD);
-        //                     if (send_result != MPI_SUCCESS)
-        //                     {
-        //                         std::cerr<<"ERROR: MPI_Send to node "<<i<<" errored with code "<<send_result<<std::endl;   
-        //                         MPIsafe_exit(-1);
-        //                     }
-        //                 }
-
-        //             }
-        //         }
-        //         else
-        //         {
-        //             MPI_Status mpistat;
-        //             MPI_Recv(&status, 1, MPI_INT, 0, 0, MPI_COMM_WORLD, &mpistat);
-        //             //verify Recv worked
-        //             if (mpistat.MPI_ERROR != MPI_SUCCESS)
-        //             {
-        //                 std::cerr<<"ERROR: MPI_Recv for node "<<getRank()<<" errored with code "<<mpistat.MPI_ERROR<<std::endl;   
-        //                 MPIsafe_exit(-1);
-        //             }
-        //         }
-        //     #else
-        //         int status = remove(rmfile.c_str());
-        //     #endif
-            
-
-        //     if (status != 0)
-        //     {
-        //         std::string message("File: '"+rmfile+"' could not be removed, now exiting with failure.\n");
-        //         MPIsafe_print(std::cerr,message);
-        //         MPIsafe_exit(EXIT_FAILURE);
-        //     }
-        //     file_index--;
-        //     file = std::to_string(file_index) + file.substr(_pos,file.size());
-
-        // }
-    }
-
-    //This needs to be here because its used in the following function
-    attrs.start_index = file_index;
-    
-    int num_particles = CSVHandler::get_num_particles(path,file);
-    attrs.num_groups = CSVHandler::get_num_groups(path,file);
-    allocate_group(num_particles);
-    if (get_JKR(path))
-    {
-        allocate_group_JKR(num_particles);
-    }
-    
-    //Load constants because this can be done without an initialized instance of DECCOData
-    CSVHandler::loadConsts(path,file,R,m,moi);
-    getMass();
-
-
-    int writes;
-    // if (attrs.typeSim != relax && has_meta) //Relax jobs should not read in the metadata for dt, steps, etc. That is for restarting jobs.
-    if (false) //Relax jobs should not read in the metadata for dt, steps, etc. That is for restarting jobs.
-    {
-        parse_meta_data(meta);
-
-        //Now we have all info we need to initialze an instance of DECCOData.
-        //However, data_written_so_far needs to be determined and set since this is a restart.
-        //All this happens in the next two functions. 
-        init_data(attrs.start_index);
-        //writes is 0 if there is no writes so far (I don't think this should happen but if it does, more stuff needs to happen).
-        //writes is >0 then that is how many writes there have been.
-        //writes is -1 if there are writes and the sim is already finished. 
-        #ifdef HDF5_ENABLE
-            writes = data->setWrittenSoFar(path,file);
-        #endif
-    }
-    else
-    {
-        // init_data(attrs.start_index);
-        writes = -1;
-    }
-    // if (writes == 0)//This should really never happen. If it did then there is an empty h5 file
-    // {
-    //     std::cerr<<"not implimented"<<std::endl;
-    //     exit(-1);
-    // }
-    if(writes > 0) //Works
-    {
-        //SHOULD NOT RUN UNTIL MID SIM RESTART FOR CSV IS FIGURED OUT
-        MPIsafe_print(std::cerr,"ERROR: mid sim restart not initialized for csv files yet.\n");
-        MPIsafe_exit(-1);
-        
-        // //This cannot be done without an instance of DECCOData, that is why these are different than loadConsts
-        // data -> loadSimData(path,file,pos,w,vel);
-
-
-        // //initiate buffers since we won't call sim_init_write on a restart
-        // energyBuffer = std::vector<double> (data->getWidth("energy")*bufferlines);
-        // ballBuffer = std::vector<double> (data->getWidth("simData")*bufferlines);
-        
-        // MPIsafe_print(std::cerr,"mid_sim_restart\n");
-        // attrs.mid_sim_restart = true;
-        // attrs.start_step = attrs.skip*(writes-1)+1;
-        // attrs.start_index++;
-    }
-    else if(writes == -1) //Works
-    {
-        if (attrs.typeSim != relax && has_meta)
-        {
-            data -> loadSimData(path,file,pos,w,vel,group);
-        }
-        else
-        {
-            CSVHandler::loadCSVSimData(path,file,pos,w,vel,group);
-        }
-        attrs.start_index++;
-    }
-    else
-    {
-        MPIsafe_print(std::cerr,"ERROR: in setWrittenSoFar() output of value '"+std::to_string(writes)+"'.\n");
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-    
-
+    simulation_io::loadDatafromCSV(*this, path, file);
 }
 
 
 #ifdef HDF5_ENABLE
 void Ball_group::loadDatafromH5(std::string path,std::string file)
 {
-    //read metadata to determine steps and skip variables
-    std::string meta = HDF5Handler::readMetadataFromDataset("constants",path+file,attrs.sim_meta_data_name);
-    size_t _pos = file.find_first_of("_");
-    int file_index = stoi(file.substr(0,_pos));
-    bool has_meta = true;
-    //If this error happens then then we cannot restart from midway through a sim.
-    //This is because the metadata containing the info needed was missing for somereason
-
-    //This needs to be here because its used in the following function
-    attrs.start_index = file_index;
-    
-    int num_particles = HDF5Handler::get_num_particles(path,file);
-    attrs.num_groups = HDF5Handler::get_num_groups(path,file);
-    allocate_group(num_particles);
-    if (get_JKR(path))
-    {
-        allocate_group_JKR(num_particles);
-    }
-    
-    //Load constants because this can be done without an initialized instance of DECCOData
-    HDF5Handler::loadConsts(path,file,R,m,moi);
-    getMass();
-
-    int writes;
-    if (attrs.typeSim != relax && has_meta) //Relax jobs should not read in the metadata for dt, steps, etc. That is for restarting jobs.
-    {
-        parse_meta_data(meta);
-
-        //Now we have all info we need to initialze an instance of DECCOData.
-        //However, data_written_so_far needs to be determined and set since this is a restart.
-        //All this happens in the next two functions. 
-        init_data(attrs.start_index);
-        //writes is 0 if there is no writes so far (I don't think this should happen but if it does, more stuff needs to happen).
-        //writes is >0 then that is how many writes there have been.
-        //writes is -1 if there are writes and the sim is already finished. 
-        writes = data->setWrittenSoFar(path,file);
-    }
-    else
-    {
-
-        // init_data(attrs.start_index);
-        writes = -1;
-    }
-    // if (writes == 0)//This should really never happen. If it did then there is an empty h5 file
-    // {
-    //     std::cerr<<"not implimented"<<std::endl;
-    //     exit(-1);
-    // }
-    if(writes > 0) //Works
-    {
-        //This cannot be done without an instance of DECCOData, that is why these are different than loadConsts
-        data -> loadSimData(path,file,pos,w,vel,group);
-
-
-        //initiate buffers since we won't call sim_init_write on a restart
-        energyBuffer = std::vector<double> (data->getWidth("energy")*bufferlines);
-        ballBuffer = std::vector<double> (data->getWidth("simData")*bufferlines);
-        
-        MPIsafe_print(std::cerr,"mid_sim_restart\n");
-        attrs.mid_sim_restart = true;
-        attrs.start_step = attrs.skip*(writes-1)+1;
-        // attrs.start_index++;
-    }
-    else if(writes == -1) //Works
-    {
-        if (attrs.typeSim != relax && has_meta)
-        {
-            data -> loadSimData(path,file,pos,w,vel,group);
-        }
-        else
-        {
-            HDF5Handler::loadh5SimData(path,file,pos,w,vel,group);
-        }
-        attrs.start_index++;
-    }
-    else
-    {
-        MPIsafe_print(std::cerr,"ERROR: in setWrittenSoFar() output of value '"+std::to_string(writes)+"'.\n");
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-     
+    simulation_io::loadDatafromH5(*this, path, file);
 }
 #endif
 
@@ -4205,75 +3395,9 @@ void Ball_group::sim_init_two_cluster(
 // @returns 0 if this is starting from scratch
 // @returns 1 if this is a restart
 // @returns 2 if this job is already finished
-int Ball_group::check_restart(std::string folder,bool relax/*=false*/) 
+int Ball_group::check_restart(std::string folder,bool relax/*=false*/)
 {
-    std::string simDatacsv;
-    std::string datah5;
-
-    if (relax)
-    {
-        simDatacsv = "_RELAXsimData.csv";
-        datah5 = "_RELAXdata.h5";
-    }
-    else
-    {
-        simDatacsv = "_simData.csv";
-        datah5 = "_data.h5";
-    }
-
-    std::string file;
-    // int tot_count = 0;
-    // int file_count = 0;
-    int largest_file_index = -1;
-    int file_index=0;
-    for (const auto & entry : fs::directory_iterator(folder))
-    {
-        if (!fs::is_regular_file(entry.path())) {
-            continue;  // Skip directories or non-regular files
-        }
-
-        file = entry.path().filename().string();
-        
-        if (file.substr(0,file.size()-4) == "timing")
-        {
-            return 2;
-        }
-
-        //Is the data in csv format? (and isnt job_data.csv)
-        if (file.size() >= simDatacsv.size() && file.substr(file.size()-simDatacsv.size(),file.size()) == simDatacsv)
-        {
-            // file_count++;
-            size_t _pos = file.find_first_of("_");
-            size_t _secpos = file.substr(_pos+1,file.size()).find_first_of("_");
-            _secpos += _pos+1; //add 1 to account for _pos+1 in substr above
-            file_index = stoi(file.substr(0,file.find_first_of("_")));
-
-            if (file_index > largest_file_index)
-            {
-                largest_file_index = file_index;
-            }
-        }
-        else if (file.size() >= datah5.size() && file.substr(file.size()-datah5.size(),file.size()) == datah5)
-        {
-            size_t _pos = file.find_first_of("_");
-            file_index = stoi(file.substr(0,file.find_first_of("_")));
-            if (file_index > largest_file_index)
-            {
-                largest_file_index = file_index;
-            }
-        }
-    }
-    
-    if (largest_file_index > -1)
-    {
-        return 1;
-    }
-    else
-    {
-        return 0;
-    }
-
-    
+    return simulation_io::check_restart(folder, relax);
 }
 
 //with a known slope and intercept, givin N, the number of particles, what is the 
@@ -6403,19 +5527,7 @@ bool Ball_group::isAggregation()
 
 bool get_JKR(const std::string folder)
 {
-    json inputs = getJsonFromFolder(folder);
-    bool JKR = false;
-    std::string temp_JKR = "";
-    set_attribute(inputs,"JKR", temp_JKR);
-    if (temp_JKR == "True" || temp_JKR == "true" || temp_JKR == "1")
-    {
-        JKR = true;
-    }
-    else if (temp_JKR == "False" || temp_JKR == "false" || temp_JKR == "0")
-    {
-        JKR = false;
-    }
-    return JKR;
+    return simulation_config::get_JKR(folder);
 }
 
 

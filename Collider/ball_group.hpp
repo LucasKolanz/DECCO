@@ -332,7 +332,14 @@ struct Ball_group_attributes
 };
 
 
-/// @brief Facilitates the concept of a group of balls with physical properties.
+/// @brief Stores and evolves the particles in a DECCO simulation.
+///
+/// Maintains particle properties, interaction data, and optional welded
+/// rigid-body state for aggregation, collision, and relaxation simulations.
+/// Provides initialization, interaction, and time-integration routines.
+/// Configuration parsing delegates to simulation_config; file loading,
+/// output initialization, metadata, and restart discovery delegate to
+/// simulation_io. The public methods remain available for existing callers.
 class Ball_group
 {
 public:
