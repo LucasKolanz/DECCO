@@ -273,7 +273,7 @@ void Ball_group::colliderInit(const std::string path)
     // parse_input_file(std::string(path));
     sim_init_two_cluster(path, attrs.projectileName, attrs.targetName);
     calc_v_collapse(); //Move this into sim_init_two_clusters so it is run when aggregates are centered at origin. Use the larger of the two if different
-    calibrate_dt(0, attrs.v_custom);
+    if (attrs.dt < 0) {calibrate_dt(0, attrs.v_custom);}
     simInit_cond_and_center(true);
     attrs.start_index = attrs.num_particles;
 }
@@ -320,8 +320,7 @@ void Ball_group::aggregationInit(const std::string path,const int index/*=-1*/)
         // loadSim(path, filename);
         calc_v_collapse(); 
         // getMass();
-        if (attrs.dt < 0)
-            calibrate_dt(0, attrs.v_custom);
+        if (attrs.dt < 0) {calibrate_dt(0, attrs.v_custom);}
         simInit_cond_and_center(false);
     }
     else if (restart == 0 || just_restart)
@@ -341,7 +340,7 @@ void Ball_group::aggregationInit(const std::string path,const int index/*=-1*/)
 
         // calibrate_dt(0, attrs.v_custom); //STRANGE MERGE ARTIFACT
         simInit_cond_and_center(true);
-        calibrate_dt(0, attrs.v_custom);
+        if (attrs.dt < 0) {calibrate_dt(0, attrs.v_custom);}
         
         
     }
@@ -364,8 +363,8 @@ void Ball_group::bigboxInit()
 
     attrs.m_total = getMass();
     calc_v_collapse();
-    
-    calibrate_dt(0, attrs.v_custom);
+
+    if (attrs.dt < 0) {calibrate_dt(0, attrs.v_custom);}
     simInit_cond_and_center(true);
 
 }
@@ -493,7 +492,7 @@ void Ball_group::customInit()
         // {
         //     calibrate_dt(0, attrs.v_custom);
         // }
-        calibrate_dt(0, bel);
+        if (attrs.dt < 0) {calibrate_dt(0, attrs.v_custom);}
     }
 }
 
@@ -6664,7 +6663,6 @@ Ball_group::sim_looper(unsigned long long start_step=1)
         }  // writestep end
 
         if (attrs.typeSim == bigbox &&
-            attrs.dynamicTime &&
             post_connect &&
             scheduled_write)        
         {
@@ -6739,40 +6737,42 @@ Ball_group::sim_looper(unsigned long long start_step=1)
 
                 setDistBasedDT(Step);
             }
-        }
 
-        if (attrs.typeSim == bigbox &&
-            Step % 10000 == 0 &&
-            !post_connect)
-        {
-            if (isConnected(
-                    pos,
-                    R,
-                    attrs.num_particles,
-                    attrs.boxdims,
-                    attrs.typeSim))
+
+            if (attrs.typeSim == bigbox &&
+                Step % 10000 == 0 &&
+                !post_connect)
             {
-                post_connect = true;
-                post_connect_writes = 0;
+                if (isConnected(
+                        pos,
+                        R,
+                        attrs.num_particles,
+                        attrs.boxdims,
+                        attrs.typeSim))
+                {
+                    post_connect = true;
+                    post_connect_writes = 0;
 
-                // Enter final deformable evolution phase.
-                attrs.weld = false;
-                attrs.dt = attrs.dt_small;
-                restructuring_steps = 0;
+                    // Enter final deformable evolution phase.
+                    attrs.weld = false;
+                    if (attrs.dynamicTime) {attrs.dt = attrs.dt_small;}
+                    restructuring_steps = 0;
 
-                MPIsafe_print(
-                    std::cerr,
-                    "Bigbox sim is fully connected after "
-                    + std::to_string(attrs.currTime)
-                    + " seconds. Turning weld OFF and switching to dt_small. "
-                    "Will run for "
-                    + std::to_string(post_connect_writes_target)
-                    + " additional scheduled writes before stopping.\n"
-                );
+                    MPIsafe_print(
+                        std::cerr,
+                        "Bigbox sim is fully connected after "
+                        + std::to_string(attrs.currTime)
+                        + " seconds. Turning weld OFF and switching to dt_small. "
+                        "Will run for "
+                        + std::to_string(post_connect_writes_target)
+                        + " additional scheduled writes before stopping.\n"
+                    );
+                }
             }
         }
 
         Step++;
+
         if (attrs.typeSim != bigbox && attrs.currTime >= attrs.simTimeSeconds)
         {
             run_sim = false;
