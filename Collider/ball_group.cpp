@@ -13,6 +13,7 @@
 // #include <algorithm>
 
 #include "ball_group.hpp"
+#include "collision_setup.hpp"
 #include "simulation_config.hpp"
 #include "simulation_io.hpp"
 #include "../utilities/math.hpp"
@@ -1121,40 +1122,7 @@ vec3 Ball_group::random_offset(
     Ball_group &projectile,
     Ball_group &target)
 {
-
-    const auto possible_radius = target.getRadius(target.getCOM()) + projectile.getRadius(projectile.getCOM());
-    const auto projectile_vcom = projectile.getVCOM();
-    // const auto projectile_radius = projectile.getRadius(projectile.getCOM());
-    bool intersect = false;
-    int count = 0;
-    vec3 shift;
-    vec3 new_position = vec3(0,0,0);
-    const double3x3 local_coords = local_coordinates(to_double3(projectile_vcom));
-    do {
-        const auto rand_y = rand_between(-possible_radius, possible_radius);
-        const auto rand_z = rand_between(-possible_radius, possible_radius);
-        count++;
-
-        for (size_t i = 0; i < projectile.attrs.num_particles; ++i) {
-            shift = perpendicular_shift(local_coords, rand_y, rand_z);
-            auto test_pos = projectile.pos[i] + shift;
-            for (size_t j = 0; j < target.attrs.num_particles; j++) {
-                // Check that velocity intersects one of the spheres:
-                if (line_sphere_intersect(test_pos, projectile_vcom, target.pos[j], target.R[j] + projectile.R[i])) {
-                    // new_position = projectile.getCOM()+shift;
-                    intersect = true;
-                    break;
-                }
-            }
-            if (intersect)
-            {
-                break;
-            }
-        }
-    } while (!intersect);
-
-    projectile.move(-shift);
-    return shift;
+    return collision_setup::random_offset(projectile, target);
 }
 
 /// Approximate the radius of the ballGroup.
@@ -1541,26 +1509,7 @@ double Ball_group::calc_noncontact_PE()
 //This Potentail energy shouldn't include elastic PE.
 double Ball_group::calc_group_noncontact_PE(Ball_group &projectile,Ball_group &target)
 {
-    double PotE = 0;
-    const double Ra = projectile.getRadius(projectile.getCOM()) + projectile.getRmax()*2;
-    const double Rb = target.getRadius(target.getCOM()) + target.getRmax()*2;
-    const double sumRaRb = Ra + Rb;
-    const double dist = (projectile.getCOM() - target.getCOM()).norm();
-    const double overlap = sumRaRb - dist;
-    const double h = projectile.getRadius(projectile.getCOM()) + projectile.getRmax()*2 + target.getRadius(target.getCOM()) + target.getRmax() * 2;
-
-    const double diffRaRb = Ra - Rb;
-    const double z = sumRaRb + h;
-    const double two_RaRb = 2 * Ra * Rb;
-    const double denom_sum = z * z - (sumRaRb * sumRaRb);
-    const double denom_diff = z * z - (diffRaRb * diffRaRb);
-    const double U_vdw =
-        -attrs.Ha / 6 *
-        (two_RaRb / denom_sum + two_RaRb / denom_diff + 
-        log(denom_sum / denom_diff));
-    PotE += U_vdw; 
-    // PotE += (-G * projectile.mTotal * target.mTotal / (projectile.getCOM() - target.getCOM()).norm());
-    return PotE;
+    return collision_setup::calc_group_noncontact_PE(attrs, projectile, target);
 }
 
 //This function calculates v_custom to be the velocity 
@@ -1568,26 +1517,13 @@ double Ball_group::calc_group_noncontact_PE(Ball_group &projectile,Ball_group &t
 //the potential energy.
 double Ball_group::calc_eta_velocity(const double eta, Ball_group& projectile, Ball_group& target)
 {
-
-    const double proj_PE = projectile.calc_noncontact_PE();
-    const double targ_PE = target.calc_noncontact_PE();
-    const double PEsys = proj_PE + targ_PE + calc_group_noncontact_PE(projectile,target);
-    const double mp = projectile.attrs.m_total;
-    const double mt = target.attrs.m_total;
-
-    const double vp = sqrt(2 * eta * fabs(PEsys) * (mp / (mt * (mp+mt)))); 
-
-    attrs.v_custom = vp + vp*(mp/mt);
-
-    return attrs.v_custom;
-
+    return collision_setup::calc_eta_velocity(attrs, eta, projectile, target);
 }
 
 
 double Ball_group::calc_max_bolt_velocity(double temp, double mass)
 {
-    double a = std::sqrt(Kb*temp/mass);
-    return max_bolt_dist(a); 
+    return collision_setup::calc_max_bolt_velocity(temp, mass);
 }
 
 //make sure projectile file with this index exists and is in a state to use.
@@ -2940,69 +2876,7 @@ void Ball_group::pos_and_vel_for_collision(Ball_group &projectile)
 }
 void Ball_group::pos_and_vel_for_collision(Ball_group &projectile,Ball_group &target)
 {
-
-    target.attrs.initial_radius = target.getRadius(target.getCOM());
-
-    // Collision velocity calculation:
-    // Make it so collision velocity is v_custom and 
-    // the velocity of the center of mass is zero
-    const double mSmall = projectile.attrs.m_total;
-    const double mBig = target.attrs.m_total;
-    const double mTot = mBig + mSmall;
-    // const double vSmall = -sqrt(2 * KEfactor * fabs(PEsys) * (mBig / (mSmall * mTot))); // Negative
-    // because small offsets right.
-    const double vBig = std::fabs(attrs.v_custom)*(mSmall)/(mTot);     //-(mSmall / mBig) * vSmall;  // Negative to oppose projectile.
-    const double vSmall = std::fabs(vBig-attrs.v_custom);  
-    // const double vBig = 0; // Dymorphous override.
-
-    if (std::isnan(vSmall) || std::isnan(vBig)) {
-        MPIsafe_print(std::cerr,"A VELOCITY WAS NAN!!!!!!!!!!!!!!!!!!!!!!\n\n");
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-
-    vec3 projectile_direction;
-    if (attrs.typeSim == BCCA || attrs.typeSim == BPCA || attrs.typeSim == BAPA)
-    {
-        projectile_direction = rand_unit_vec3();
-        // projectile_direction = vec3(-1,0,0);
-    }
-    else
-    {
-        projectile_direction = vec3(-1,0,0);
-    }
-
-    MPIsafe_print(std::cerr,"Projectile direction: ("+dToSci(projectile_direction.x)+','+dToSci(projectile_direction.y)+','+dToSci(projectile_direction.z)+")\n");
-
-    projectile.kick(vSmall*projectile_direction);
-    target.kick(vBig*(-projectile_direction));
-
-
-    if (attrs.impactParameter < 0.0)
-    {
-        //move the projectile so it is barely not touching the target        
-        projectile.move((projectile.attrs.initial_radius + target.attrs.initial_radius)*(-projectile_direction));
-
-        //give the projectile a random offset such that they still collide
-        const auto offset = random_offset(projectile, target); 
-        MPIsafe_print(std::cerr,"Applying random offset of "+vToSci(offset)+" cm.\n");
-
-    }
-    else
-    {
-        // TODO::MAke this work in any direction, not just xy plane  
-        // MPIsafe_print(std::cerr,"ERROR::if you made it here, you need to finish this code before this can run.");
-        // MPIsafe_exit(-1);
-        projectile.move((projectile.attrs.initial_radius + target.attrs.initial_radius)*(-projectile_direction));
-
-        projectile.offset(
-            projectile.attrs.initial_radius + projectile.getRmax(), target.attrs.initial_radius + target.getRmax(), attrs.impactParameter);
-        MPIsafe_print(std::cerr,"Applying impact parameter of "+std::to_string(attrs.impactParameter)+".\n");
-    }
-
-    //Now we can move the aggregates apart a little bit if they are touching
-    //If they are touching, move the projectile in projectile_direction
-    moveApart(projectile_direction,projectile,target);
-
+    collision_setup::pos_and_vel_for_collision(attrs, projectile, target);
 }
 
 void Ball_group::overwrite_v_custom(Ball_group &projectile)
@@ -3011,35 +2885,7 @@ void Ball_group::overwrite_v_custom(Ball_group &projectile)
 }
 void Ball_group::overwrite_v_custom(Ball_group &projectile,Ball_group &target)
 {
-
-    if (attrs.eta > 0)
-    {
-        attrs.v_custom = calc_eta_velocity(attrs.eta,projectile,target);
-        std::string message("v_custom set to "+std::to_string(attrs.v_custom)+ "cm/s based on an eta of "+
-            std::to_string(attrs.eta)+".\n"); 
-        MPIsafe_print(std::cerr,message);
-
-        if (attrs.temp > 0)
-        {
-            message = "WARNING: Both attrs.eta and attrs.temp are greater than 0. Defaulting to setting attrs.v_custom based on eta (ignoring temperature).\n";
-            MPIsafe_print(std::cerr,message);
-        }
-    }
-    else if (attrs.temp > 0)
-    {
-        attrs.v_custom = calc_max_bolt_velocity(attrs.temp,projectile.getMass());
-        std::string message("v_custom set to "+dToSci(attrs.v_custom)+ "cm/s based on a temp of "+
-            dToSci(attrs.temp)+" degrees K and a mass of "+dToSci(projectile.getMass())+" grams.\n"); 
-        MPIsafe_print(std::cerr,message);
-    }
-    else if (attrs.v_custom < 0)
-    {
-        MPIsafe_print(std::cerr,"ERROR: eta, temp, and v_custom were not specified. One of these should be positive.\n");
-    }
-    else
-    {
-        MPIsafe_print(std::cerr,"v_custom has a value of "+std::to_string(attrs.v_custom)+"cm/s based on the value in the input file.\n");
-    }
+    collision_setup::overwrite_v_custom(attrs, projectile, target);
 }
 
 
