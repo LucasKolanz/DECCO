@@ -687,3 +687,44 @@ int simulation_io::check_restart(std::string folder, bool relax)
 
 
 }
+
+void simulation_io::record_particle(Ball_group& state, int Ball)
+{
+    // Send positions and rotations to buffer:
+    const int start = state.data->getWidth("simData")*state.attrs.num_writes+Ball*state.data->getSingleWidth("simData");
+    state.ballBuffer[start] = state.pos[Ball][0];
+    state.ballBuffer[start+1] = state.pos[Ball][1];
+    state.ballBuffer[start+2] = state.pos[Ball][2];
+    state.ballBuffer[start+3] = state.w[Ball][0];
+    state.ballBuffer[start+4] = state.w[Ball][1];
+    state.ballBuffer[start+5] = state.w[Ball][2];
+    state.ballBuffer[start+6] = state.w[Ball].norm();
+    state.ballBuffer[start+7] = state.vel[Ball][0];
+    state.ballBuffer[start+8] = state.vel[Ball][1];
+    state.ballBuffer[start+9] = state.vel[Ball][2];
+    state.ballBuffer[start+10] = state.group[Ball];
+
+    state.KE += .5 * state.m[Ball] * state.vel[Ball].normsquared() +
+            .5 * state.moi[Ball] * state.w[Ball].normsquared();  // Now includes rotational kinetic energy.
+    state.mom += state.m[Ball] * state.vel[Ball];
+    state.ang_mom += state.m[Ball] * state.pos[Ball].cross(state.vel[Ball]) + state.moi[Ball] * state.w[Ball];
+}
+
+void simulation_io::record_particles(Ball_group& state)
+{
+    for (int Ball = 0; Ball < state.attrs.num_particles; ++Ball)
+    {
+        record_particle(state, Ball);
+    }
+}
+
+void simulation_io::record_energy(Ball_group& state)
+{
+    const int start = state.data->getWidth("energy") * (state.attrs.num_writes - 1);
+    state.energyBuffer[start] = state.attrs.simTimeElapsed;
+    state.energyBuffer[start+1] = state.PE;
+    state.energyBuffer[start+2] = state.KE;
+    state.energyBuffer[start+3] = state.PE + state.KE;
+    state.energyBuffer[start+4] = state.mom.norm();
+    state.energyBuffer[start+5] = state.ang_mom.norm();
+}

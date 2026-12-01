@@ -472,6 +472,9 @@ public:
     vec3 random_offset(Ball_group &projectile, Ball_group &target);
 
     void calc_offsets_coms();
+    /// Complete velocities without recording output or accumulating diagnostics.
+    void advance_velocities();
+    /// Compatibility entry point: advance, then record on requested rank-zero steps.
     void full_step_updates(const int write_step, const int world_rank);
     void half_step_updates();
     void sim_one_step(int step,bool write_step);

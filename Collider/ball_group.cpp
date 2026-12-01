@@ -3780,7 +3780,7 @@ void Ball_group::half_step_updates()
     }
 }
 
-void Ball_group::full_step_updates(const int write_step, const int world_rank)
+void Ball_group::advance_velocities()
 {
 
     if (!attrs.weld)
@@ -3805,33 +3805,15 @@ void Ball_group::full_step_updates(const int write_step, const int world_rank)
             w[Ball] = rigid.w[group[Ball]];
         } 
     }
+}
 
-
-    if (write_step && world_rank == 0) 
+void Ball_group::full_step_updates(const int write_step, const int world_rank)
+{
+    advance_velocities();
+    if (write_step && world_rank == 0)
     {
-        for (int Ball = 0; Ball < attrs.num_particles; Ball++) 
-        {
-            // Send positions and rotations to buffer:
-            const int start = data->getWidth("simData")*attrs.num_writes+Ball*data->getSingleWidth("simData");
-            ballBuffer[start] = pos[Ball][0];
-            ballBuffer[start+1] = pos[Ball][1];
-            ballBuffer[start+2] = pos[Ball][2];
-            ballBuffer[start+3] = w[Ball][0];
-            ballBuffer[start+4] = w[Ball][1];
-            ballBuffer[start+5] = w[Ball][2];
-            ballBuffer[start+6] = w[Ball].norm();
-            ballBuffer[start+7] = vel[Ball][0];
-            ballBuffer[start+8] = vel[Ball][1];
-            ballBuffer[start+9] = vel[Ball][2];
-            ballBuffer[start+10] = group[Ball];
-
-            KE += .5 * m[Ball] * vel[Ball].normsquared() +
-                    .5 * moi[Ball] * w[Ball].normsquared();  // Now includes rotational kinetic energy.
-            mom += m[Ball] * vel[Ball];
-            ang_mom += m[Ball] * pos[Ball].cross(vel[Ball]) + moi[Ball] * w[Ball];
-        }
+        simulation_io::record_particles(*this);
     }
-
 }
 
 
@@ -4558,26 +4540,9 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
         /////////////////////////////////
         // if (true) {
         /////////////////////////////////
-        if (write_step && world_rank == 0) 
+        if (write_step && world_rank == 0)
         {
-            // Send positions and rotations to buffer:
-            int start = data->getWidth("simData")*attrs.num_writes+Ball*data->getSingleWidth("simData");
-            ballBuffer[start] = pos[Ball][0];
-            ballBuffer[start+1] = pos[Ball][1];
-            ballBuffer[start+2] = pos[Ball][2];
-            ballBuffer[start+3] = w[Ball][0];
-            ballBuffer[start+4] = w[Ball][1];
-            ballBuffer[start+5] = w[Ball][2];
-            ballBuffer[start+6] = w[Ball].norm();
-            ballBuffer[start+7] = vel[Ball][0];
-            ballBuffer[start+8] = vel[Ball][1];
-            ballBuffer[start+9] = vel[Ball][2];
-            ballBuffer[start+10] = group[Ball];
-
-            KE += .5 * m[Ball] * vel[Ball].normsquared() +
-                    .5 * moi[Ball] * w[Ball].normsquared();  // Now includes rotational kinetic energy.
-            mom += m[Ball] * vel[Ball];
-            ang_mom += m[Ball] * pos[Ball].cross(vel[Ball]) + moi[Ball] * w[Ball];
+            simulation_io::record_particle(*this, Ball);
         }
     }  // THIRD PASS END
     if (write_step && world_rank == 0)
@@ -5074,13 +5039,7 @@ Ball_group::sim_looper(unsigned long long start_step=1)
 
             if (attrs.world_rank == 0)
             {    
-                int start = data->getWidth("energy")*(attrs.num_writes-1);
-                energyBuffer[start] = attrs.simTimeElapsed;
-                energyBuffer[start+1] = PE;
-                energyBuffer[start+2] = KE;
-                energyBuffer[start+3] = PE+KE;
-                energyBuffer[start+4] = mom.norm();
-                energyBuffer[start+5] = ang_mom.norm();
+                simulation_io::record_energy(*this);
 
                 if (Step / attrs.skip % 10 == 0) 
                 {
@@ -5324,13 +5283,7 @@ Ball_group::sim_looper(unsigned long long start_step=1)
 
                 if (attrs.world_rank == 0)
                 {    
-                    int start = data->getWidth("energy")*(attrs.num_writes-1);
-                    energyBuffer[start] = attrs.simTimeElapsed;
-                    energyBuffer[start+1] = PE;
-                    energyBuffer[start+2] = KE;
-                    energyBuffer[start+3] = PE+KE;
-                    energyBuffer[start+4] = mom.norm();
-                    energyBuffer[start+5] = ang_mom.norm();
+                    simulation_io::record_energy(*this);
 
                     if (Step / attrs.skip % 10 == 0) 
                     {

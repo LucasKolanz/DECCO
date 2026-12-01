@@ -20,4 +20,14 @@ void loadDatafromCSV(Ball_group& state, std::string path, std::string file);
 void loadDatafromH5(Ball_group& state, std::string path, std::string file);
 #endif
 int check_restart(std::string folder, bool relax);
+/// Record a particle at the current num_writes slot and add its diagnostics.
+/// Requires initialized data/buffers and a valid particle index. Does not advance
+/// motion, increment num_writes, clear diagnostics, or flush buffers.
+void record_particle(Ball_group& state, int particle);
+/// Record all particles in their original accumulation order. Caller handles
+/// the write-step/rank guard and increments num_writes after recording.
+void record_particles(Ball_group& state);
+/// Record energy/momentum magnitudes in slot num_writes-1, after the particle
+/// record count has been incremented. Does not clear the diagnostic accumulators.
+void record_energy(Ball_group& state);
 }

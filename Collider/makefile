@@ -126,7 +126,7 @@ $(OBJDIR)/%.o: %.cpp $(HPP) | $(OBJDIR)
 
 # Clean
 clean:
-	rm -f $(OBJDIR)/*.o $(EXEC) $(TEST_EXEC) $(OBJDIR)/config_io_test $(OBJDIR)/rigid_motion_test $(OBJDIR)/rigid_state_test
+	rm -f $(OBJDIR)/*.o $(EXEC) $(TEST_EXEC) $(OBJDIR)/config_io_test $(OBJDIR)/rigid_motion_test $(OBJDIR)/rigid_state_test $(OBJDIR)/step_recording_test
 # Regression checks that use temporary files rather than simulation job folders.
 .PHONY: check-config-io
 CONFIG_IO_OBJECTS = $(filter-out $(OBJDIR)/Collider.o,$(OBJECTS))
@@ -147,3 +147,10 @@ $(OBJDIR)/rigid_state_test: ../VerificationTesting/test_rigid_state.cpp $(CONFIG
 check-rigid-body: $(OBJDIR)/rigid_motion_test $(OBJDIR)/rigid_state_test
 	./$(OBJDIR)/rigid_motion_test > /dev/null
 	./$(OBJDIR)/rigid_state_test
+
+.PHONY: check-step-recording
+$(OBJDIR)/step_recording_test: ../VerificationTesting/test_step_recording.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
+
+check-step-recording: $(OBJDIR)/step_recording_test
+	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; ./$(OBJDIR)/step_recording_test "$$tmp" > /dev/null && echo "Step recording checks passed."
