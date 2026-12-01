@@ -72,9 +72,9 @@ ifeq ($(EXPERIMENTAL_FILESYSTEM),1)
 endif
 
 # Source files
-SOURCES = Collider.cpp ball_group.cpp simulation_config.cpp simulation_io.cpp ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp ../data/DECCOData.cpp ../utilities/Utils.cpp ../utilities/simple_graph.cpp ../utilities/math.cpp
-TEST_SOURCES = testing.cpp ball_group.cpp simulation_config.cpp simulation_io.cpp ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp ../data/DECCOData.cpp ../utilities/Utils.cpp ../utilities/simple_graph.cpp ../utilities/math.cpp
-HPP += ../data/DECCOData.hpp ball_group.hpp simulation_config.hpp simulation_io.hpp ../utilities/Utils.hpp ../utilities/MPI_utilities.hpp ../utilities/Utils.hpp ../utilities/simple_graph.hpp ../utilities/math.hpp
+SOURCES = Collider.cpp ball_group.cpp rigid_body_state.cpp simulation_config.cpp simulation_io.cpp ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp ../data/DECCOData.cpp ../utilities/Utils.cpp ../utilities/simple_graph.cpp ../utilities/math.cpp
+TEST_SOURCES = testing.cpp ball_group.cpp rigid_body_state.cpp simulation_config.cpp simulation_io.cpp ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp ../data/DECCOData.cpp ../utilities/Utils.cpp ../utilities/simple_graph.cpp ../utilities/math.cpp
+HPP += ../data/DECCOData.hpp ball_group.hpp rigid_body_state.hpp simulation_config.hpp simulation_io.hpp ../utilities/Utils.hpp ../utilities/MPI_utilities.hpp ../utilities/Utils.hpp ../utilities/simple_graph.hpp ../utilities/math.hpp
 
 # Object directory
 OBJDIR = objs
@@ -126,7 +126,7 @@ $(OBJDIR)/%.o: %.cpp $(HPP) | $(OBJDIR)
 
 # Clean
 clean:
-	rm -f $(OBJDIR)/*.o $(EXEC) $(TEST_EXEC)
+	rm -f $(OBJDIR)/*.o $(EXEC) $(TEST_EXEC) $(OBJDIR)/config_io_test $(OBJDIR)/rigid_motion_test $(OBJDIR)/rigid_state_test
 # Regression checks that use temporary files rather than simulation job folders.
 .PHONY: check-config-io
 CONFIG_IO_OBJECTS = $(filter-out $(OBJDIR)/Collider.o,$(OBJECTS))
@@ -135,3 +135,15 @@ $(OBJDIR)/config_io_test: ../VerificationTesting/test_config_io.cpp $(CONFIG_IO_
 
 check-config-io: $(OBJDIR)/config_io_test
 	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; ./$(OBJDIR)/config_io_test "$$tmp" ../default_files/default_input.json
+
+# Rigid-body ownership and public-interface motion regression tests.
+.PHONY: check-rigid-body
+$(OBJDIR)/rigid_motion_test: ../VerificationTesting/test_rigid_motion.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
+
+$(OBJDIR)/rigid_state_test: ../VerificationTesting/test_rigid_state.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
+
+check-rigid-body: $(OBJDIR)/rigid_motion_test $(OBJDIR)/rigid_state_test
+	./$(OBJDIR)/rigid_motion_test > /dev/null
+	./$(OBJDIR)/rigid_state_test

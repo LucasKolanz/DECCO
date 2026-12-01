@@ -130,18 +130,7 @@ Ball_group::Ball_group(const Ball_group& rhs)
         //vectors
         if (attrs.weld)
         {
-            group_aacc = rhs.group_aacc;
-            group_acc = rhs.group_acc;
-            group_pos = rhs.group_pos;
-            group_velh = rhs.group_velh;
-            group_vel = rhs.group_vel;
-            group_q = rhs.group_q;
-            group_wh = rhs.group_wh;
-            group_w = rhs.group_w;
-            group_offset_body = rhs.group_offset_body;
-            group_moi_body = rhs.group_moi_body;
-            group_moi_inv_body = rhs.group_moi_inv_body;
-            group_mass = rhs.group_mass;
+            rigid = rhs.rigid;
         }
 
         if (attrs.JKR)
@@ -560,18 +549,7 @@ Ball_group& Ball_group::operator=(const Ball_group& rhs)
     
     //Group variables
     group = rhs.group;
-    group_aacc = rhs.group_aacc;
-    group_acc = rhs.group_acc;
-    group_pos = rhs.group_pos;
-    group_velh = rhs.group_velh;
-    group_vel = rhs.group_vel;
-    group_q = rhs.group_q;
-    group_wh = rhs.group_wh;
-    group_w = rhs.group_w;
-    group_offset_body = rhs.group_offset_body;
-    group_moi_body = rhs.group_moi_body;
-    group_moi_inv_body = rhs.group_moi_inv_body;
-    group_mass = rhs.group_mass;
+    rigid = rhs.rigid;
 
     //JKR variables
     n_hats = rhs.n_hats;
@@ -1395,9 +1373,9 @@ mat3 Ball_group::calc_group_moi_local(const int& group_num)
         const double mass = m[Ball];
 
         // Position of monomer center relative to group COM
-        const double x = group_offset_body[Ball][0];
-        const double y = group_offset_body[Ball][1];
-        const double z = group_offset_body[Ball][2];
+        const double x = rigid.offset_body[Ball][0];
+        const double y = rigid.offset_body[Ball][1];
+        const double z = rigid.offset_body[Ball][2];
 
         // Point-mass contribution from monomer center offset from group COM
         moi[0][0] += mass * (y*y + z*z);
@@ -2062,19 +2040,7 @@ void Ball_group::allocate_weld_group(const int num_groups)
 {
     
     attrs.num_groups = num_groups;
-    group_wh.resize(num_groups);
-    group_w.resize(num_groups);
-    group_pos.resize(num_groups);
-    group_velh.resize(num_groups);
-    group_vel.resize(num_groups);
-    group_q.resize(num_groups);
-    group_aacc.resize(num_groups);
-    group_acc.resize(num_groups);
-
-    group_offset_body.resize(attrs.num_particles);
-    group_mass.resize(num_groups);
-    group_moi_body.resize(num_groups);
-    group_moi_inv_body.resize(num_groups);
+    rigid.resize(num_groups, attrs.num_particles);
 }
 
 
@@ -2097,19 +2063,7 @@ void Ball_group::freeMemory()
     delete[] m;
     delete[] moi;
 
-    //Free memory for vector. Not strictly necessary but I can forsee a scenario this will be useful
-    std::vector<vec3>().swap(group_wh);
-    std::vector<vec3>().swap(group_w);
-    std::vector<vec3>().swap(group_pos);
-    std::vector<vec3>().swap(group_velh);
-    std::vector<vec3>().swap(group_vel);
-    std::vector<rotation>().swap(group_q);
-    std::vector<vec3>().swap(group_offset_body);
-    std::vector<mat3>().swap(group_moi_body);
-    std::vector<mat3>().swap(group_moi_inv_body);
-    std::vector<double>().swap(group_mass);
-    std::vector<vec3>().swap(group_aacc);
-    std::vector<vec3>().swap(group_acc);
+    rigid.release();
 
     #ifdef GPU_ENABLE
         delete[] aaccsq;
@@ -2328,20 +2282,20 @@ void Ball_group::init_conditions_JKR()
 void Ball_group::set_group_masses()
 {
     //set current masses to zero
-    std::fill(group_mass.begin(),group_mass.end(),0.0);
+    std::fill(rigid.mass.begin(),rigid.mass.end(),0.0);
 
     //fill masses
     for (int ball = 0; ball < attrs.num_particles; ++ball)
     {
-        group_mass[group[ball]] += m[ball];
+        rigid.mass[group[ball]] += m[ball];
     }
 
     //check that group_masses are not zero (or negative for some reason)
     for (int g = 0; g < attrs.num_groups; ++g)
     {
-        if (group_mass[g] <= 1e-50)
+        if (rigid.mass[g] <= 1e-50)
         {
-            MPIsafe_print(std::cerr,"ERROR: group mass is "+dToSci(group_mass[g])+" g. exiting to avoid divide by zero. Now exiting. . .\n");
+            MPIsafe_print(std::cerr,"ERROR: group mass is "+dToSci(rigid.mass[g])+" g. exiting to avoid divide by zero. Now exiting. . .\n");
             MPIsafe_exit(-1);
         }
     }
@@ -2353,18 +2307,18 @@ void Ball_group::init_weld_vectors()
 {
     for (int g = 0; g < attrs.num_groups; ++g)
     {
-        group_acc[g] = {0.0,0.0,0.0};
-        group_aacc[g] = {0.0,0.0,0.0};
-        group_q[g] = {1,{0,0,0}};
+        rigid.acc[g] = {0.0,0.0,0.0};
+        rigid.aacc[g] = {0.0,0.0,0.0};
+        rigid.q[g] = {1,{0,0,0}};
     }
-    calc_offsets_coms();//This needs to be after group_q is initialized 
+    calc_offsets_coms();//This needs to be after rigid.q is initialized
 
     set_group_masses();
     
     for (int g = 0; g < attrs.num_groups; ++g)
     {
-        group_moi_body[g] = calc_group_moi_local(g);
-        group_moi_inv_body[g] = inverse3x3(group_moi_body[g]);
+        rigid.moi_body[g] = calc_group_moi_local(g);
+        rigid.moi_inv_body[g] = inverse3x3(rigid.moi_body[g]);
     }
     
     group_vel_from_monomer();
@@ -3611,20 +3565,20 @@ int Ball_group::get_num_threads()
 //     return largest_file_name;
 // }
 
-//This fuction sets group_pos and group_offset_body for each group 
+//This function sets rigid.pos and rigid.offset_body for each group
 //based on the current positions of each monomer (and what group 
 //it belongs to)
 void Ball_group::calc_offsets_coms()
 {
     for (int g = 0; g < attrs.num_groups; ++g)
     {
-        group_pos[g] = calc_group_com(g); 
+        rigid.pos[g] = calc_group_com(g);
         for (int Ball = 0; Ball < attrs.num_particles; ++Ball)
         {
             if (g == group[Ball])
             {
-                vec3 rho_world = pos[Ball] - group_pos[g];
-                group_offset_body[Ball] = group_q[g].worldToLocal(rho_world);
+                vec3 rho_world = pos[Ball] - rigid.pos[g];
+                rigid.offset_body[Ball] = rigid.q[g].worldToLocal(rho_world);
             }
         }
     }
@@ -3649,7 +3603,7 @@ void Ball_group::group_vel_from_monomer()
             }
         }
 
-        group_vel[g] = vcom / M;
+        rigid.vel[g] = vcom / M;
     }
 }
 
@@ -3662,7 +3616,7 @@ void Ball_group::group_w_from_monomer()
 
         // Make sure this is the world-frame inertia tensor of group g
         // about the group COM.
-        mat3 moi_group = calc_group_moi_world(g,group_pos[g]);
+        mat3 moi_group = calc_group_moi_world(g,rigid.pos[g]);
         // mat3 moi = calc_group_moi_local(g);
 
         for (int Ball = 0; Ball < attrs.num_particles; ++Ball)
@@ -3671,19 +3625,19 @@ void Ball_group::group_w_from_monomer()
             if (group[Ball] == g)
             {
                 // Body-frame stored offset -> world-frame offset
-                vec3 rho = quatRotate(group_q[g],group_offset_body[Ball]);
+                vec3 rho = quatRotate(rigid.q[g],rigid.offset_body[Ball]);
 
-                vec3 rho_expected = pos[Ball] - group_pos[g];
+                vec3 rho_expected = pos[Ball] - rigid.pos[g];
 
                 // Velocity relative to group translation
-                vec3 vrel = vel[Ball] - group_vel[g];
+                vec3 vrel = vel[Ball] - rigid.vel[g];
 
                 // Angular momentum from translational motion about COM
                 L += rho.cross(m[Ball] * vrel) + w[Ball]*moi[Ball];
             }
         }
 
-        group_w[g] = matTimesVec(inverse3x3(moi_group),L);
+        rigid.w[g] = matTimesVec(inverse3x3(moi_group),L);
 
     }
 }
@@ -3699,7 +3653,7 @@ void Ball_group::group_accs_from_monomer(int step, const bool use_half_step)
         vec3 group_torque_world = {0,0,0};
         // double g_mass = 0;
 
-        // std::cerr<<"g mass "<<currgroup<<": "<<group_mass[currgroup]<<std::endl;
+        // std::cerr<<"g mass "<<currgroup<<": "<<rigid.mass[currgroup]<<std::endl;
 
         vec3 rho_world = {0,0,0};
 
@@ -3707,7 +3661,7 @@ void Ball_group::group_accs_from_monomer(int step, const bool use_half_step)
         {
             if (currgroup == group[Ball])
             {
-                rho_world = quatRotate(group_q[currgroup],group_offset_body[Ball]);
+                rho_world = quatRotate(rigid.q[currgroup],rigid.offset_body[Ball]);
                 group_force_world += acc[Ball]*m[Ball];
                 //Make sure to include monomer friction torque (second term)
                 group_torque_world += rho_world.cross(acc[Ball]*m[Ball]) + aacc[Ball]*moi[Ball];
@@ -3715,19 +3669,19 @@ void Ball_group::group_accs_from_monomer(int step, const bool use_half_step)
         }
 
 
-        group_acc[currgroup] = group_force_world/group_mass[currgroup];
+        rigid.acc[currgroup] = group_force_world/rigid.mass[currgroup];
 
-        const mat3 moi = group_moi_body[currgroup];
-        const mat3 moi_inverse = group_moi_inv_body[currgroup];
+        const mat3 moi = rigid.moi_body[currgroup];
+        const mat3 moi_inverse = rigid.moi_inv_body[currgroup];
 
         const vec3 torque_local =
-            group_q[currgroup].worldToLocal(group_torque_world);
+            rigid.q[currgroup].worldToLocal(group_torque_world);
 
         // Calculate angular acceleration for a given world-frame angular velocity
         auto calc_alpha = [&](const vec3& omega_world) -> vec3
         {
             const vec3 omega_local =
-                group_q[currgroup].worldToLocal(omega_world);
+                rigid.q[currgroup].worldToLocal(omega_world);
 
             const vec3 Iw = matTimesVec(moi, omega_local);
 
@@ -3737,35 +3691,35 @@ void Ball_group::group_accs_from_monomer(int step, const bool use_half_step)
             const vec3 alpha_local =
                 matTimesVec(moi_inverse, total_torque);
 
-            return group_q[currgroup].localToWorld(alpha_local);
+            return rigid.q[currgroup].localToWorld(alpha_local);
         };
 
         if (use_half_step)
         {
             // Predict acceleration using half-step angular velocity
-            const vec3 alpha_pred = calc_alpha(group_wh[currgroup]);
+            const vec3 alpha_pred = calc_alpha(rigid.wh[currgroup]);
 
             // Predict end-of-step angular velocity
             const vec3 omega_pred =
-                group_wh[currgroup] + 0.5 * attrs.dt * alpha_pred;
+                rigid.wh[currgroup] + 0.5 * attrs.dt * alpha_pred;
 
             // Calculate acceleration using predicted end-of-step velocity
-            group_aacc[currgroup] = calc_alpha(omega_pred);
+            rigid.aacc[currgroup] = calc_alpha(omega_pred);
         }
         else
         {
             // Initialization: use actual initial angular velocity
-            group_aacc[currgroup] = calc_alpha(group_w[currgroup]);
+            rigid.aacc[currgroup] = calc_alpha(rigid.w[currgroup]);
         }
 
 
-        if (group_acc[currgroup][0] != group_acc[currgroup][0] || group_aacc[currgroup][0] != group_aacc[currgroup][0])
+        if (rigid.acc[currgroup][0] != rigid.acc[currgroup][0] || rigid.aacc[currgroup][0] != rigid.aacc[currgroup][0])
         {
             std::cerr<<"step: "<<step<<std::endl;
-            std::cerr<<"group_acc[currgroup]: "<<group_acc[currgroup]<<std::endl;
-            std::cerr<<"group_aacc[currgroup]: "<<group_aacc[currgroup]<<std::endl;
-            std::cerr<<"group_mass[currgroup]: "<<group_mass[currgroup]<<std::endl;
-            std::cerr<<"group_w[currgroup]: "<<group_w[currgroup]<<std::endl;
+            std::cerr<<"rigid.acc[currgroup]: "<<rigid.acc[currgroup]<<std::endl;
+            std::cerr<<"rigid.aacc[currgroup]: "<<rigid.aacc[currgroup]<<std::endl;
+            std::cerr<<"rigid.mass[currgroup]: "<<rigid.mass[currgroup]<<std::endl;
+            std::cerr<<"rigid.w[currgroup]: "<<rigid.w[currgroup]<<std::endl;
             std::cerr<<"group_force_world: "<<group_force_world<<std::endl;
             exit(0);
         }
@@ -3776,11 +3730,7 @@ void Ball_group::group_accs_from_monomer(int step, const bool use_half_step)
 
 vec3 Ball_group::get_group_L_world(int g)
 {
-    vec3 omega_body = group_q[g].worldToLocal(group_w[g]);
-
-    vec3 L_body = matTimesVec(group_moi_body[g], omega_body);
-
-    return group_q[g].localToWorld(L_body);
+    return rigid.angular_momentum(g);
 }
 
 void Ball_group::half_step_updates()
@@ -3808,32 +3758,19 @@ void Ball_group::half_step_updates()
     else
     {
 
-        for (int g = 0; g < attrs.num_groups; ++g)
-        {
-            group_velh[g] = group_vel[g] + 0.5 * group_acc[g] * attrs.dt;
-            group_wh[g] = group_w[g] + 0.5 * group_aacc[g] * attrs.dt;
-            group_pos[g] +=  group_velh[g] * attrs.dt;
-            
-            group_aacc[g] = {0,0,0};
-            group_acc[g] = {0,0,0};
-
-            vec3 omega_local = group_q[g].worldToLocal(group_wh[g]);
-    
-
-            group_q[g].exponential_integrate(omega_local, attrs.dt);
-        }
+        rigid.half_step(attrs.dt);
 
         for (int Ball = 0; Ball < attrs.num_particles; Ball++) 
         {
 
-            // vec3 rho = group_q[group[Ball]].quatRotate(group_offset_body[Ball]);
-            // pos[Ball] = group_pos[group[Ball]] + rho;
-            vec3 rho = quatRotate(group_q[group[Ball]],group_offset_body[Ball]);
+            // vec3 rho = rigid.q[group[Ball]].quatRotate(rigid.offset_body[Ball]);
+            // pos[Ball] = rigid.pos[group[Ball]] + rho;
+            vec3 rho = quatRotate(rigid.q[group[Ball]],rigid.offset_body[Ball]);
 
             
-            pos[Ball]  = group_pos[group[Ball]] + rho;
-            velh[Ball] = group_velh[group[Ball]] + group_wh[group[Ball]].cross(rho);
-            wh[Ball] = group_wh[group[Ball]];
+            pos[Ball]  = rigid.pos[group[Ball]] + rho;
+            velh[Ball] = rigid.velh[group[Ball]] + rigid.wh[group[Ball]].cross(rho);
+            wh[Ball] = rigid.wh[group[Ball]];
 
             // Reinitialize acceleration to be recalculated:
             acc[Ball] = {0, 0, 0};
@@ -3858,19 +3795,14 @@ void Ball_group::full_step_updates(const int write_step, const int world_rank)
     }
     else
     {
-        for (int g = 0; g < attrs.num_groups; g++) 
-        {
-            // Velocity for next step:
-            group_vel[g] = group_velh[g] + 0.5 * group_acc[g] * attrs.dt;
-            group_w[g] = group_wh[g] + 0.5 * group_aacc[g] * attrs.dt;
-        }  
+        rigid.full_step(attrs.dt);
 
         for (int Ball = 0; Ball < attrs.num_particles; Ball++) 
         {
             // Velocity for next step:
-            vec3 rho = quatRotate(group_q[group[Ball]],group_offset_body[Ball]);
-            vel[Ball] = group_vel[group[Ball]] + group_w[group[Ball]].cross(rho);
-            w[Ball] = group_w[group[Ball]];
+            vec3 rho = quatRotate(rigid.q[group[Ball]],rigid.offset_body[Ball]);
+            vel[Ball] = rigid.vel[group[Ball]] + rigid.w[group[Ball]].cross(rho);
+            w[Ball] = rigid.w[group[Ball]];
         } 
     }
 

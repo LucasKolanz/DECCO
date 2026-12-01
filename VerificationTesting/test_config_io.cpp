@@ -63,7 +63,7 @@ int main(int argc, char** argv)
     assert(loaded.attrs.num_particles == 2);
     assert(loaded.attrs.start_index == 1);
     assert(loaded.attrs.num_groups == 2);
-    assert(loaded.group_pos.size() == 2);
+    assert(loaded.rigid.pos.size() == 2);
     for (int i = 0; i < 2; ++i) {
         assert(loaded.R[i] == source.R[i]);
         assert(loaded.m[i] == source.m[i]);

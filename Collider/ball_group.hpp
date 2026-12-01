@@ -16,6 +16,7 @@
 
 
 #include <vector>
+#include "rigid_body_state.hpp"
 
 #ifdef MPI_ENABLE
     #include <mpi.h>
@@ -336,6 +337,7 @@ struct Ball_group_attributes
 ///
 /// Maintains particle properties, interaction data, and optional welded
 /// rigid-body state for aggregation, collision, and relaxation simulations.
+/// Welded-group vectors and group integration updates belong to RigidBodyState.
 /// Provides initialization, interaction, and time-integration routines.
 /// Configuration parsing delegates to simulation_config; file loading,
 /// output initialization, metadata, and restart discovery delegate to
@@ -407,19 +409,8 @@ public:
     double* m = nullptr;    ///< Mass
     double* moi = nullptr;  ///< Moment of inertia
 
-    std::vector<vec3> group_aacc;
-    std::vector<vec3> group_acc;
-    std::vector<vec3> group_pos;
-    std::vector<vec3> group_velh;
-    std::vector<vec3> group_vel;
-    std::vector<rotation> group_q;
-    std::vector<vec3> group_wh;
-    std::vector<vec3> group_w;
-    std::vector<double> group_mass;
-    //group_offsets, moi_inv, and moi are in body frame
-    std::vector<vec3> group_offset_body;
-    std::vector<mat3> group_moi_body;
-    std::vector<mat3> group_moi_inv_body;
+    /// Welded-group state; group[] remains the monomer-to-group mapping.
+    RigidBodyState rigid;
 
 
 
