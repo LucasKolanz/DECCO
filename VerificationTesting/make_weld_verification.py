@@ -31,11 +31,54 @@ if __name__ == '__main__':
 	parser = argparse.ArgumentParser(
 	description="Prepare DEM jobs and optionally submit them via Slurm."
 	)
+
+	parser.add_argument(
+	    "-aid",
+	    "--attempt-id",
+	    type=int,
+	    default=0,
+	    help="ID to be appended to job name.",
+	)
+	parser.add_argument(
+	    "-th",
+	    "--num-threads",
+	    type=int,
+	    default=1,
+	    help="Total number of threads per node in the simulation simulation.",
+	)
+	parser.add_argument(
+	    "-n",
+	    "--num-writes",
+	    type=int,
+	    default=500,
+	    help="Total number of simulation outputs.",
+	)
+	parser.add_argument(
+	    "-t",
+	    "--tot-time",
+	    type=float,
+	    default=0.00025,
+	    help="Total time for the simulation to run in seconds.",
+	)
+	parser.add_argument(
+	    "-N",
+	    "--N-collide",
+	    type=int,
+	    default=150,
+	    help="Aggregate size to collide.",
+	)
 	parser.add_argument(
 		"-r",
 		"--run",
 		action="store_true",
 		help="Actually submit jobs with sbatch (otherwise do a dry run).",
+	)
+	parser.add_argument(
+	    "-c",
+	    "--compute",
+	    type=str,
+	    default="local",
+	    help="Compute mode, 'local' for running locally, 'slurm' for submitting with sbatch. (default: %(default)s).",
 	)
 
 	args = parser.parse_args()
@@ -48,68 +91,69 @@ if __name__ == '__main__':
 		
 	job_set_name = "weldCollisionVerification"
 
-	attempts = [0] 
+	attempt = args.attempt_id 
 	folders = []
 
 	totalNodes = 1
 	MPITasksPerNode = 1
 	totalMPITasks = totalNodes*MPITasksPerNode
-	threadsPerTask = 16
+	threadsPerTask = args.num_threads
+
+	runs_at_once = 1
 	
-	for attempt in attempts:
 		
-		# job = curr_folder + 'jobs/' + job_set_name + str(attempt) + '/'
-		job = input_json["data_directory"] + 'testJobs/' + job_set_name + '_' + str(attempt) + '/'
+	# job = curr_folder + 'jobs/' + job_set_name + str(attempt) + '/'
+	job = input_json["data_directory"] + 'testJobs/' + job_set_name + '_' + str(attempt) + '/'
+	
+	job_name = f"WELDVerification_a={attempt}"
+
+	if not os.path.exists(job):
+		os.makedirs(job)
+	else:
+		print(f"Job already exists: {job}")
+
+
+	if os.path.exists(job+"timing.txt"):
+		print(f"Sim already complete: {job}")
+
+	elif args.compute == "slurm" and u.on_queue(job_name):
+		print(f"Sim already on queue: {job}")
+	else:
+
+		####################################
+		######Change input values here######
+		# input_json['temp'] = 3
+		# input_json['N'] = 5
+		input_json['seed'] = 101
+		# input_json['weld'] = 'false'
+		input_json['weld'] = 'true'
+		input_json['JKR'] = "false"
+		input_json['output_folder'] = job
+		input_json['OMPthreads'] = threadsPerTask
+		input_json['MPInodes'] = totalMPITasks
+
+		# input_json['simTimeSeconds'] = 0.001  
+		# input_json['timeResolution'] = 1e-5
+
+		input_json['simTimeSeconds'] = args.tot_time
+		input_json['timeResolution'] = args.tot_time/(float(args.num_writes))
+
+		input_json['v_custom'] = '5'
+		# input_json['h_min'] = 0.5
+		input_json['dataFormat'] = "csv"
+		# input_json['simType'] = "BPCA"
+		input_json['simType'] = "collider"
+		input_json['impactParameter'] = 0.5
 		
-		job_name = f"WELDVerification_a={attempt}"
+		input_json['projectileName'] = input_json["data_directory"]+f"testData/lognorm_0/N_300/T_1000/{args.N_collide}_simData.csv"
+		input_json['targetName'] = input_json["data_directory"]+f"testData/lognorm_1/N_300/T_1000/{args.N_collide}_simData.csv"
 
-		if not os.path.exists(job):
-			os.makedirs(job)
-		else:
-			print(f"Job already exists: {job}")
-
-
-		if os.path.exists(job+"timing.txt"):
-			print(f"Sim already complete: {job}")
-
-		elif u.on_queue(job_name):
-			print(f"Sim already on queue: {job}")
-		else:
-
-			####################################
-			######Change input values here######
-			# input_json['temp'] = 3
-			# input_json['N'] = 5
-			input_json['seed'] = 101
-			# input_json['weld'] = 'false'
-			input_json['weld'] = 'true'
-			input_json['JKR'] = "false"
-			input_json['output_folder'] = job
-			input_json['OMPthreads'] = threadsPerTask
-			input_json['MPInodes'] = totalMPITasks
-
-			# input_json['simTimeSeconds'] = 0.001  
-			# input_json['timeResolution'] = 1e-5
-
-			input_json['simTimeSeconds'] = 0.00025
-			input_json['timeResolution'] = 0.00025/(500.0)
-
-			input_json['v_custom'] = '5'
-			# input_json['h_min'] = 0.5
-			input_json['dataFormat'] = "csv"
-			# input_json['simType'] = "BPCA"
-			input_json['simType'] = "collider"
-			input_json['impactParameter'] = 0.5
-			
-			input_json['projectileName'] = input_json["data_directory"]+"testData/lognorm_0/N_300/T_1000/150_simData.csv"
-			input_json['targetName'] = input_json["data_directory"]+"testData/lognorm_1/N_300/T_1000/150_simData.csv"
-
-			####################################
-			with open(job + "input.json",'w') as fp:
-				json.dump(input_json,fp,indent=4)
+		####################################
+		with open(job + "input.json",'w') as fp:
+			json.dump(input_json,fp,indent=4)
 
 
-
+		if args.compute == "slurm":
 			sbatchfile = ""
 			sbatchfile += "#!/bin/bash\n"
 			# sbatchfile += "#SBATCH -A m2651\n"
@@ -146,9 +190,9 @@ if __name__ == '__main__':
 			with open(job+"sbatchMulti.bash",'w') as sfp:
 				sfp.write(sbatchfile)
 
-			os.system(f"cp {project_path}/Collider/Collider.x {job}Collider.x")
+		os.system(f"cp {project_path}/Collider/Collider.x {job}Collider.x")
 
-			folders.append(job)
+		folders.append(job)
 
 
 
@@ -156,18 +200,22 @@ if __name__ == '__main__':
 
 	if args.run:
 		###############For running locally
-		# with mp.Pool(processes=runs_at_once) as pool:
-		# 	for folder in folders:
-		# 		# input_data = inputs[i:i+runs_at_once]
-		# 		pool.apply_async(run_job, (folder,))
+		if args.compute == "local":
+			with mp.Pool(processes=runs_at_once) as pool:
+				for folder in folders:
+					# input_data = inputs[i:i+runs_at_once]
+					pool.apply_async(run_job, (folder,))
 
-		# 	pool.close()
-		# 	pool.join()
+				pool.close()
+				pool.join()
 
 		###############For running on a cluster with slurm
-		cwd = os.getcwd()
-		for folder in folders:
-			os.chdir(folder)
-			os.system('sbatch sbatchMulti.bash')
-		os.chdir(cwd)
+		elif args.compute == "slurm":
+			cwd = os.getcwd()
+			for folder in folders:
+				os.chdir(folder)
+				os.system('sbatch sbatchMulti.bash')
+			os.chdir(cwd)
+		else:
+			print("Job not submitted. compute options are 'slurm' or 'local'.")
 	
