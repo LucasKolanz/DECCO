@@ -1,4 +1,5 @@
 #!/bin/bash
+set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 path=$(jq -r '.data_directory' "$script_dir/../default_files/default_input.json")
@@ -8,9 +9,26 @@ path=$(jq -r '.data_directory' "$script_dir/../default_files/default_input.json"
 # 	--output weld_validation.png \
 #     --save-data weld_validation.csv
 #small weld verification
-python3 gen_weld_verification_plots.py  "$path"/testJobs/weldCollisionVerification_1 \
+python3 "$script_dir"/gen_weld_verification_plots.py  "$path"/testJobs/weldCollisionVerification_1 \
 	--output small_weld_validation.png \
     --save-data small_weld_validation.csv
+
+# Match the attempt ID in run_tests.sh. Each collision case gets its own figures;
+# each growth mode overlays all of its saved stages on the same axes.
+attempt_id=1
+for case in head_on off_axis; do
+    python3 "$script_dir"/gen_collision_verification_plots.py \
+        "$path/testJobs/collisionVerification_${attempt_id}/$case" \
+        --output "collision_${case}_validation.png" \
+        --save-data "collision_${case}_validation.csv" 
+done
+
+for mode in BPCA BCCA; do
+    python3 "$script_dir"/gen_growth_verification_plots.py \
+        "$path/testJobs/growthVerification_${attempt_id}/$mode" \
+        --output "growth_${mode}_validation.png" \
+        --save-data "growth_${mode}_validation.csv" 
+done
 
 
 
