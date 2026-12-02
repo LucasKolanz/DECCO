@@ -1,0 +1,287 @@
+// Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "aggregate_growth.hpp"
+#include "../utilities/Utils.hpp"
+#include <chrono>
+#include <cmath>
+#include <fstream>
+#include <thread>
+
+void aggregate_growth::wait_for_projectile(const std::string projectile_folder, const int index, const double max_wait_time)
+{
+
+    std::string file_base = projectile_folder+std::to_string(index);
+
+    //check that file exists, if not wait until it exists or max wait time reached
+    std::ifstream f;
+    int time_slept = 0;
+    int interval = 10; //seconds
+    while (time_slept<=max_wait_time)
+    {
+        f.open(file_base+"_checkpoint.txt");
+        if (f.good())
+        {
+            f.close();
+            break;
+        }
+        f.close();
+        std::this_thread::sleep_for(std::chrono::seconds(interval));
+        time_slept += interval;
+        MPIsafe_print(std::cerr,"Waited "+std::to_string(interval)+" seconds for the projectile to checkpoint.\n");
+    }
+
+    if (time_slept>=max_wait_time)
+    {
+        MPIsafe_print(std::cerr,"ERROR: verify_projectile waited the max time of "+std::to_string(max_wait_time)+" seconds for projectile to checkpoint but it didn't :(. Now exiting.");
+        MPIsafe_exit(-1);
+    }
+
+    MPIsafe_print(std::cerr,"Waited a total of "+std::to_string(time_slept)+" second(s) for the projectile to checkpoint.\n");
+}
+
+Ball_group aggregate_growth::make_bpca_projectile(Ball_group& target)
+{
+    // Random particle to origin
+    std::string location = "";
+
+    Ball_group projectile(1,target.attrs.JKR);
+    projectile.parse_input_file(target.attrs.output_folder);
+    if (target.attrs.JKR)
+    {
+        projectile.JKRpropertiesInit(target.attrs.material);
+        projectile.setRadii();
+        projectile.setMass();
+        projectile.JKRreducedInit();
+    }
+    else
+    {
+        projectile.setRadii();
+        projectile.setMass();
+    }
+
+    projectile.w[0] = {0, 0, 0};
+    projectile.moi[0] = target.calc_moi(projectile.R[0], projectile.m[0]);
+
+    // projectile.sphereInit();
+    projectile.calc_helpfuls(true);
+
+
+    // Velocity toward origin:
+    //Update v_custom if temp or eta are greater than zero
+    target.overwrite_v_custom(projectile);
+
+    // if (target.attrs.JKR){pos_and_vel_for_collision_JKR(projectile);}
+    // else{target.pos_and_vel_for_collision(projectile);}
+    target.pos_and_vel_for_collision(projectile);
+
+    return projectile;
+}
+
+Ball_group aggregate_growth::make_bcca_projectile(Ball_group& target, const bool symmetric)
+{
+    // if symmetric, ball group should just be a copy
+    // otherwise, get an aggregate from a differnt folder
+
+    Ball_group projectile;
+
+
+    if (symmetric)
+    {
+        // projectile = target;
+        projectile = Ball_group(target);
+
+    }
+    else
+    {
+        // strip off the "{index}_" at the end of the file name because this constructor
+        // doesnt need it
+        // rand_projectile_folder = data->getFileName().substr(0,data->getFileName().length()-1-std::to_string(target.attrs.num_particles).length());
+
+        std::string rand_projectile_folder = get_rand_projectile_folder(target.attrs.random_folder_template);
+
+        MPIsafe_print(std::cerr,"Getting random projectile from: "+rand_projectile_folder+'\n');
+
+        target.verify_projectile(rand_projectile_folder,target.attrs.num_particles,86400);
+
+        // exit(0);
+        // projectile = Ball_group(rand_projectile_file);
+        projectile = Ball_group(rand_projectile_folder,target.attrs.num_particles);
+    }
+
+    projectile.to_origin();
+
+    //find velocity of projectile
+    // Velocity toward origin:
+    //Update v_custom if temp or eta are greater than zero
+    target.overwrite_v_custom(projectile);
+
+    // if (target.attrs.JKR){pos_and_vel_for_collision_JKR(projectile);}
+    // else{target.pos_and_vel_for_collision(projectile);}
+    target.pos_and_vel_for_collision(projectile);
+
+
+    return projectile;
+}
+
+Ball_group aggregate_growth::make_bapa_projectile(Ball_group& target)
+{
+
+    int projectile_size = target.attrs.M;
+
+    //We want to randomly choose an M
+    if (target.attrs.M < 0)
+    {
+        double max_bound = target.attrs.M_max*1.0;
+        double min_bound = target.attrs.M_min*1.0;
+        projectile_size = -1;
+        //Get a lognormally distributed whole number
+        double dist_size = -1.0;
+        int test_int;
+        //for loop so we don't accidently get infinite loop
+        for (int i = 0; i < 10000; ++i)
+        {
+            dist_size = lognorm_dist(2.0,0.75);
+            if (!std::isfinite(dist_size)) continue;
+            if (dist_size < min_bound || dist_size > max_bound) continue;
+
+            test_int = static_cast<int>(std::round(dist_size));
+            if (test_int < target.attrs.M_min || test_int > target.attrs.M_max) continue;
+
+            projectile_size = test_int;
+            break;
+        }
+        if (projectile_size < 0)
+        {
+            MPIsafe_print(std::cerr,"ERROR: Max iterations hit in BAPA_projectile_init.\n");
+            MPIsafe_exit(-1);
+        }
+    }
+
+    Ball_group projectile;
+    if (projectile_size >= 3)
+    {
+        std::string rand_projectile_folder = get_rand_projectile_folder(target.attrs.random_folder_template);
+        MPIsafe_print(std::cerr,"Getting projectile of index "+std::to_string(projectile_size)+" from: "+rand_projectile_folder+'\n');
+        projectile = Ball_group(rand_projectile_folder,projectile_size);
+    }
+    else if (projectile_size == 2)
+    {
+        projectile = Ball_group(projectile_size,target.attrs.JKR);
+        projectile.parse_input_file(target.attrs.output_folder);
+        projectile.generate_ball_field(projectile_size);
+        projectile.placeBalls(projectile_size);
+    }
+    else if (projectile_size == 1)
+    {
+        projectile = target.BPCA_projectile_init();
+    }
+    else
+    {
+        MPIsafe_print(std::cerr,"ERROR: projectile size in BAPA_projectile_init is '"+std::to_string(projectile_size)+"' <= 0\n");
+        MPIsafe_exit(-1);
+    }
+
+    if (target.attrs.weld)
+    {
+        // int new_group = set_num_groups();
+        projectile.setGroup(target.attrs.num_groups);
+        // projectile.allocate_weld_group(1);
+        // projectile.init_weld_vectors();
+
+        // projectile.setGroup(new_group+1);
+    }
+
+    target.overwrite_v_custom(projectile);
+
+    // if (target.attrs.JKR){pos_and_vel_for_collision_JKR(projectile);}
+    // else{target.pos_and_vel_for_collision(projectile);}
+    target.pos_and_vel_for_collision(projectile);
+
+
+    return projectile;
+}
+
+Ball_group aggregate_growth::append_projectile(Ball_group& target, const simType simtype)
+{
+    // Load file data:
+    MPIsafe_print(std::cerr,"Add Projectile\n");
+
+    target.to_origin();
+
+    Ball_group projectile;
+
+    if (simtype == BPCA)
+    {
+        projectile = target.BPCA_projectile_init();
+    }
+    else if (simtype == BCCA)
+    {
+        projectile = target.BCCA_projectile_init(target.attrs.symmetric);
+    }
+    else if (simtype == BAPA)//Ballistic Aggregate as Particle Aggregation
+    {
+        projectile = target.BAPA_projectile_init();
+    }
+
+    // if (target.attrs.JKR)
+    // {
+    //     projectile.JKRpropertiesInit(target.attrs.material);
+    // }
+
+
+
+    // projectile.calc_momentum("Projectile");
+    // calc_momentum("Target");
+    Ball_group new_group{projectile.attrs.num_particles + target.attrs.num_particles,target.attrs.JKR};
+
+    int new_num_particles = projectile.attrs.num_particles + target.attrs.num_particles;
+    int new_num_groups = projectile.attrs.num_groups + target.attrs.num_groups;
+
+    if (target.attrs.weld)
+    {
+        new_group.attrs.weld = target.attrs.weld;
+        new_group.allocate_weld_group(new_num_groups);
+    }
+
+    // new_group.attrs = target.attrs;
+    // new_group.attrs.num_groups = new_num_groups;
+
+    new_group.merge_ball_group(target);
+    new_group.merge_ball_group(projectile);
+
+    if (target.attrs.JKR)
+    {
+        // new_group.attrs.material = target.attrs.material;
+        // new_group.attrs.JKR = target.attrs.JKR;
+        new_group.JKRpropertiesInit(target.attrs.material);
+        new_group.JKRreducedInit();
+    }
+
+    //The next line is important because the previous line overwrites the value of num_particles set in the Ball_group constructor
+    new_group.attrs = target.attrs;
+    new_group.attrs.num_groups = new_num_groups;
+    new_group.attrs.num_particles = new_num_particles;
+
+    // Hack - if v_custom is less than 1 there are problems if dt is calibrated to this
+    //        if v_custom is greater than 1 you need to calibrate dt to that v_custom
+    if (target.attrs.v_custom < 1)
+    {
+        new_group.calibrate_dt(0, 1);
+    }
+    else
+    {
+        new_group.calibrate_dt(0, target.attrs.v_custom);
+    }
+
+    if (new_group.attrs.JKR)
+    {
+        new_group.init_conditions_JKR();
+    }
+    else
+    {
+        new_group.init_conditions();
+    }
+
+    new_group.to_origin();
+
+    return new_group;
+}

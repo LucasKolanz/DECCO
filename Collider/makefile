@@ -72,9 +72,9 @@ ifeq ($(EXPERIMENTAL_FILESYSTEM),1)
 endif
 
 # Source files
-SOURCES = Collider.cpp ball_group.cpp collision_setup.cpp rigid_body_state.cpp simulation_config.cpp simulation_io.cpp ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp ../data/DECCOData.cpp ../utilities/Utils.cpp ../utilities/simple_graph.cpp ../utilities/math.cpp
-TEST_SOURCES = testing.cpp ball_group.cpp collision_setup.cpp rigid_body_state.cpp simulation_config.cpp simulation_io.cpp ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp ../data/DECCOData.cpp ../utilities/Utils.cpp ../utilities/simple_graph.cpp ../utilities/math.cpp
-HPP += ../data/DECCOData.hpp ball_group.hpp collision_setup.hpp rigid_body_state.hpp simulation_config.hpp simulation_io.hpp ../utilities/Utils.hpp ../utilities/MPI_utilities.hpp ../utilities/Utils.hpp ../utilities/simple_graph.hpp ../utilities/math.hpp
+SOURCES = Collider.cpp ball_group.cpp aggregate_growth.cpp collision_setup.cpp rigid_body_state.cpp simulation_config.cpp simulation_io.cpp ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp ../data/DECCOData.cpp ../utilities/Utils.cpp ../utilities/simple_graph.cpp ../utilities/math.cpp
+TEST_SOURCES = testing.cpp ball_group.cpp aggregate_growth.cpp collision_setup.cpp rigid_body_state.cpp simulation_config.cpp simulation_io.cpp ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp ../data/DECCOData.cpp ../utilities/Utils.cpp ../utilities/simple_graph.cpp ../utilities/math.cpp
+HPP += ../data/DECCOData.hpp ball_group.hpp aggregate_growth.hpp collision_setup.hpp rigid_body_state.hpp simulation_config.hpp simulation_io.hpp ../utilities/Utils.hpp ../utilities/MPI_utilities.hpp ../utilities/Utils.hpp ../utilities/simple_graph.hpp ../utilities/math.hpp
 
 # Object directory
 OBJDIR = objs
