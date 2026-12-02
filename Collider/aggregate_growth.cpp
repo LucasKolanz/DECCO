@@ -57,6 +57,7 @@ Ball_group aggregate_growth::make_bpca_projectile(Ball_group& target)
         projectile.setRadii();
         projectile.setMass();
     }
+    projectile.setGroup(0);
 
     projectile.w[0] = {0, 0, 0};
     projectile.moi[0] = target.calc_moi(projectile.R[0], projectile.m[0]);
@@ -117,6 +118,15 @@ Ball_group aggregate_growth::make_bcca_projectile(Ball_group& target, const bool
     // if (target.attrs.JKR){pos_and_vel_for_collision_JKR(projectile);}
     // else{target.pos_and_vel_for_collision(projectile);}
     target.pos_and_vel_for_collision(projectile);
+
+    if (attrs.weld)
+    {
+        projectile.setGroup(target.attrs.num_groups);
+    }
+    else
+    {
+        projectile.setGroup(0);
+    }
 
 
     return projectile;

@@ -317,6 +317,11 @@ void Ball_group::aggregationInit(const std::string path,const int index/*=-1*/)
         generate_ball_field(attrs.genBalls);
         placeBalls(attrs.genBalls);
 
+        if (!attrs.weld)
+        {
+            setGroup(0);
+        }
+
         attrs.m_total = getMass();
         calc_v_collapse();
 
@@ -327,7 +332,6 @@ void Ball_group::aggregationInit(const std::string path,const int index/*=-1*/)
         }
         
 
-        // calibrate_dt(0, attrs.v_custom); //STRANGE MERGE ARTIFACT
         simInit_cond_and_center(true);
         calibrate_dt(0, attrs.v_custom);
         
@@ -2876,6 +2880,11 @@ void Ball_group::sim_init_two_cluster(
         target.set_num_groups();
         projectile.setGroup(1);
         projectile.set_num_groups();
+    }
+    else
+    {
+        target.setGroup(0);
+        projectile.setGroup(0);
     }
     
 
