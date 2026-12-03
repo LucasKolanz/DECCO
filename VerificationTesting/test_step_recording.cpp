@@ -13,6 +13,7 @@ static void near(double value, double expected)
 
 static void check(const std::string& folder, bool welded)
 {
+
     Ball_group balls(1, false);
     balls.attrs.output_folder = folder;
     balls.attrs.data_type = 1;
@@ -60,9 +61,7 @@ static void check(const std::string& folder, bool welded)
     for (double v : balls.ballBuffer) std::cout << v << '\n';
     std::cout << balls.KE << ' ' << balls.mom << ' ' << balls.ang_mom << '\n';
 
-#ifndef BASELINE
-    // New entry points: motion changes do not implicitly record, and energy
-    // recording uses the most recently completed particle-buffer slot.
+
     const auto saved_buffer = balls.ballBuffer;
     if (!welded) balls.velh[0] = {0,4,0};
     balls.advance_velocities();
@@ -80,14 +79,15 @@ static void check(const std::string& folder, bool welded)
     }
     assert(balls.attrs.num_writes == 2);
     near(balls.KE, 13.8);
-#endif
     balls.freeMemory();
 }
 
 int main(int argc, char** argv)
 {
+    std::cout << "==============STARTING STEP RECORDING TESTS=============="<<std::endl;
     assert(argc == 2);
     std::cout << std::setprecision(17);
     check(std::string(argv[1]) + "/", false);
     check(std::string(argv[1]) + "/", true);
+    std::cout << "==============END STEP RECORDING TESTS==============\n"<<std::endl;
 }

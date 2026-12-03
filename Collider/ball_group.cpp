@@ -13,6 +13,7 @@
 // #include <algorithm>
 
 #include "ball_group.hpp"
+#include "rigid_body_dynamics.hpp"
 #include "collision_setup.hpp"
 #include "aggregate_growth.hpp"
 #include "simulation_config.hpp"
@@ -1967,49 +1968,14 @@ void Ball_group::init_conditions_JKR()
 
 void Ball_group::set_group_masses()
 {
-    //set current masses to zero
-    std::fill(rigid.mass.begin(),rigid.mass.end(),0.0);
-
-    //fill masses
-    for (int ball = 0; ball < attrs.num_particles; ++ball)
-    {
-        rigid.mass[group[ball]] += m[ball];
-    }
-
-    //check that group_masses are not zero (or negative for some reason)
-    for (int g = 0; g < attrs.num_groups; ++g)
-    {
-        if (rigid.mass[g] <= 1e-50)
-        {
-            MPIsafe_print(std::cerr,"ERROR: group mass is "+dToSci(rigid.mass[g])+" g. exiting to avoid divide by zero. Now exiting. . .\n");
-            MPIsafe_exit(-1);
-        }
-    }
+    rigid_body_dynamics::set_group_masses(*this);
 }
 
 //This function zeros/sets all group vectors, making them ready for 
 //calculating group accelerations from monomer accelerations
 void Ball_group::init_weld_vectors()
 {
-    for (int g = 0; g < attrs.num_groups; ++g)
-    {
-        rigid.acc[g] = {0.0,0.0,0.0};
-        rigid.aacc[g] = {0.0,0.0,0.0};
-        rigid.q[g] = {1,{0,0,0}};
-    }
-    calc_offsets_coms();//This needs to be after rigid.q is initialized
-
-    set_group_masses();
-    
-    for (int g = 0; g < attrs.num_groups; ++g)
-    {
-        rigid.moi_body[g] = calc_group_moi_local(g);
-        rigid.moi_inv_body[g] = inverse3x3(rigid.moi_body[g]);
-    }
-    
-    group_vel_from_monomer();
-    group_w_from_monomer();//This must come after the group velocities are set
-    
+    rigid_body_dynamics::init_weld_vectors(*this);
 }
 
 // Initialize accelerations and energy calculations:
@@ -3172,18 +3138,7 @@ int Ball_group::get_num_threads()
 //it belongs to)
 void Ball_group::calc_offsets_coms()
 {
-    for (int g = 0; g < attrs.num_groups; ++g)
-    {
-        rigid.pos[g] = calc_group_com(g);
-        for (int Ball = 0; Ball < attrs.num_particles; ++Ball)
-        {
-            if (g == group[Ball])
-            {
-                vec3 rho_world = pos[Ball] - rigid.pos[g];
-                rigid.offset_body[Ball] = rigid.q[g].worldToLocal(rho_world);
-            }
-        }
-    }
+    rigid_body_dynamics::calc_offsets_coms(*this);
 }
 
 //This function calculates group velocities from individual monomer velocities.
@@ -3191,57 +3146,12 @@ void Ball_group::calc_offsets_coms()
 //based on the time evolved group velocities.
 void Ball_group::group_vel_from_monomer()
 {
-    for (int g = 0; g < attrs.num_groups; ++g)
-    {
-        vec3 vcom = {0,0,0};
-        double M = 0.0;
-
-        for (int Ball = 0; Ball < attrs.num_particles; ++Ball)
-        {
-            if (group[Ball] == g)
-            {
-                vcom += m[Ball] * vel[Ball];
-                M += m[Ball];
-            }
-        }
-
-        rigid.vel[g] = vcom / M;
-    }
+    rigid_body_dynamics::group_vel_from_monomer(*this);
 }
 
 void Ball_group::group_w_from_monomer()
 {
-
-    for (int g = 0; g < attrs.num_groups; ++g)
-    {
-        vec3 L = {0,0,0};
-
-        // Make sure this is the world-frame inertia tensor of group g
-        // about the group COM.
-        mat3 moi_group = calc_group_moi_world(g,rigid.pos[g]);
-        // mat3 moi = calc_group_moi_local(g);
-
-        for (int Ball = 0; Ball < attrs.num_particles; ++Ball)
-        {
-
-            if (group[Ball] == g)
-            {
-                // Body-frame stored offset -> world-frame offset
-                vec3 rho = quatRotate(rigid.q[g],rigid.offset_body[Ball]);
-
-                vec3 rho_expected = pos[Ball] - rigid.pos[g];
-
-                // Velocity relative to group translation
-                vec3 vrel = vel[Ball] - rigid.vel[g];
-
-                // Angular momentum from translational motion about COM
-                L += rho.cross(m[Ball] * vrel) + w[Ball]*moi[Ball];
-            }
-        }
-
-        rigid.w[g] = matTimesVec(inverse3x3(moi_group),L);
-
-    }
+    rigid_body_dynamics::group_w_from_monomer(*this);
 }
 
 //Goes from accelerations summed in sim_one_step to group accelerations
@@ -3249,85 +3159,7 @@ void Ball_group::group_w_from_monomer()
 //Sums forces/torques of each group based on monomer forces/torques. 
 void Ball_group::group_accs_from_monomer(int step, const bool use_half_step)
 {
-    for (int currgroup = 0; currgroup < attrs.num_groups; ++currgroup)
-    {
-        vec3 group_force_world = {0,0,0};
-        vec3 group_torque_world = {0,0,0};
-        // double g_mass = 0;
-
-        // std::cerr<<"g mass "<<currgroup<<": "<<rigid.mass[currgroup]<<std::endl;
-
-        vec3 rho_world = {0,0,0};
-
-        for (int Ball = 0; Ball < attrs.num_particles; ++Ball)
-        {
-            if (currgroup == group[Ball])
-            {
-                rho_world = quatRotate(rigid.q[currgroup],rigid.offset_body[Ball]);
-                group_force_world += acc[Ball]*m[Ball];
-                //Make sure to include monomer friction torque (second term)
-                group_torque_world += rho_world.cross(acc[Ball]*m[Ball]) + aacc[Ball]*moi[Ball];
-            }
-        }
-
-
-        rigid.acc[currgroup] = group_force_world/rigid.mass[currgroup];
-
-        const mat3 moi = rigid.moi_body[currgroup];
-        const mat3 moi_inverse = rigid.moi_inv_body[currgroup];
-
-        const vec3 torque_local =
-            rigid.q[currgroup].worldToLocal(group_torque_world);
-
-        // Calculate angular acceleration for a given world-frame angular velocity
-        auto calc_alpha = [&](const vec3& omega_world) -> vec3
-        {
-            const vec3 omega_local =
-                rigid.q[currgroup].worldToLocal(omega_world);
-
-            const vec3 Iw = matTimesVec(moi, omega_local);
-
-            const vec3 total_torque =
-                torque_local - omega_local.cross(Iw);
-
-            const vec3 alpha_local =
-                matTimesVec(moi_inverse, total_torque);
-
-            return rigid.q[currgroup].localToWorld(alpha_local);
-        };
-
-        if (use_half_step)
-        {
-            // Predict acceleration using half-step angular velocity
-            const vec3 alpha_pred = calc_alpha(rigid.wh[currgroup]);
-
-            // Predict end-of-step angular velocity
-            const vec3 omega_pred =
-                rigid.wh[currgroup] + 0.5 * attrs.dt * alpha_pred;
-
-            // Calculate acceleration using predicted end-of-step velocity
-            rigid.aacc[currgroup] = calc_alpha(omega_pred);
-        }
-        else
-        {
-            // Initialization: use actual initial angular velocity
-            rigid.aacc[currgroup] = calc_alpha(rigid.w[currgroup]);
-        }
-
-
-        if (rigid.acc[currgroup][0] != rigid.acc[currgroup][0] || rigid.aacc[currgroup][0] != rigid.aacc[currgroup][0])
-        {
-            std::cerr<<"step: "<<step<<std::endl;
-            std::cerr<<"rigid.acc[currgroup]: "<<rigid.acc[currgroup]<<std::endl;
-            std::cerr<<"rigid.aacc[currgroup]: "<<rigid.aacc[currgroup]<<std::endl;
-            std::cerr<<"rigid.mass[currgroup]: "<<rigid.mass[currgroup]<<std::endl;
-            std::cerr<<"rigid.w[currgroup]: "<<rigid.w[currgroup]<<std::endl;
-            std::cerr<<"group_force_world: "<<group_force_world<<std::endl;
-            exit(0);
-        }
-
-    }
-    
+    rigid_body_dynamics::group_accs_from_monomer(*this, step, use_half_step);
 }
 
 vec3 Ball_group::get_group_L_world(int g)

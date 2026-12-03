@@ -6,6 +6,7 @@
 
 int main(int argc, char** argv)
 {
+    std::cout << "==============STARTING CONFIGURATION AND IO TESTS=============="<<std::endl;
     assert(argc == 3);
     const std::string folder = std::string(argv[1]) + "/";
     json input;
@@ -82,4 +83,6 @@ int main(int argc, char** argv)
     source.freeMemory();
     loaded.freeMemory();
     std::cout << "Configuration, metadata, CSV round-trip, welded loading, and restart checks passed.\n";
+    std::cout << "==============END CONFIGURATION AND IO TESTS==============\n"<<std::endl;
+
 }

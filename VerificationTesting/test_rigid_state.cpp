@@ -5,6 +5,8 @@
 
 int main()
 {
+    std::cout << "==============STARTING RIGID MOTION TESTS=============="<<std::endl;
+
     RigidBodyState original;
     original.resize(2, 6);
     assert(original.pos.size() == 2 && original.offset_body.size() == 6);
@@ -53,4 +55,6 @@ int main()
     original.resize(1, 2);
     assert(original.pos.size() == 1 && original.offset_body.size() == 2);
     std::cout << "Rigid-body ownership, resizing, integration, and frame checks passed.\n";
+    std::cout << "==============END RIGID MOTION TESTS==============\n"<<std::endl;
+
 }

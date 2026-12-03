@@ -9,6 +9,7 @@ python="${PYTHON:-python3}"
 cpp_tests=(
     check-config-io
     check-rigid-body
+    check-rigid-dynamics
     check-step-recording
     check-collision-setup
 )

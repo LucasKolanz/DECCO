@@ -12,6 +12,8 @@ static void near(const vec3& actual, const vec3& expected, double tol = 1e-10)
 
 int main()
 {
+    std::cout << "==============STARTING RIGID MOPTION TESTS=============="<<std::endl;
+
     Ball_group balls(6, false);
     balls.attrs.weld = true;
     balls.attrs.dt = 0.001;
@@ -65,4 +67,5 @@ int main()
             }
     }
     balls.freeMemory();
+    std::cout << "==============END RIGID MOPTION TESTS==============\n"<<std::endl;
 }

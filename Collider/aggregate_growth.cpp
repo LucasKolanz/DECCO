@@ -119,7 +119,7 @@ Ball_group aggregate_growth::make_bcca_projectile(Ball_group& target, const bool
     // else{target.pos_and_vel_for_collision(projectile);}
     target.pos_and_vel_for_collision(projectile);
 
-    if (attrs.weld)
+    if (target.attrs.weld)
     {
         projectile.setGroup(target.attrs.num_groups);
     }

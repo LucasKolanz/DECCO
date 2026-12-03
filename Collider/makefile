@@ -72,9 +72,9 @@ ifeq ($(EXPERIMENTAL_FILESYSTEM),1)
 endif
 
 # Source files
-SOURCES = Collider.cpp ball_group.cpp aggregate_growth.cpp collision_setup.cpp rigid_body_state.cpp simulation_config.cpp simulation_io.cpp ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp ../data/DECCOData.cpp ../utilities/Utils.cpp ../utilities/simple_graph.cpp ../utilities/math.cpp
-TEST_SOURCES = testing.cpp ball_group.cpp aggregate_growth.cpp collision_setup.cpp rigid_body_state.cpp simulation_config.cpp simulation_io.cpp ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp ../data/DECCOData.cpp ../utilities/Utils.cpp ../utilities/simple_graph.cpp ../utilities/math.cpp
-HPP += ../data/DECCOData.hpp ball_group.hpp aggregate_growth.hpp collision_setup.hpp rigid_body_state.hpp simulation_config.hpp simulation_io.hpp ../utilities/Utils.hpp ../utilities/MPI_utilities.hpp ../utilities/Utils.hpp ../utilities/simple_graph.hpp ../utilities/math.hpp
+SOURCES = Collider.cpp ball_group.cpp aggregate_growth.cpp collision_setup.cpp rigid_body_dynamics.cpp rigid_body_state.cpp simulation_config.cpp simulation_io.cpp ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp ../data/DECCOData.cpp ../utilities/Utils.cpp ../utilities/simple_graph.cpp ../utilities/math.cpp
+TEST_SOURCES = testing.cpp ball_group.cpp aggregate_growth.cpp collision_setup.cpp rigid_body_dynamics.cpp rigid_body_state.cpp simulation_config.cpp simulation_io.cpp ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp ../data/DECCOData.cpp ../utilities/Utils.cpp ../utilities/simple_graph.cpp ../utilities/math.cpp
+HPP += ../data/DECCOData.hpp ball_group.hpp aggregate_growth.hpp collision_setup.hpp rigid_body_dynamics.hpp rigid_body_state.hpp simulation_config.hpp simulation_io.hpp ../utilities/Utils.hpp ../utilities/MPI_utilities.hpp ../utilities/Utils.hpp ../utilities/simple_graph.hpp ../utilities/math.hpp
 
 # Object directory
 OBJDIR = objs
@@ -126,7 +126,7 @@ $(OBJDIR)/%.o: %.cpp $(HPP) | $(OBJDIR)
 
 # Clean
 clean:
-	rm -f $(OBJDIR)/*.o $(EXEC) $(TEST_EXEC) $(OBJDIR)/config_io_test $(OBJDIR)/rigid_motion_test $(OBJDIR)/rigid_state_test $(OBJDIR)/step_recording_test $(OBJDIR)/collision_setup_test
+	rm -f $(OBJDIR)/*.o $(EXEC) $(TEST_EXEC) $(OBJDIR)/config_io_test $(OBJDIR)/rigid_motion_test $(OBJDIR)/rigid_state_test $(OBJDIR)/step_recording_test $(OBJDIR)/collision_setup_test $(OBJDIR)/rigid_dynamics_test
 # Regression checks that use temporary files rather than simulation job folders.
 .PHONY: check-config-io
 CONFIG_IO_OBJECTS = $(filter-out $(OBJDIR)/Collider.o,$(OBJECTS))
@@ -161,3 +161,10 @@ $(OBJDIR)/collision_setup_test: ../VerificationTesting/test_collision_setup.cpp 
 
 check-collision-setup: $(OBJDIR)/collision_setup_test
 	@log=$$(mktemp); trap 'rm -f "$$log"' EXIT; if ./$(OBJDIR)/collision_setup_test > "$$log" 2>&1; then echo "Collision setup checks passed."; else cat "$$log"; exit 1; fi
+
+.PHONY: check-rigid-dynamics
+$(OBJDIR)/rigid_dynamics_test: ../VerificationTesting/test_rigid_dynamics.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
+
+check-rigid-dynamics: $(OBJDIR)/rigid_dynamics_test
+	./$(OBJDIR)/rigid_dynamics_test

@@ -59,6 +59,7 @@ static double run(simType kind, int policy, double impact, bool single, bool one
 
 int main()
 {
+    std::cout << "==============STARTING COLLISION SETUP TESTS=============="<<std::endl;
     std::cout << std::setprecision(17);
     for (simType kind : {collider, BPCA, BCCA, BAPA})
         for (double impact : {0.25, -1.0})
@@ -70,4 +71,5 @@ int main()
                     const double both_speed = run(kind, 3, impact, single, one_argument);
                     assert(eta_speed == both_speed); // eta retains precedence over temperature.
                 }
+    std::cout << "==============END COLLISION SETUP TESTS==============\n"<<std::endl;
 }
