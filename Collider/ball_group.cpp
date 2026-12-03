@@ -13,6 +13,7 @@
 // #include <algorithm>
 
 #include "ball_group.hpp"
+#include "timestep_control.hpp"
 #include "rigid_body_dynamics.hpp"
 #include "collision_setup.hpp"
 #include "aggregate_growth.hpp"
@@ -753,80 +754,7 @@ inline double Ball_group::calc_VDW_force_mag(const double Ra,const double Rb,con
 
 void Ball_group::calibrate_dt(int const Step, const double& customSpeed = -1.)
 {
-    const double dtOld = attrs.dt;
-
-    std::string message = "";
-    if (attrs.JKR)
-    {
-        updateDTK(-1.0); //JKR dt isn't set based on velocity.
-    }
-    else if (customSpeed > 0.0) {
-        updateDTK(customSpeed);
-        message += "CUSTOM SPEED: " + std::to_string(customSpeed) + '\n';
-    } else {
-        // std::cerr << vCollapse << " <- vCollapse | Lazz Calc -> " << M_PI * M_PI * G * pow(density, 4.
-        // / 3.) * pow(mTotal, 2. / 3.) * rMax;
-
-        attrs.v_max = getVelMax();
-
-        message += '\n';
-
-        // Take whichever velocity is greatest:
-        message += dToSci(attrs.v_collapse) + " = vCollapse | vMax = " + dToSci(attrs.v_max);
-        if (attrs.v_max < attrs.v_collapse) { attrs.v_max = attrs.v_collapse; }
-
-        // if (attrs.v_max < 1.0) { attrs.v_max = 1.0; }
-
-        if (attrs.v_max < attrs.v_max_prev) {
-            updateDTK(attrs.v_max);
-            attrs.v_max_prev = attrs.v_max;
-            message += "\nk: " + dToSci(attrs.kin) + "\tdt: " + dToSci(attrs.dt) + '\n';
-        }
-    }
-    MPIsafe_print(std::cerr,message);
-
-    message = "";
-
-    if (Step == 0 or dtOld < 0) {
-        attrs.steps = static_cast<unsigned long long>(attrs.simTimeSeconds / attrs.dt) + 1;
-        if (attrs.steps < 0)
-        {
-            message += "ERROR: STEPS IS NEGATIVE.\n";
-            message += "simTimeSeconds/dt = " + std::to_string(attrs.simTimeSeconds / attrs.dt)+'\n';
-            message += "casted simTimeSeconds/dt (steps) = " + std::to_string(static_cast<int>(attrs.simTimeSeconds / attrs.dt))+'\n';
-            message += "Exiting program now.\n";
-            MPIsafe_print(std::cerr,message);
-            exit(-1);
-        }
-
-        message += "Initial Steps: " + std::to_string(attrs.steps) + '\n';
-    } else {
-        attrs.steps = static_cast<unsigned long long>(dtOld / attrs.dt) * (attrs.steps - Step) + Step;
-        if (attrs.steps < 0)
-        {
-            message += "ERROR: STEPS IS NEGATIVE.\n";
-            message += "dtOld/dt = " + std::to_string(dtOld / attrs.dt) + '\n';
-            message += "(steps - Step) = " + std::to_string(attrs.steps - Step) + '\n';
-            message += "Step = " + std::to_string(Step) + '\n';
-            message += "Final steps = " + std::to_string(static_cast<unsigned long long>(dtOld / attrs.dt) * (attrs.steps - Step) + Step) + '\n';
-            message += "Exiting program now.'\n'";
-            MPIsafe_print(std::cerr,message);
-            exit(-1);
-        }
-        message += "Steps: " + std::to_string(attrs.steps);
-    }
-    MPIsafe_print(std::cerr,message);
-
-    message = "";
-
-    if (attrs.timeResolution / attrs.dt > 1.) {
-        attrs.skip = static_cast<unsigned long long>(floor(attrs.timeResolution / attrs.dt));
-        message += "Skip: " + std::to_string(attrs.skip) + '\n';
-    } else {
-        message += "Desired time resolution is lower than dt. Setting to 1 second per skip.\n";
-        attrs.skip = static_cast<unsigned long long>(floor(1. / attrs.dt));
-    }
-    MPIsafe_print(std::cerr,message);
+    timestep_control::calibrate_dt(*this, Step, customSpeed);
 }
 
 // todo - make bigger balls favor the middle, or, smaller balls favor the outside.
@@ -2699,65 +2627,7 @@ void Ball_group::placeBalls(const int nBalls)
 
 void Ball_group::updateDTK(const double& velocity)
 {
-    std::string initMessage;
-    if (attrs.JKR)
-    {
-        initMessage = "Setting dt and k based on critical values for JKR sim.\n";
-        double delta0 = a0[0]*a0[0]/(3.0*reducedR[0]);
-        double deltac = pow(9.0/16.0,1.0/3.0)*delta0;
-        double Fc = 3.0*pi*(reducedGamma[0])*reducedR[0];
-        attrs.dt = 0.014*sqrt(m[0]*deltac/Fc);
-    }
-    else
-    {
-        initMessage = "Setting dt and k based on a velocity of "+dToSci(velocity)+" cm/s\n";
-        attrs.kin = attrs.kConsts * attrs.r_max * velocity * velocity;
-        attrs.kout = attrs.cor * attrs.kin;
-        const double h2 = attrs.h_min * attrs.h_min;
-
-        const double twoRminh = 2 * attrs.r_min * attrs.h_min;
-        const double twoRmaxh = 2 * attrs.r_max * attrs.h_min;
-        const double vdw_force_max = attrs.Ha / 6 * 64 * attrs.r_max * attrs.r_max * attrs.r_max * attrs.r_min * attrs.r_min * attrs.r_min *
-                                     ((attrs.h_min + attrs.r_max + attrs.r_min) / ((h2 + twoRmaxh + twoRminh) * (h2 + twoRmaxh + twoRminh) *
-                                                                 ((h2 + twoRmaxh + twoRminh) + 4 * attrs.r_max * attrs.r_min) *
-                                                                 ((h2 + twoRmaxh + twoRminh) + 4 * attrs.r_max * attrs.r_min)));
-
-        // // todo is it rmin*rmin or rmin*rmax
-        const double elastic_force_max = attrs.kin * attrs.maxOverlap * attrs.r_min;
-        const double regime = (vdw_force_max > elastic_force_max) ? vdw_force_max : elastic_force_max;
-        const double regime_adjust = regime / (attrs.maxOverlap * attrs.r_min);
-
-        attrs.dt = .01 * sqrt((attrs.fourThirdsPiRho / regime_adjust) * attrs.r_min * attrs.r_min * attrs.r_min); //NORMAL ONE
-        // attrs.dt /= 2.0;
-
-    }
-    MPIsafe_print(std::cerr,initMessage);
-    calc_helpfuls();
-
-
-
-    std::stringstream message;
-    message << "==================" << '\n';
-    message << "dt set to: " << attrs.dt << '\n';
-    if (!attrs.JKR)
-    {
-        message << "kin set to: " << attrs.kin << '\n';
-        message << "kout set to: " << attrs.kout << '\n';
-        message << "h_min set to: " << attrs.h_min << '\n';
-        message << "Ha set to: " << attrs.Ha << '\n';
-        message << "u_s set to: " << attrs.u_s << '\n';
-        message << "u_r set to: " << attrs.u_r << '\n';
-    }
-    // if (vdw_force_max > elastic_force_max)
-    // {
-    //     message << "In the vdw regime.\n";
-    // }
-    // else
-    // {
-    //     message << "In the elastic regime.\n";
-    // }
-    // message << "==================" << std::endl;
-    MPIsafe_print(std::cerr,message.str());
+    timestep_control::updateDTK(*this, velocity);
 }
 
 

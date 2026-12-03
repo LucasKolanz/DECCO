@@ -1,0 +1,95 @@
+#include "../Collider/ball_group.hpp"
+#include <cassert>
+#include <cmath>
+#include <iostream>
+
+static void relative_near(double actual, double expected)
+{
+    assert(std::isfinite(actual) && std::isfinite(expected));
+    assert(std::abs(actual - expected) <= 1e-12 * std::abs(expected));
+}
+
+static void run(bool jkr, bool dynamic)
+{
+    Ball_group b(2, jkr);
+    b.attrs.JKR = jkr;
+    b.attrs.dynamicTime = dynamic;
+    b.attrs.density = 2.25;
+    b.attrs.fourThirdsPiRho = 4.0/3.0*pi*b.attrs.density;
+    b.attrs.kConsts = 1e8;
+    b.attrs.maxOverlap = 0.1;
+    b.attrs.h_min = 1e-6;
+    b.attrs.Ha = 0; // Isolate the elastic timestep criterion in the first checks.
+    b.attrs.cor = 0.4;
+    b.attrs.simTimeSeconds = 1e-7;
+    b.attrs.timeResolution = 1e-8;
+    for (int i = 0; i < 2; ++i) {
+        b.R[i] = (i+1)*1e-5;
+        b.m[i] = b.attrs.fourThirdsPiRho * std::pow(b.R[i], 3);
+        b.moi[i] = b.calc_moi(b.R[i], b.m[i]);
+        b.pos[i] = {i*4e-5,0,0};
+        b.vel[i] = {double(i+1),0,0};
+        b.w[i] = {0,0,0};
+    }
+    b.calc_helpfuls();
+    if (jkr) {
+        b.JKRpropertiesInit(quartz);
+        b.JKRreducedInit();
+    }
+    b.calibrate_dt(0, 2.0);
+    assert(std::isfinite(b.attrs.dt) && b.attrs.dt > 0);
+    assert(b.attrs.steps > 0 && b.attrs.skip > 0);
+    if (!jkr) {
+        relative_near(b.attrs.kin, 1e8*2e-5*4);
+        relative_near(b.attrs.kout, 0.4*b.attrs.kin);
+        // Elastic criterion reduces to dt=0.01*sqrt(m_min/kin).
+        relative_near(b.attrs.dt, 0.01*std::sqrt(b.m[0]/b.attrs.kin));
+    }
+    if (jkr) {
+        // Critical contact timescale: t_c^2 = m * delta_c / F_c.
+        const double delta_c = std::cbrt(9.0/16.0) * b.a0[0]*b.a0[0]/(3*b.reducedR[0]);
+        const double force_c = 3*pi*b.reducedGamma[0]*b.reducedR[0];
+        relative_near(b.attrs.dt, 0.014*std::sqrt(b.m[0]*delta_c/force_c));
+    }
+    assert(b.attrs.steps == static_cast<unsigned long long>(b.attrs.simTimeSeconds / b.attrs.dt) + 1);
+    assert(b.attrs.skip == static_cast<unsigned long long>(std::floor(b.attrs.timeResolution / b.attrs.dt)));
+    const double first_dt = b.attrs.dt;
+    b.updateDTK(4.0);
+    if (jkr) relative_near(b.attrs.dt, first_dt); // JKR ignores speed.
+    else relative_near(b.attrs.dt, first_dt/2);
+    // Exercise existing mid-run rescheduling without endorsing its rounding rule.
+    const double before_dt = b.attrs.dt;
+    const auto before_steps = b.attrs.steps;
+    b.calibrate_dt(1, 1.0);
+    // Characterize the legacy cast-before-multiplication rule, including truncation
+    // when dt increases. This preserves behavior; it is not an end-time accuracy test.
+    assert(b.attrs.steps == static_cast<unsigned long long>(before_dt / b.attrs.dt) * (before_steps - 1) + 1);
+    b.attrs.v_collapse = 3;
+    b.attrs.v_max_prev = HUGE_VAL;
+    b.calibrate_dt(0, -1.0);
+    if (!jkr) relative_near(b.attrs.kin, 1e8*2e-5*9);
+    if (!jkr) {
+        b.attrs.v_max_prev = 0; // No speed-driven recalibration on this path.
+        const double saved_dt = b.attrs.dt;
+        b.calibrate_dt(0, -1.0);
+        assert(b.attrs.dt == saved_dt);
+        b.attrs.Ha = 4.7e-12; // Exercise adhesion contribution as well.
+        b.updateDTK(0.01);
+        const double adhesion_dt = b.attrs.dt;
+        assert(adhesion_dt < 0.01*std::sqrt(b.m[0]/b.attrs.kin));
+        b.updateDTK(0.005); // Adhesion dominates at both speeds: dt should not change.
+        relative_near(b.attrs.dt, adhesion_dt);
+        assert(std::isfinite(b.attrs.dt) && b.attrs.dt > 0);
+    }
+    b.attrs.timeResolution = 1e-30;
+    b.calibrate_dt(0, 2.0); // Existing output-interval fallback.
+    assert(b.attrs.skip == static_cast<unsigned long long>(std::floor(1.0/b.attrs.dt)));
+    b.freeMemory();
+}
+
+int main()
+{
+    for (bool jkr : {false, true})
+        for (bool dynamic : {false, true}) run(jkr, dynamic);
+    std::cout << "Timestep selection and scheduling checks passed.\n";
+}

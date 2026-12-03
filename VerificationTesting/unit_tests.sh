@@ -12,14 +12,8 @@ cpp_tests=(
     check-rigid-dynamics
     check-step-recording
     check-collision-setup
+    check-timestep-control
 )
-
-# This refactor may not yet be merged into the checkout being tested.
-if [[ -f "$script_dir/test_timestep_control.cpp" ]]; then
-    cpp_tests+=(check-timestep-control)
-else
-    printf '%s\n' 'Note: timestep-control tests are not installed in this checkout.'
-fi
 
 printf '\nRunning C++ unit/regression tests...\n'
 make -C "$project_dir/Collider" "${cpp_tests[@]}"
