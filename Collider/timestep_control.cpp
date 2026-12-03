@@ -57,14 +57,15 @@ void timestep_control::calibrate_dt(Ball_group& state, int Step, const double& c
 
         message += "Initial Steps: " + std::to_string(state.attrs.steps) + '\n';
     } else {
-        state.attrs.steps = static_cast<unsigned long long>(dtOld / state.attrs.dt) * (state.attrs.steps - Step) + Step;
+        // Round up only after scaling the full remaining count.
+        state.attrs.steps = static_cast<unsigned long long>(std::ceil((dtOld / state.attrs.dt) * (state.attrs.steps - Step))) + Step;
         if (state.attrs.steps < 0)
         {
             message += "ERROR: STEPS IS NEGATIVE.\n";
             message += "dtOld/dt = " + std::to_string(dtOld / state.attrs.dt) + '\n';
             message += "(steps - Step) = " + std::to_string(state.attrs.steps - Step) + '\n';
             message += "Step = " + std::to_string(Step) + '\n';
-            message += "Final steps = " + std::to_string(static_cast<unsigned long long>(dtOld / state.attrs.dt) * (state.attrs.steps - Step) + Step) + '\n';
+            message += "Final steps = " + std::to_string(state.attrs.steps) + '\n';
             message += "Exiting program now.'\n'";
             MPIsafe_print(std::cerr,message);
             exit(-1);

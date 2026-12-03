@@ -36,20 +36,19 @@ it. Patch preparation includes compilation and source comparison only; unit
 tests and physics simulations are left for local execution. MPI, GPU and HDF5
 configurations are not validated here.
 
-## Existing scheduling issue retained
+## Remaining-step rounding correction
 
-The mid-run calculation casts the timestep ratio before multiplying:
+The follow-up rounding fix applies `ceil` to the full product of timestep ratio
+and remaining step count, then converts to an integer. This retains fractional
+ratios when dt increases or decreases and rounds partial remaining steps upward.
+The existing `steps - Step` convention is unchanged, as are initial scheduling
+and output-interval selection. The extra modeled duration from rounding is less
+than one new timestep for valid positive inputs, apart from floating-point effects.
 
-```cpp
-steps = static_cast<unsigned long long>(old_dt / new_dt) * (steps - Step) + Step;
-```
-
-When the timestep increases, the ratio becomes zero after conversion, leaving
-`steps == Step`. This can prematurely end a run. Ratios greater than one also
-lose their fractional part. The regression check characterizes the current
-behavior; passing it does not establish accurate physical end-time scheduling.
-A separate correction should define the intended end time and rounding policy,
-with cases for increasing/decreasing dt and output timestamps.
+Tests cover larger, smaller and unchanged dt, fractional products, and zero
+remaining steps. All active production calls in Collider currently pass Step=0;
+the nonzero-Step calibration calls are commented out. These tests exercise the
+rescheduling branch directly, not restart-loop or end-time integration behavior.
 
 The existing fallback when the requested output interval is no larger than dt
 also remains unchanged: it uses `floor(1 / dt)` as the skip count.

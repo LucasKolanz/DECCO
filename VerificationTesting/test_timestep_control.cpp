@@ -57,13 +57,32 @@ static void run(bool jkr, bool dynamic)
     b.updateDTK(4.0);
     if (jkr) relative_near(b.attrs.dt, first_dt); // JKR ignores speed.
     else relative_near(b.attrs.dt, first_dt/2);
-    // Exercise existing mid-run rescheduling without endorsing its rounding rule.
+    // Rescheduling rounds the full remaining count upward.
     const double before_dt = b.attrs.dt;
     const auto before_steps = b.attrs.steps;
     b.calibrate_dt(1, 1.0);
-    // Characterize the legacy cast-before-multiplication rule, including truncation
-    // when dt increases. This preserves behavior; it is not an end-time accuracy test.
-    assert(b.attrs.steps == static_cast<unsigned long long>(before_dt / b.attrs.dt) * (before_steps - 1) + 1);
+    // Preserve the fractional ratio until after multiplying by remaining steps.
+    assert(b.attrs.steps == static_cast<unsigned long long>(std::ceil((before_dt / b.attrs.dt) * (before_steps - 1))) + 1);
+    // Known results for five remaining steps at Step=4. Explicit requested speed
+    // reproduces a fixed new dt; set old dt to exercise each scheduling ratio.
+    b.calibrate_dt(0, 2.0);
+    const double schedule_dt = b.attrs.dt;
+    const double ratios[] = {0.5, 0.25, 1.5, 1.0, 2.0};
+    const unsigned long long expected[] = {7, 6, 12, 9, 14};
+    for (int i = 0; i < 5; ++i) {
+        b.attrs.dt = ratios[i] * schedule_dt;
+        b.attrs.steps = 9;
+        b.calibrate_dt(4, 2.0);
+        assert(b.attrs.steps == expected[i]);
+        const double remaining_time = 5 * ratios[i] * schedule_dt;
+        const double scheduled_time = (b.attrs.steps - 4) * b.attrs.dt;
+        assert(scheduled_time >= remaining_time - 1e-12 * remaining_time);
+        assert(scheduled_time - remaining_time < b.attrs.dt);
+    }
+    b.attrs.dt = 0.5 * schedule_dt;
+    b.attrs.steps = 4;
+    b.calibrate_dt(4, 2.0);
+    assert(b.attrs.steps == 4); // No remaining steps must stay zero.
     b.attrs.v_collapse = 3;
     b.attrs.v_max_prev = HUGE_VAL;
     b.calibrate_dt(0, -1.0);
@@ -89,7 +108,9 @@ static void run(bool jkr, bool dynamic)
 
 int main()
 {
+    std::cout << "==============STARTING TIMESTEP SELECTION AND SCHEDULING TESTS=============="<<std::endl;
     for (bool jkr : {false, true})
         for (bool dynamic : {false, true}) run(jkr, dynamic);
     std::cout << "Timestep selection and scheduling checks passed.\n";
+    std::cout << "==============END TIMESTEP SELECTION AND SCHEDULING TESTS==============\n"<<std::endl;
 }
