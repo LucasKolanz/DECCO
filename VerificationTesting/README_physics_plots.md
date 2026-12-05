@@ -119,3 +119,25 @@ from fresh CPU simulations: BPCA and BCCA growth to N=4, followed by head-on
 and off-axis collisions between those generated four-particle aggregates.
 The plot layouts were inspected. These checks validate the analysis workflow;
 they do not establish universal conservation-error tolerances for DECCO.
+
+## Recording cadence comparisons
+
+`plot_tests.sh` now calls `gen_recording_verification_plots.py` for both
+`particles` and `welded` pairs in `recordingVerification_<attempt>`.
+Each figure shows maximum per-particle position, velocity and spin differences,
+normalized total linear/angular momentum vector differences, and absolute total
+energy differences. Momentum scales are the sparse run's fixed initial scales.
+
+Dense samples are linearly interpolated onto sparse physical times within their
+common saved range; there is no extrapolation. Markers represent every compared
+sparse snapshot. Differences include interpolation error, especially during
+rapid contact dynamics, so these plots are not an automatic pass/fail test.
+The CSV includes the nearest dense time gap. The script prints both saved ranges
+and comparison coverage; check logs separately for early termination. Particle
+ordering must be consistent between runs. The script checks matching constants
+and initial states. It loads both particle trajectories into memory, appropriate
+for these small verification jobs.
+
+For headless use, invoke the script with `--no-show`. Alignment unit tests are
+included in the existing Python discovery runner. Tests and simulations were not
+run during preparation; Python and shell syntax were checked.

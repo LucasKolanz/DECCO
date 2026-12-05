@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Prepare enabled verification suites and run a global pool on distinct physical cores."""
+import argparse
+import json
+import os
+from pathlib import Path
+import signal
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+SCRIPTS = Path(__file__).resolve().parent
+
+
+def physical_cpus(allowed, topology=Path('/sys/devices/system/cpu')):
+    """One allowed logical CPU per socket/core pair; never use SMT siblings together."""
+    cores = {}
+    for cpu in sorted(allowed):
+        folder = topology / f'cpu{cpu}' / 'topology'
+        key = ((folder / 'physical_package_id').read_text().strip(),
+               (folder / 'core_id').read_text().strip())
+        cores.setdefault(key, cpu)
+    return list(cores.values())
+
+
+def stop_process(process):
+    if process.poll() is None:
+        os.killpg(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+
+
+def run_jobs(folders, cpus):
+    """Assign a free CPU to each process; fail fast and clean up on interruption."""
+    pending = iter(folders)
+    active = {}
+    env = dict(os.environ, OMP_NUM_THREADS='1', OMP_THREAD_LIMIT='1', OMP_DYNAMIC='FALSE')
+    for key in ('GOMP_CPU_AFFINITY', 'KMP_AFFINITY', 'OMP_PLACES'):
+        env.pop(key, None)
+    try:
+        exhausted = False
+        while active or not exhausted:
+            for cpu in cpus:
+                if cpu in active or exhausted:
+                    continue
+                folder = next(pending, None)
+                if folder is None:
+                    exhausted = True
+                    break
+                # taskset sets affinity before exec; no thread-unsafe preexec_fn.
+                with (folder / 'sim_output.txt').open('w') as out, (folder / 'sim_errors.txt').open('w') as err:
+                    process = subprocess.Popen(
+                        ['taskset', '--cpu-list', str(cpu), str(folder / 'Collider.x'), str(folder) + '/'],
+                        cwd=folder, env=dict(env, OMP_PROC_BIND='TRUE', OMP_PLACES='{'+str(cpu)+'}'),
+                        stdout=out, stderr=err, start_new_session=True)
+                active[cpu] = (process, folder)
+                print(f'Started on CPU {cpu}: {folder}', flush=True)
+            for cpu, (process, folder) in list(active.items()):
+                status = process.poll()
+                if status is None:
+                    continue
+                del active[cpu]
+                if status != 0:
+                    raise RuntimeError(f'Job exited {status}: {folder}; see sim_errors.txt')
+                if not (folder / 'timing.txt').exists() or not any(folder.glob('*_simData.csv')):
+                    raise RuntimeError(f'Job returned without expected outputs: {folder}')
+                print(f'Finished (physics checks pending): {folder}', flush=True)
+            if active:
+                time.sleep(0.1)
+    finally:
+        for process, _ in active.values():
+            stop_process(process)
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('n', nargs='?', type=int, help='Number of simultaneous simulations (default: 1)')
+    cli.add_argument('-j', '--jobs', type=int, help='Number of simultaneous simulations')
+    cli.add_argument('--attempt-id', type=int, default=1)
+    cli.add_argument('--data-dir', type=Path)
+    cli.add_argument('--executable', type=Path, help='Use an already-built Collider.x')
+    cli.add_argument('--prepare-only', action='store_true', help='Prepare and validate jobs without running them')
+    args = cli.parse_args()
+    if args.n is not None and args.jobs is not None:
+        cli.error('Use either positional n or --jobs, not both')
+    count = args.jobs if args.jobs is not None else (args.n if args.n is not None else 1)
+    if count < 1:
+        cli.error('Job count must be positive')
+    if not hasattr(os, 'sched_getaffinity') or not shutil.which('taskset'):
+        cli.error('This local runner requires Linux CPU affinity and taskset')
+    cpus = physical_cpus(os.sched_getaffinity(0))
+    if count > len(cpus):
+        cli.error(f'Requested {count} jobs, but only {len(cpus)} physical cores are available')
+    cpus = cpus[:count]
+    print(f'Global job limit: {count}; CPU IDs: {cpus}', flush=True)
+    executable = args.executable
+    if executable is None:
+        subprocess.run(['make', '-C', str(SCRIPTS.parent / 'Collider')], check=True)
+        executable = SCRIPTS.parent / 'Collider/Collider.x'
+    executable = executable.expanduser().resolve()
+    if not executable.is_file() or not os.access(executable, os.X_OK):
+        cli.error(f'Not an executable: {executable}')
+    # These are the same small cases previously enabled in run_tests.sh.
+    suites = [
+        ('make_weld_verification.py', ['--N-collide', '15', '--tot-time', '0.00008']),
+        ('make_collision_verification.py', ['--N-collide', '15', '--tot-time', '0.00008']),
+        ('make_growth_verification.py', ['--num-particles', '8', '--tot-time', '0.00025']),
+        ('make_recording_verification.py', ['--N-collide', '15', '--tot-time', '0.00008', '--sparse-writes', '10']),
+    ]
+    with tempfile.TemporaryDirectory(prefix='decco-verification-queue-') as temporary:
+        queue = Path(temporary) / 'jobs.jsonl'
+        queue.touch()
+        common = ['--run', '--compute', 'local', '--num-threads', '1', '--num-writes', '50',
+                  '--attempt-id', str(args.attempt_id), '--executable', str(executable), '--job-list', str(queue)]
+        if args.data_dir:
+            common += ['--data-dir', str(args.data_dir.expanduser().resolve())]
+        for script, options in suites:
+            subprocess.run([sys.executable, str(SCRIPTS / script), *common, *options], check=True)
+        folders = [Path(json.loads(line)) for line in queue.read_text().splitlines()]
+        if len(folders) != len(set(folders)):
+            raise ValueError('Duplicate job directories in queue')
+        print(f'{len(folders)} jobs ready; completed jobs were skipped.', flush=True)
+        if not args.prepare_only:
+            run_jobs(folders, cpus)
+
+
+if __name__ == '__main__':
+    def interrupted(signum, frame):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, interrupted)
+    try:
+        main()
+    except KeyboardInterrupt:
+        raise SystemExit('Interrupted; running simulations stopped. Partial results retained.')
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        raise SystemExit(f'Verification runner error: {error}') from error

@@ -53,6 +53,15 @@ class VerificationJobsTest(unittest.TestCase):
         self.assertEqual(timing.stat().st_mtime_ns, before)
         self.invoke("make_growth_verification.py", "--speed", "2", success=False)
 
+    def test_deferred_queue_prepares_without_executing(self):
+        queue = self.root / "queue.jsonl"
+        self.invoke("make_growth_verification.py", "--run", "--job-list", str(queue))
+        jobs = [Path(json.loads(line)) for line in queue.read_text().splitlines()]
+        self.assertEqual(len(jobs), 2)
+        self.assertTrue(all((job / "Collider.x").exists() for job in jobs))
+        self.assertFalse(list(self.root.rglob("timing.txt")))
+        self.invoke("make_growth_verification.py", "--job-list", str(queue), success=False)
+
     def test_missing_collision_inputs_can_be_prepared_but_not_run(self):
         result = self.invoke("make_collision_verification.py")
         self.assertIn("TODO", result.stdout)

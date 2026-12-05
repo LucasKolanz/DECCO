@@ -12,7 +12,6 @@ from pathlib import Path
 project_path = Path(__file__).resolve().parent.parent
 sys.path.append(str(project_path / "utilities"))
 
-import utils as u
 
 
 def run_job(location):
@@ -81,10 +80,20 @@ if __name__ == '__main__':
 	    help="Compute mode, 'local' for running locally, 'slurm' for submitting with sbatch. (default: %(default)s).",
 	)
 
+	parser.add_argument("--executable", type=Path)
+	parser.add_argument("--data-dir", type=Path)
+	parser.add_argument("--job-list", type=Path)
 	args = parser.parse_args()
+	if args.compute == "slurm":
+		import utils as u
+	if args.job_list and (not args.run or args.compute != "local"):
+		parser.error("--job-list requires --run --compute local")
+	if args.data_dir:
+		input_json["data_directory"] = str(args.data_dir.expanduser().resolve()) + "/"
 
 	try:
-		subprocess.run(["make","-C",f"{project_path}/Collider"], check=True)
+		if args.executable is None:
+			subprocess.run(["make","-C",f"{project_path}/Collider"], check=True)
 	except:
 		print('compilation failed')
 		exit(-1)
@@ -149,6 +158,13 @@ if __name__ == '__main__':
 		input_json['targetName'] = input_json["data_directory"]+f"testData/lognorm_1/N_300/T_1000/{args.N_collide}_simData.csv"
 
 		####################################
+		if args.job_list:
+			from verification_jobs import missing_inputs
+			missing = missing_inputs(input_json)
+			if missing:
+				raise ValueError("Missing collision inputs: " + ", ".join(missing))
+			if any(Path(job).glob("*_simData.csv")) or Path(job, "sim_errors.txt").exists():
+				raise ValueError("Existing partial run; use a new --attempt-id: " + job)
 		with open(job + "input.json",'w') as fp:
 			json.dump(input_json,fp,indent=4)
 
@@ -190,7 +206,8 @@ if __name__ == '__main__':
 			with open(job+"sbatchMulti.bash",'w') as sfp:
 				sfp.write(sbatchfile)
 
-		os.system(f"cp {project_path}/Collider/Collider.x {job}Collider.x")
+		import shutil
+		shutil.copy2(args.executable or project_path / "Collider/Collider.x", Path(job) / "Collider.x")
 
 		folders.append(job)
 
@@ -198,7 +215,11 @@ if __name__ == '__main__':
 
 	print(folders)
 
-	if args.run:
+	if args.job_list:
+		with args.job_list.open("a") as stream:
+			for folder in folders:
+				stream.write(json.dumps(str(Path(folder).resolve())) + "\n")
+	elif args.run:
 		###############For running locally
 		if args.compute == "local":
 			with mp.Pool(processes=runs_at_once) as pool:

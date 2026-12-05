@@ -51,6 +51,7 @@ def parser(description):
                         help="Shell file with site-specific module loads/environment setup.")
     result.add_argument("--partition", help="Optional Slurm partition.")
     result.add_argument("--account", help="Optional Slurm account.")
+    result.add_argument("--job-list", type=Path, help="With --run --compute local, append prepared jobs to this JSONL queue instead of launching.")
     return result
 
 
@@ -102,6 +103,8 @@ def missing_inputs(config):
 
 def prepare_jobs(args, suite, cases, checks):
     """cases is a mapping from case name to its complete DECCO input dictionary."""
+    if args.job_list and (not args.run or args.compute != "local"):
+        raise ValueError("--job-list requires --run --compute local")
     missing = sorted({path for config in cases.values() for path in missing_inputs(config)})
     if missing:
         message = "Missing collision inputs; supply --projectile/--target or --data-dir:\n  " + "\n  ".join(missing)
@@ -168,6 +171,11 @@ def prepare_jobs(args, suite, cases, checks):
 
     if not args.run:
         print("Preparation only. Add --run to launch; see verification.json for analysis TODOs.")
+        return
+    if args.job_list:
+        with args.job_list.open("a") as stream:
+            for _, folder, _ in jobs:
+                stream.write(json.dumps(str(folder.resolve())) + "\n")
         return
     for _, folder, _ in jobs:
         if args.compute == "slurm":
