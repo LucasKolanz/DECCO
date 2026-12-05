@@ -13,6 +13,7 @@
 // #include <algorithm>
 
 #include "ball_group.hpp"
+#include "aggregate_properties.hpp"
 #include "timestep_control.hpp"
 #include "rigid_body_dynamics.hpp"
 #include "collision_setup.hpp"
@@ -667,31 +668,12 @@ void Ball_group::parse_input_file(std::string location)
 
 vec3 Ball_group::calc_group_com(const int group_num)
 {
-    vec3 com = {0,0,0};
-    double tot_mass = 0;
-    for (int Ball = 0; Ball < attrs.num_particles; ++Ball)
-    {
-        if (group[Ball] == group_num)
-        {
-            tot_mass += m[Ball];
-            com += m[Ball]*pos[Ball];
-        }
-    }
-    com /= tot_mass;
-    return com;
+    return aggregate_properties::calc_group_com(*this, group_num);
 }
 
 double Ball_group::calc_group_mass(const int group_num)
 {
-    double tot_mass = 0;
-    for (int Ball = 0; Ball < attrs.num_particles; ++Ball)
-    {
-        if (group[Ball] == group_num)
-        {
-            tot_mass += m[Ball];
-        }
-    }
-    return tot_mass;
+    return aggregate_properties::calc_group_mass(*this, group_num);
 }
 
 // @brief calculates the vdw force
@@ -1009,10 +991,7 @@ void Ball_group::move(const vec3& vec) const
 
 vec3 Ball_group::calc_momentum(const std::string& of = "") const
 {
-    vec3 pTotal = {0, 0, 0};
-    for (int Ball = 0; Ball < attrs.num_particles; Ball++) { pTotal += m[Ball] * vel[Ball]; }
-    // fprintf(stderr, "%s Momentum Check: %.2e, %.2e, %.2e\n", of.c_str(), pTotal.x, pTotal.y, pTotal.z);
-    return pTotal;
+    return aggregate_properties::calc_momentum(*this, of);
 }
 
 // // offset cluster
@@ -1062,17 +1041,7 @@ vec3 Ball_group::random_offset(
 /// Approximate the radius of the ballGroup.
 [[nodiscard]] double Ball_group::getRadius(const vec3& center) const
 {
-    double radius = 0;
-    if (attrs.num_particles > 1) {
-        for (size_t i = 0; i < attrs.num_particles; i++) {
-            const auto this_radius = (pos[i] - center).norm();
-            if (this_radius > radius) radius = this_radius;
-        }
-    } else {
-        radius = R[0];
-    }
-
-    return radius;
+    return aggregate_properties::getRadius(*this, center);
 }
 
 // Update Gravitational Potential Energy:
@@ -1145,28 +1114,12 @@ void Ball_group::sim_init_write(int counter)
 
 [[nodiscard]] vec3 Ball_group::getCOM() const
 {
-    if (attrs.m_total > 0) {
-        vec3 comNumerator;
-        for (int Ball = 0; Ball < attrs.num_particles; Ball++) { comNumerator += m[Ball] * pos[Ball]; }
-        vec3 com = comNumerator / attrs.m_total;
-        return com;
-    } else {
-        std::cerr << "Mass of cluster is zero in getCOM().\n";
-        exit(EXIT_FAILURE);
-    }
+    return aggregate_properties::getCOM(*this);
 }
 
 [[nodiscard]] vec3 Ball_group::getVCOM() const
 {
-    if (attrs.m_total > 0) {
-        vec3 vcomNumerator;
-        for (int Ball = 0; Ball < attrs.num_particles; Ball++) { vcomNumerator += m[Ball] * vel[Ball]; }
-        vec3 vcom = vcomNumerator / attrs.m_total;
-        return vcom;
-    } else {
-        std::cerr << "Mass of cluster is zero in getVCOM().\n";
-        exit(EXIT_FAILURE);
-    }
+    return aggregate_properties::getVCOM(*this);
 }
 
 void Ball_group::zeroVel() const
@@ -1215,46 +1168,7 @@ double Ball_group::calc_moi(const double& radius, const double& mass) { return .
 mat3 Ball_group::calc_group_moi_world(const int& group_num, 
                                              const vec3& group_com)
 {
-    mat3 moi = {{
-        vec3{0,0,0},
-        vec3{0,0,0},
-        vec3{0,0,0}}};
-
-    for (int Ball = 0; Ball < attrs.num_particles; ++Ball)
-    {
-        if (group[Ball] != group_num) continue;
-
-        const double mass = m[Ball];
-
-        // Position of monomer center relative to group COM
-        const double x = pos[Ball][0] - group_com[0];
-        const double y = pos[Ball][1] - group_com[1];
-        const double z = pos[Ball][2] - group_com[2];
-
-        // Point-mass contribution from monomer center offset from group COM
-        moi[0][0] += mass * (y*y + z*z);
-        moi[1][1] += mass * (x*x + z*z);
-        moi[2][2] += mass * (x*x + y*y);
-
-        moi[0][1] += -mass * x * y;
-        moi[0][2] += -mass * x * z;
-        moi[1][2] += -mass * y * z;
-
-        // Self-inertia of spherical monomer about its own center
-        // For a solid sphere: I = (2/5) m r^2
-        const double Iself = (2.0/5.0) * mass * R[Ball] * R[Ball];
-
-        moi[0][0] += Iself;
-        moi[1][1] += Iself;
-        moi[2][2] += Iself;
-    }
-
-    // Fill symmetric entries
-    moi[1][0] = moi[0][1];
-    moi[2][0] = moi[0][2];
-    moi[2][1] = moi[1][2];
-
-    return moi;
+    return aggregate_properties::calc_group_moi_world(*this, group_num, group_com);
 }
 
 // Returns the MOI tensor of the selected welded group about that group's local coordinates.
@@ -1263,46 +1177,7 @@ mat3 Ball_group::calc_group_moi_world(const int& group_num,
 // 2) self-inertia of each spherical monomer about its own center
 mat3 Ball_group::calc_group_moi_local(const int& group_num)
 {
-    mat3 moi = {{
-        vec3{0,0,0},
-        vec3{0,0,0},
-        vec3{0,0,0}}};
-
-    for (int Ball = 0; Ball < attrs.num_particles; ++Ball)
-    {
-        if (group[Ball] != group_num) continue;
-
-        const double mass = m[Ball];
-
-        // Position of monomer center relative to group COM
-        const double x = rigid.offset_body[Ball][0];
-        const double y = rigid.offset_body[Ball][1];
-        const double z = rigid.offset_body[Ball][2];
-
-        // Point-mass contribution from monomer center offset from group COM
-        moi[0][0] += mass * (y*y + z*z);
-        moi[1][1] += mass * (x*x + z*z);
-        moi[2][2] += mass * (x*x + y*y);
-
-        moi[0][1] += -mass * x * y;
-        moi[0][2] += -mass * x * z;
-        moi[1][2] += -mass * y * z;
-
-        // Self-inertia of spherical monomer about its own center
-        // For a solid sphere: I = (2/5) m r^2
-        const double Iself = (2.0/5.0) * mass * R[Ball] * R[Ball];
-
-        moi[0][0] += Iself;
-        moi[1][1] += Iself;
-        moi[2][2] += Iself;
-    }
-
-    // Fill symmetric entries
-    moi[1][0] = moi[0][1];
-    moi[2][0] = moi[0][2];
-    moi[2][1] = moi[1][2];
-
-    return moi;
+    return aggregate_properties::calc_group_moi_local(*this, group_num);
 }
 
 //Not used anywhere at the moment
@@ -2134,38 +2009,22 @@ void Ball_group::init_conditions()
 
 [[nodiscard]] double Ball_group::getRmin()
 {
-    attrs.r_min = R[0];
-    for (int Ball = 1; Ball < attrs.num_particles; Ball++) {
-        if (R[Ball] < attrs.r_min) { attrs.r_min = R[Ball]; }
-    }
-    return attrs.r_min;
+    return aggregate_properties::getRmin(*this);
 }
 
 [[nodiscard]] double Ball_group::getRmax()
 {
-    attrs.r_max = R[0];
-    for (int Ball = 0; Ball < attrs.num_particles; Ball++) {
-        if (R[Ball] > attrs.r_max) { attrs.r_max = R[Ball]; }
-    }
-    return attrs.r_max;
+    return aggregate_properties::getRmax(*this);
 }
 
 [[nodiscard]] double Ball_group::getMmin() const
 {
-    double m_min = m[0];
-    for (int Ball = 1; Ball < attrs.num_particles; Ball++) {
-        if (m[Ball] < m_min) { m_min = m[Ball]; }
-    }
-    return m_min;
+    return aggregate_properties::getMmin(*this);
 }
 
 [[nodiscard]] double Ball_group::getMmax() const
 {
-    double m_max = m[0];
-    for (int Ball = 1; Ball < attrs.num_particles; Ball++) {
-        if (m[Ball] > m_max) { m_max = m[Ball]; }
-    }
-    return m_max;
+    return aggregate_properties::getMmax(*this);
 }
 
 
@@ -2194,11 +2053,7 @@ void Ball_group::loadConsts(const std::string& path, const std::string& filename
 
 double Ball_group::getMass()
 {
-    attrs.m_total = 0;
-    {
-        for (int Ball = 0; Ball < attrs.num_particles; Ball++) { attrs.m_total += m[Ball]; }
-    }
-    return attrs.m_total;
+    return aggregate_properties::getMass(*this);
 }
 
 //This function hasn't been used in a long time and needs to be updated to make sure it still works if you want to use it
