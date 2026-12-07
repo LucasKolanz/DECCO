@@ -17,6 +17,7 @@ cpp_tests=(
     check-motion-integration
     check-particle-initialization
     check-aggregate-properties
+    check-aggregate-transformations
     check-timestep-control
 )
 

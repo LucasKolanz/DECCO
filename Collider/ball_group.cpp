@@ -17,6 +17,7 @@
 #include "initial_forces.hpp"
 #include "motion_integration.hpp"
 #include "aggregate_properties.hpp"
+#include "aggregate_transformations.hpp"
 #include "timestep_control.hpp"
 #include "rigid_body_dynamics.hpp"
 #include "collision_setup.hpp"
@@ -914,45 +915,26 @@ void Ball_group::calc_helpfuls(const bool includeRadius)
 // Spin a specific weld group with angular velocity angvel (rad/s)
 void Ball_group::wspin(const int g, const vec3& angvel) const
 {
-    const vec3 com = getCOM();
-
-    for (int Ball = 0; Ball < attrs.num_particles; Ball++)
-    {
-        if (group[Ball] == g)
-        {
-            const vec3 r = pos[Ball] - com;
-            vel[Ball] += angvel.cross(r);
-
-            w[Ball] += angvel;
-        }
-    }
+    aggregate_transformations::wspin(*this, g, angvel);
 }
 
 // Spin the entire Ball_group with angular velocity angvel (rad/s)
 void Ball_group::spin(const vec3& angvel) const
 {
-    const vec3 com = getCOM();
-
-    for (int Ball = 0; Ball < attrs.num_particles; Ball++)
-    {
-        const vec3 r = pos[Ball] - com;
-        vel[Ball] += angvel.cross(r);
-
-        w[Ball] += angvel;
-    }
+    aggregate_transformations::spin(*this, angvel);
 }
 
 
 // Kick ballGroup (give the whole thing a velocity in cm/s)
 void Ball_group::kick(const vec3& vec) const
 {
-    for (int Ball = 0; Ball < attrs.num_particles; Ball++) { vel[Ball] += vec; }
+    aggregate_transformations::kick(*this, vec);
 }
 
 // move ballGroup (move current position by vec)
 void Ball_group::move(const vec3& vec) const
 {
-    for (int Ball = 0; Ball < attrs.num_particles; Ball++) { pos[Ball] += vec; }
+    aggregate_transformations::move(*this, vec);
 }
 
 
@@ -1091,34 +1073,22 @@ void Ball_group::sim_init_write(int counter)
 
 void Ball_group::zeroVel() const
 {
-    std::string message = "Zeroing linear velocity of Ball_group.\n";
-    MPIsafe_print(std::cerr,message);
-    for (int Ball = 0; Ball < attrs.num_particles; Ball++) { vel[Ball] = {0, 0, 0}; }
+    aggregate_transformations::zeroVel(*this);
 }
 
 void Ball_group::zeroAngVel() const
 {
-    std::string message = "Zeroing angular velocity of Ball_group.\n";
-    MPIsafe_print(std::cerr,message);
-    for (int Ball = 0; Ball < attrs.num_particles; Ball++) { w[Ball] = {0, 0, 0}; }
+    aggregate_transformations::zeroAngVel(*this);
 }
 
 void Ball_group::to_origin() const
 {
-    const vec3 com = getCOM();
-
-    move(-com);
-    // for (int Ball = 0; Ball < attrs.num_particles; Ball++) { pos[Ball] -= com; }
+    aggregate_transformations::to_origin(*this);
 }
 
 void Ball_group::rotAll(const char axis, const double angle) const
 {
-    for (int Ball = 0; Ball < attrs.num_particles; Ball++) 
-    {
-        pos[Ball] = pos[Ball].rot(axis, angle);
-        vel[Ball] = vel[Ball].rot(axis, angle);
-        w[Ball] = w[Ball].rot(axis, angle);
-    }
+    aggregate_transformations::rotAll(*this, axis, angle);
 }
 
 double Ball_group::calc_mass(const double& radius, const double& density)
