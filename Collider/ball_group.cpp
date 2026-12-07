@@ -15,6 +15,7 @@
 #include "ball_group.hpp"
 #include "particle_initialization.hpp"
 #include "initial_forces.hpp"
+#include "motion_integration.hpp"
 #include "aggregate_properties.hpp"
 #include "timestep_control.hpp"
 #include "rigid_body_dynamics.hpp"
@@ -2322,76 +2323,12 @@ vec3 Ball_group::get_group_L_world(int g)
 
 void Ball_group::half_step_updates()
 {
-    if (!attrs.weld)
-    {
-        for (int Ball = 0; Ball < attrs.num_particles; Ball++) 
-        {
-            // Update velocity half step:
-            velh[Ball] = vel[Ball] + .5 * acc[Ball] * attrs.dt;
-
-            // Update angular velocity half step:
-            wh[Ball] = w[Ball] + .5 * aacc[Ball] * attrs.dt;
-
-            // Update position:
-            pos[Ball] += velh[Ball] * attrs.dt;
-
-            // Reinitialize acceleration to be recalculated:
-            acc[Ball] = {0, 0, 0};
-
-            // Reinitialize angular acceleration to be recalculated:
-            aacc[Ball] = {0, 0, 0};
-        }
-    }
-    else
-    {
-
-        rigid.half_step(attrs.dt);
-
-        for (int Ball = 0; Ball < attrs.num_particles; Ball++) 
-        {
-
-            // vec3 rho = rigid.q[group[Ball]].quatRotate(rigid.offset_body[Ball]);
-            // pos[Ball] = rigid.pos[group[Ball]] + rho;
-            vec3 rho = quatRotate(rigid.q[group[Ball]],rigid.offset_body[Ball]);
-
-            
-            pos[Ball]  = rigid.pos[group[Ball]] + rho;
-            velh[Ball] = rigid.velh[group[Ball]] + rigid.wh[group[Ball]].cross(rho);
-            wh[Ball] = rigid.wh[group[Ball]];
-
-            // Reinitialize acceleration to be recalculated:
-            acc[Ball] = {0, 0, 0};
-            // Reinitialize angular acceleration to be recalculated:
-            aacc[Ball] = {0, 0, 0};
-        }
-    }
+    motion_integration::half_step_updates(*this);
 }
 
 void Ball_group::advance_velocities()
 {
-
-    if (!attrs.weld)
-    {
-        for (int Ball = 0; Ball < attrs.num_particles; Ball++) 
-        {
-            // Velocity for next step:
-            vel[Ball] = velh[Ball] + 0.5 * acc[Ball] * attrs.dt;
-            w[Ball] = wh[Ball] + 0.5 * aacc[Ball] * attrs.dt;
-
-        }    
-    }
-    else
-    {
-        rigid.full_step(attrs.dt);
-
-        for (int Ball = 0; Ball < attrs.num_particles; Ball++) 
-        {
-            // Velocity for next step:
-            vec3 rho = quatRotate(rigid.q[group[Ball]],rigid.offset_body[Ball]);
-            vel[Ball] = rigid.vel[group[Ball]] + rigid.w[group[Ball]].cross(rho);
-            w[Ball] = rigid.w[group[Ball]];
-        } 
-    }
+    motion_integration::advance_velocities(*this);
 }
 
 void Ball_group::full_step_updates(const int write_step, const int world_rank)

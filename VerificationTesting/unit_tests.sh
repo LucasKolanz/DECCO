@@ -14,6 +14,7 @@ cpp_tests=(
     check-collision-setup
     check-jkr-initialization
     check-initial-forces
+    check-motion-integration
     check-particle-initialization
     check-aggregate-properties
     check-timestep-control
