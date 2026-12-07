@@ -13,6 +13,7 @@ cpp_tests=(
     check-step-recording
     check-collision-setup
     check-jkr-initialization
+    check-initial-forces
     check-particle-initialization
     check-aggregate-properties
     check-timestep-control

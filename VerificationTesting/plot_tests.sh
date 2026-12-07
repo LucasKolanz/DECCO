@@ -15,7 +15,7 @@ python3 "$script_dir"/gen_weld_verification_plots.py  "$path"/testJobs/weldColli
 
 # Match the attempt ID in run_tests.sh. Each collision case gets its own figures;
 # each growth mode overlays all of its saved stages on the same axes.
-attempt_id=1
+attempt_id=2
 for case in head_on off_axis; do
     python3 "$script_dir"/gen_collision_verification_plots.py \
         "$path/testJobs/collisionVerification_${attempt_id}/$case" \
