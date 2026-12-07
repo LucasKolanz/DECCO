@@ -22,6 +22,7 @@ cpp_tests=(
     check-aggregate-properties
     check-potential-energy
     check-aggregate-transformations
+    check-speed-estimation
     check-timestep-control
 )
 

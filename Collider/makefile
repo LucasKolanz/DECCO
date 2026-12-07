@@ -245,3 +245,10 @@ $(OBJDIR)/potential_energy_test: ../VerificationTesting/test_potential_energy.cp
 
 check-potential-energy: $(OBJDIR)/potential_energy_test
 	./$(OBJDIR)/potential_energy_test
+
+.PHONY: check-speed-estimation
+$(OBJDIR)/speed_estimation_test: ../VerificationTesting/test_speed_estimation.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
+
+check-speed-estimation: $(OBJDIR)/speed_estimation_test
+	./$(OBJDIR)/speed_estimation_test

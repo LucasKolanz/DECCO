@@ -148,3 +148,107 @@ void timestep_control::updateDTK(Ball_group& state, const double& velocity)
     // message << "==================" << std::endl;
     MPIsafe_print(std::cerr,message.str());
 }
+
+void timestep_control::calc_v_collapse(Ball_group& state)
+{
+    // Sim fall velocity onto cluster:
+    // vCollapse shrinks if a ball escapes but velMax should take over at that point, unless it is
+    // ignoring far balls.
+
+    double twoRminh;
+    double twoRmaxh;
+    double vdwforce;
+    double distance,distance2;
+    double m_min = state.getMmin();
+    double position = 0;
+    double temp_dt = 0.1;
+    int max_count = 10000;
+    int count = 0;
+
+    //The do while loop takes care of the case when 0.1 is way too big for dt
+    //(particularly with vdw forces) and the inner loop overshoots too much
+    do
+    {
+        position = 0;
+        state.attrs.v_collapse = 0;
+
+        // while (position < attrs.initial_radius) {
+        while (position < state.attrs.initial_radius-state.attrs.h_min && count < max_count) {
+            // todo - include vdw!!!
+
+            //This is like the smallest ball falling into the largest ball due only to vdw force
+            //starting at initial_radius to h_min
+            distance = state.attrs.initial_radius-state.attrs.h_min-position;
+            distance2 = distance*distance;
+            twoRminh = 2 * state.attrs.r_min * distance;
+            twoRmaxh = 2 * state.attrs.r_max * distance;
+            vdwforce = state.attrs.Ha / 6 * 64 * state.attrs.r_max * state.attrs.r_max * state.attrs.r_max * state.attrs.r_min * state.attrs.r_min * state.attrs.r_min *
+                                     ((state.attrs.h_min + state.attrs.r_max + state.attrs.r_min) / ((distance2 + twoRmaxh + twoRminh) * (distance2 + twoRmaxh + twoRminh) *
+                                                                 ((distance2 + twoRmaxh + twoRminh) + 4 * state.attrs.r_max * state.attrs.r_min) *
+                                                                 ((distance2 + twoRmaxh + twoRminh) + 4 * state.attrs.r_max * state.attrs.r_min)));
+            state.attrs.v_collapse += vdwforce/m_min * temp_dt;
+
+
+            //v_collapse due to gravity
+            //Why is the radius always initial_radius and not initial_radius - position?
+            // attrs.v_collapse += attrs.G * attrs.m_total / (attrs.initial_radius * attrs.initial_radius) * temp_dt;
+
+            position += state.attrs.v_collapse * temp_dt;
+            count++;
+        }
+        temp_dt /= 2;
+    }while (position > (state.attrs.initial_radius-state.attrs.h_min)*2 && count < max_count);
+
+    if (count >= max_count)
+    {
+        state.attrs.v_collapse = 1.0;
+        MPIsafe_print(std::cerr,"WARNING: maximum iterations of calculating v_collapse hit, setting v_collapse to 1.0 cm/s.\n");
+    }
+    else
+    {
+        state.attrs.v_collapse = fabs(state.attrs.v_collapse);
+    }
+}
+
+double timestep_control::getVelMax(Ball_group& state)
+{
+    state.attrs.v_max = 0;
+
+    // todo - make this a manual set true or false to use soc so we know if it is being used or not.
+    if (state.attrs.soc > 0) {
+        int counter = 0;
+        for (int Ball = 0; Ball < state.attrs.num_particles; Ball++) {
+            if (state.vel[Ball].norm() > state.attrs.v_max)
+            {
+                state.attrs.v_max = state.vel[Ball].norm();
+            }
+            /////////////////SECTION COMMENTED FOR ACCURACY TESTS
+            // Only consider balls moving toward com and within 4x initial radius around it.
+            // const vec3 fromCOM = pos[Ball] - getCOM();
+            // if (acos(vel[Ball].normalized().dot(fromCOM.normalized())) > cone && fromCOM.norm() < soc) {
+            //     if (vel[Ball].norm() > v_max) { v_max = vel[Ball].norm(); }
+            // } else {
+            //     counter++;
+            // }
+        }
+
+        // MPIsafe_print(std::cerr,'(' + std::to_string(counter) + " spheres ignored"+ ") \n");
+    } else {
+        for (int Ball = 0; Ball < state.attrs.num_particles; Ball++) {
+
+            if (state.vel[Ball].norm() > state.attrs.v_max)
+            {
+                state.attrs.v_max = state.vel[Ball].norm();
+            }
+        }
+
+        // Is vMax for some reason unreasonably small? Don't proceed. Probably a finished sim.
+        // This shouldn't apply to extremely destructive collisions because it is possible that no
+        // particles are considered, so it will keep pausing.
+        if (state.attrs.v_max < 1e-10) {
+            MPIsafe_print(std::cerr,"\nWARNING: Max velocity in system is less than 1e-10.\n");
+        }
+    }
+
+    return state.attrs.v_max;
+}
