@@ -1,0 +1,221 @@
+// CPU force-stage fixtures; no simulation files or trajectories.
+#include "../Collider/ball_group.hpp"
+#include "../Collider/contact_forces.hpp"
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <iostream>
+
+namespace {
+void near(double actual, double expected)
+{
+    assert(std::isfinite(actual));
+    assert(std::abs(actual-expected) <= 1e-12*std::max(1.0, std::abs(expected)));
+}
+void near(const vec3& actual, const vec3& expected)
+{
+    for (int k = 0; k < 3; ++k) near(actual[k], expected[k]);
+}
+void setup(Ball_group& b)
+{
+    b.attrs.weld = false;
+    b.attrs.OMPthreads = 1;
+    b.attrs.dt = 0;
+    b.attrs.kin = 8;
+    b.attrs.kout = 4;
+    b.attrs.Ha = b.attrs.G = b.attrs.u_s = b.attrs.u_r = 0;
+    b.attrs.h_min = 1;
+    b.PE = 5;
+    b.KE = 10;
+    b.mom = {1,2,3};
+    b.ang_mom = {4,5,6};
+    b.attrs.num_writes = 7;
+    b.ballBuffer.assign(12, -99);
+    for (int i = 0; i < b.attrs.num_particles; ++i) {
+        b.R[i] = b.m[i] = 1;
+        b.moi[i] = 0.4;
+        b.group[i] = i;
+        b.pos[i] = {1.5*i,0,0};
+        b.vel[i] = b.w[i] = b.acc[i] = b.aacc[i] = {0,0,0};
+        b.velh[i] = b.wh[i] = {99,99,99};
+    }
+    for (int e = 0; e < b.attrs.num_pairs; ++e) b.distances[e] = 99;
+}
+void recording_unchanged(const Ball_group& b)
+{
+    near(b.KE, 10);
+    near(b.mom, {1,2,3});
+    near(b.ang_mom, {4,5,6});
+    assert(b.attrs.num_writes == 7);
+    assert(std::all_of(b.ballBuffer.begin(), b.ballBuffer.end(), [](double v){return v == -99;}));
+}
+
+void loading_and_unloading()
+{
+    for (double old_distance : {1.6,1.4,1.5}) {
+        for (bool write : {false,true}) {
+            Ball_group b(2, false);
+            setup(b);
+            b.attrs.OMPthreads = 2; // Seeded values must survive the reductions once.
+            b.m[0] = 2;
+            b.m[1] = 3;
+            b.distances[0] = old_distance;
+            b.acc[0] = {1,2,3};
+            b.acc[1] = {-4,5,6};
+            contact_forces::accumulate(b, write, 0, 1);
+            // Overlap .5: loading force=2, unloading (including equality)=1.
+            const double force = old_distance > 1.5 ? 2 : 1;
+            near(b.acc[0], {1-force/2,2,3});
+            near(b.acc[1], {-4+force/3,5,6});
+            near(b.aacc[0], {0,0,0});
+            near(b.aacc[1], {0,0,0});
+            near(b.PE, 5 + (write ? force/2 : 0));
+            near(b.distances[0], 1.5);
+            near(b.pos[1], {1.5,0,0});
+            near(b.vel[0], {0,0,0});
+            near(b.velh[0], {99,99,99});
+            recording_unchanged(b);
+            b.freeMemory();
+        }
+    }
+}
+
+void friction()
+{
+    Ball_group b(2, false);
+    setup(b);
+    b.m[0] = 2;
+    b.m[1] = 3;
+    b.moi[0] = 0.8;
+    b.moi[1] = 1.2;
+    b.attrs.u_s = 0.3;
+    b.attrs.u_r = 0.2;
+    b.vel[0] = {0,3,0};
+    b.w[1] = {0,0,2};
+    contact_forces::accumulate(b, true, 0, 1);
+    // Spring=2, sliding=.6. Slide torque is -.45 on each sphere;
+    // rolling adds +.3 on sphere 0 and -.3 on sphere 1.
+    near(b.acc[0], {-1,-0.3,0});
+    near(b.acc[1], {2.0/3,0.2,0});
+    near(b.aacc[0], {0,0,-0.15/0.8});
+    near(b.aacc[1], {0,0,-0.75/1.2});
+    near(b.m[0]*b.acc[0] + b.m[1]*b.acc[1], {0,0,0});
+    near(b.pos[0].cross(b.m[0]*b.acc[0]) + b.pos[1].cross(b.m[1]*b.acc[1])
+         + b.moi[0]*b.aacc[0] + b.moi[1]*b.aacc[1], {0,0,0});
+    near(b.vel[0], {0,3,0});
+    near(b.w[1], {0,0,2});
+    recording_unchanged(b);
+    b.freeMemory();
+}
+
+void attraction_and_contact()
+{
+    for (double distance : {3.0,2.25,2.0,1.5}) {
+        Ball_group b(2, false);
+        setup(b);
+        b.pos[1] = {distance,0,0};
+        b.attrs.Ha = 6;
+        b.attrs.G = 9; // Gravity is disabled in this existing force stage.
+        contact_forces::accumulate(b, true, 0, 1);
+        // Gap is 1 or clamped to h_min=1, including exact touching.
+        const double force = 64.0/675 - (distance < 2 ? 2 : 0);
+        const double potential = -(2.0/5 + 2.0/9 + std::log(5.0/9));
+        near(b.acc[0], {force,0,0});
+        near(b.acc[1], {-force,0,0});
+        near(b.PE, 5 + potential + (distance < 2 ? 1 : 0));
+        near(b.distances[0], distance);
+        b.freeMemory();
+    }
+}
+
+void welded_pair_filter()
+{
+    for (bool same_group : {false,true}) {
+        Ball_group b(2, false);
+        setup(b);
+        b.attrs.weld = true;
+        b.group[1] = same_group ? 0 : 1;
+        contact_forces::accumulate(b, true, 0, 1);
+        near(b.acc[0], {same_group ? 0.0 : -2.0,0,0});
+        near(b.acc[1], {same_group ? 0.0 : 2.0,0,0});
+        near(b.PE, same_group ? 5 : 6);
+        near(b.distances[0], same_group ? 99 : 1.5);
+        b.freeMemory();
+    }
+}
+
+void partition_and_thread_reduction()
+{
+    Ball_group serial(4, false);
+    setup(serial);
+    serial.PE = 0;
+    contact_forces::accumulate(serial, true, 0, 1);
+    near(serial.acc[0], {-2,0,0});
+    near(serial.acc[1], {0,0,0});
+    near(serial.acc[2], {0,0,0});
+    near(serial.acc[3], {2,0,0});
+    near(serial.PE, 3);
+    for (int partitions : {1,2,8}) {
+        std::array<vec3,4> acc{}, aacc{};
+        double energy = 0;
+        for (int rank = 0; rank < partitions; ++rank) {
+            Ball_group part(4, false);
+            setup(part);
+            part.PE = 0;
+            part.attrs.OMPthreads = 2;
+            // Emulates rank-local work only: no MPI routines are invoked here.
+            contact_forces::accumulate(part, true, rank, partitions);
+            for (int i = 0; i < 4; ++i) {
+                acc[i] += part.acc[i];
+                aacc[i] += part.aacc[i];
+            }
+            energy += part.PE;
+            for (int e = 0; e < part.attrs.num_pairs; ++e)
+                near(part.distances[e], e % partitions == rank ? serial.distances[e] : 99);
+            part.freeMemory();
+        }
+        for (int i = 0; i < 4; ++i) {
+            near(acc[i], serial.acc[i]);
+            near(aacc[i], serial.aacc[i]);
+        }
+        near(energy, serial.PE);
+    }
+    serial.freeMemory();
+}
+
+void wrapper_and_single_particle()
+{
+    Ball_group b(2, false);
+    setup(b);
+    b.acc[0] = b.acc[1] = {99,99,99};
+    b.sim_one_step(1, false); // dt=0: checks orchestration without moving particles.
+    near(b.acc[0], {-2,0,0});
+    near(b.acc[1], {2,0,0});
+    near(b.pos[1], {1.5,0,0});
+    near(b.vel[0], {0,0,0});
+    near(b.vel[1], {0,0,0});
+    near(b.PE, 5);
+    recording_unchanged(b);
+    b.freeMemory();
+
+    Ball_group single(1, false);
+    setup(single);
+    single.acc[0] = {1,2,3};
+    contact_forces::accumulate(single, true, 0, 1);
+    near(single.acc[0], {1,2,3});
+    near(single.PE, 5);
+    single.freeMemory();
+}
+}
+
+int main()
+{
+    loading_and_unloading();
+    friction();
+    attraction_and_contact();
+    welded_pair_filter();
+    partition_and_thread_reduction();
+    wrapper_and_single_particle();
+    std::cout << "CPU contact force checks passed.\n";
+}
