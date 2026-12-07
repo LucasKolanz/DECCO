@@ -24,6 +24,7 @@
 #include "collision_setup.hpp"
 #include "aggregate_growth.hpp"
 #include "simulation_config.hpp"
+#include "simulation_initialization.hpp"
 #include "simulation_io.hpp"
 #include "../utilities/math.hpp"
 #include "../utilities/vec3.hpp"
@@ -209,69 +210,14 @@ Ball_group::Ball_group(const Ball_group& rhs)
 // Initializes relax job (only new, restart is not ready yet)
 void Ball_group::relaxInit(const std::string path)
 {
-    int restart;
-    restart = check_restart(path,/*relax=*/true);
-    bool relax;
-    int index;
-    std::string filename;
-
-    if (restart == 1)
-    {
-        filename = find_restart_point(path,-1,/*relax=*/true); 
-        MPIsafe_print(std::cerr,"Restarting is not yet ready for relax jobs. Finish this section to use it.");
-        MPIsafe_exit(0);
-    }
-    else if (restart == 0)
-    {
-        //relax should be false because in this case filename is what we want to load
-        //so if this is not a restart, we want to load the final state of the non-relaxed version
-        filename = find_file_name(path,attrs.relax_index,/*relax=*/false);
-    }
-    // If the simulation is complete exit now. Otherwise, the call to 
-    //find_restart_point will possibly delete one of the data files 
-    else if (restart == 2)
-    {
-        MPIsafe_print(std::cerr,"Simulation already complete. Now exiting. . .\n");
-        MPIsafe_exit(0);
-    }
-    else
-    {
-        std::string message("ERROR: restart code '"+std::to_string(restart)+"' not recognized.\n");
-        MPIsafe_print(std::cerr,message);
-        MPIsafe_exit(-1);
-    }
-
-    loadSim(path, filename.substr(filename.find_last_of('/')+1,filename.size()));
-    zeroVel();
-    // zeroAngVel();
-
-    calc_v_collapse(); 
-    if (attrs.dt < 0)
-    {
-        if (attrs.v_custom < 1.0)
-        {
-            calibrate_dt(0, 1.0);
-        } //This value of 0.36 seems to work well, but a better approximation would be beneficial
-        else
-        {
-            calibrate_dt(0, attrs.v_custom);
-        }
-        // calibrate_dt(0, attrs.v_custom);
-    }
-    simInit_cond_and_center(false);
-  
+    simulation_initialization::relaxInit(*this, path);
 }
 
 //Initializes the collision between two ball_groups. Clusters will be loaded
 //based on attrs.projectileName and attrs.targetName from input.json
 void Ball_group::colliderInit(const std::string path)
 {
-    // parse_input_file(std::string(path));
-    sim_init_two_cluster(path, attrs.projectileName, attrs.targetName);
-    calc_v_collapse(); //Move this into sim_init_two_clusters so it is run when aggregates are centered at origin. Use the larger of the two if different
-    calibrate_dt(0, attrs.v_custom);
-    simInit_cond_and_center(true);
-    attrs.start_index = attrs.num_particles;
+    simulation_initialization::colliderInit(*this, path);
 }
 
 // Initializes BPCA, BCCA, and BAPA job for restart or new job.
@@ -279,204 +225,13 @@ void Ball_group::colliderInit(const std::string path)
 // and this shouldnt delete any files. 
 void Ball_group::aggregationInit(const std::string path,const int index/*=-1*/)
 {
-    int restart;
-    if (index < 0)
-    {
-        restart = check_restart(path);
-    }
-    else
-    {
-        restart = 1;
-    }
-
-    // If the simulation is complete exit now. Otherwise, the call to 
-    //find_restart_point will possibly delete one of the data files 
-    if (restart == 2)
-    {
-        MPIsafe_print(std::cerr,"Simulation already complete. Now exiting. . .\n");
-        MPIsafe_exit(0);
-    }
-
-    std::string filename = find_restart_point(path,index/*,relax=false*/);
-
-    bool just_restart = false;
-
-    if (filename == "")
-    {
-        just_restart = true;
-    }
-
-    
-    if (!just_restart && restart==1)
-    {
-        MPIsafe_print(std::cerr,std::string("Loading sim "+filename+'\n'));
-        loadSim(path, filename.substr(filename.find_last_of('/')+1,filename.size()));
-
-
-        // loadSim(path, filename);
-        calc_v_collapse(); 
-        // getMass();
-        if (attrs.dt < 0)
-            calibrate_dt(0, attrs.v_custom);
-        simInit_cond_and_center(false);
-    }
-    else if (restart == 0 || just_restart)
-    {
-        generate_ball_field(attrs.genBalls);
-        placeBalls(attrs.genBalls);
-
-        if (!attrs.weld)
-        {
-            setGroup(0);
-        }
-
-        attrs.m_total = getMass();
-        calc_v_collapse();
-
-        //We can't trust v_collapse to set the correct k and dt for now. So just set it to 1 here if it is less
-        if (attrs.v_custom < 1.0)
-        {
-            attrs.v_custom = 1.0;
-        }
-        
-
-        simInit_cond_and_center(true);
-        calibrate_dt(0, attrs.v_custom);
-        
-        
-    }
-    else
-    {
-        std::string message("ERROR: restart code '"+std::to_string(restart)+"' not recognized.\n");
-        MPIsafe_print(std::cerr,message);
-
-        MPIsafe_exit(-1);
-    }
-
+    simulation_initialization::aggregationInit(*this, path, index);
 }
 
 //Initalize custom parameters in here. Mostly for testing.
 void Ball_group::customInit()
 {
-    int nBalls = 3;
-    attrs.num_particles = nBalls;
-    attrs.num_groups = 2;
-    allocate_group(nBalls);
-    if (attrs.JKR)
-    {
-        allocate_group_JKR(nBalls);
-        JKRpropertiesInit(attrs.material);
-        // JKRreducedInit();
-    }
-
-
-    if (attrs.weld)
-    {
-        allocate_weld_group(attrs.num_groups);
-        // setGroup(0);
-        group[0] = 0;
-        group[1] = 0;
-        group[2] = 1;
-        // group[3] = 1;
-        for (int i = 0; i < attrs.num_particles; ++i)
-        {
-            std::cerr<<"particle, group: "<<i<<','<<group[i]<<std::endl;
-        }
-    }
-
-
-    R[0] = 1e-5;
-    R[1] = 1e-5;
-    R[2] = 1e-5;    
-    // R[3] = 1e-5;    
-    // R[4] = 1e-5;    
-
-    m[0] = attrs.density*(4.0/3.0)*pi*R[0]*R[0]*R[0];
-    m[1] = attrs.density*(4.0/3.0)*pi*R[1]*R[1]*R[1];
-    m[2] = attrs.density*(4.0/3.0)*pi*R[2]*R[2]*R[2];
-    // m[3] = attrs.density*(4.0/3.0)*pi*R[3]*R[3]*R[3];
-    // m[4] = density[4]*(4.0/3.0)*pi*R[4]*R[4]*R[4];
-
-    moi[0] = .4 * m[0] * R[0] * R[0];
-    moi[1] = .4 * m[1] * R[1] * R[1];
-    moi[2] = .4 * m[2] * R[2] * R[2];
-    // moi[3] = .4 * m[3] * R[3] * R[3];
-    // moi[4] = .4 * m[4] * R[4] * R[4];
-    
-    w[0] = {0,0,0};   
-    w[1] = {0,0,0};   
-    w[2] = {0.0, 0.0, 0.0};   
-    // w[3] = {0.0, 0.0, 0.0};   
-    // w[2] = {752265.8421657234, 376018.648718707, 835191.9320559916};   
-    // w[1] = {0.0, 0.0, 0.0};   
-    // w[0] = {0.0, 0.0, 0.0};   
-    // w[3] = {7554669.291625383, 2093452.4801920392, 1877168.3680082832};   
-
-    double offset =  1e-5;
-    pos[0] = {-1.5e-5,0,0};
-    pos[1] = {1.5e-5,0,0};
-    pos[2] = {1.5e-5,4e-5,0};
-    // pos[3] = {4.5e-5,4e-5,0};
-    pos[0] += offset;
-    pos[1] += offset;
-    pos[2] += offset;
-    // pos[3] += offset;
-
-    for (int i = 0; i < attrs.num_particles; ++i)
-    {
-        std::cerr<<"particle pos: "<<pos[i]<<std::endl;
-    }
-    // pos[2] = {-4.183354924010277e-06, -1.968872614076021e-05, 1.6772367295500178e-05};
-    // pos[3] = {6.731180869497584e-06, 9.769827737882628e-06, -2.291274687465032e-05};
- 
-    // pos[0] = {0, R[0] , 0};
-    // // pos[1] = {0,-9.98938e-6, 0};
-    // pos[1] = {0.1*R[2],-R[1], 0};
-    // pos[2] = {0.1*R[2],-(R[1]+2*R[2]), 0};
-    // // pos[3] = {-0.1*R[3],R[0]+2*R[3], 0};
-    // pos[3] = {R[4]*30,R[0]+R[3], 0};
-    // pos[2] = {0,-(R[1]+2*R[2]), 0};
-    // pos[3] = {0,R[0]+2*R[3], 0};
-    // pos[4] = {0,R[0]+4*R[3], 0};
-
-    // double bel = 35.0;
-    // double bel = 50.0;
-    double bel = 1.75;
-    // std::cout<<"velocity of impact: "<<bel*2<<std::endl;
-    vel[0] = {bel,0,0};
-    vel[1] = {bel,0,0};
-    vel[2] = {0,-bel,0};
-    // vel[3] = {0,-2*bel,0};
-    
-    // vel[0] = {0,0,0};
-    // vel[1] = {0,0,0};
-    // vel[2] = {0,0,0};
-    // vel[3] = {0,0,0};
-
-    if (attrs.JKR)
-    {
-        // allocate_group_JKR(nBalls);
-        // JKRpropertiesInit(attrs.material);
-        JKRreducedInit();
-    }
-    
-    calc_helpfuls(true);
-    attrs.m_total = getMass();
-    calc_v_collapse(); 
-    simInit_cond_and_center(false);
-    // if (attrs.dt < 0)
-    if (1)
-    {
-        // if (attrs.v_custom < 1.0)
-        // {
-        //     calibrate_dt(0, 1.0);
-        // } //This value of 0.36 seems to work well, but a better approximation would be beneficial
-        // else
-        // {
-        //     calibrate_dt(0, attrs.v_custom);
-        // }
-        calibrate_dt(0, bel);
-    }
+    simulation_initialization::customInit(*this);
 }
 
 // //Initalize custom parameters in here (this is for the spinny scenario)
@@ -1888,42 +1643,7 @@ void Ball_group::updateDTK(const double& velocity)
 
 void Ball_group::simInit_cond_and_center(bool add_prefix)
 {
-    std::string message("==================\ndt: "
-                        + dToSci(attrs.dt) + '\n'
-                        + "k : " + dToSci(attrs.kin) + '\n'
-                        + "Skip: " + std::to_string(attrs.skip) + '\n'
-                        + "Steps: " + std::to_string(attrs.steps) + '\n'
-                        + "==================\n");
-
-    MPIsafe_print(std::cerr,message);
-
-
-    if (attrs.num_particles > 1)
-    {
-        to_origin();
-    }
-
-    
-
-    // Compute physics between all balls. Distances, collision forces, energy totals, total mass:
-    if (attrs.JKR)
-    {
-        // JKRpropertiesInit(); //initalize elastic properties for all balls
-        // JKRreducedInit(); //this is called in init_conditions which is called in all the Init functions below
-        init_conditions_JKR();
-    }
-    else
-    {
-        init_conditions();
-    }
-
-    
-    // Name the file based on info above:
-    if (add_prefix)
-    {   
-        attrs.output_prefix += "_k" + scientific(attrs.kin) + "_Ha" + scientific(attrs.Ha) + "_dt" + scientific(attrs.dt) + "_";
-    }
-
+    simulation_initialization::simInit_cond_and_center(*this, add_prefix);
 }
 
 
@@ -1936,104 +1656,7 @@ void Ball_group::sim_init_two_cluster(
     const std::string& projectileName,
     const std::string& targetName)
 {
-    // if (attrs.weld)
-    // {
-    //     MPIsafe_print(std::cerr,"ERROR: this function isn't compatable with WELD. Fix this to continue. . . now exiting.");
-    //     MPIsafe_exit(0);
-    // }
-    // Load file data:
-    std::string message("TWO CLUSTER SIM\nFile 1: " + projectileName + "\nFile 2: " + targetName + '\n');
-    MPIsafe_print(std::cerr,message);
-
-
-    std::string projectilePath = projectileName.substr(0,projectileName.find_last_of('/')+1);
-    std::string targetPath = targetName.substr(0,targetName.find_last_of('/')+1);
-    std::string pName = projectileName.substr(projectileName.find_last_of('/')+1,projectileName.length());
-    std::string tName = targetName.substr(targetName.find_last_of('/')+1,targetName.length());
-
-    Ball_group projectile;
-    projectile.parse_input_file(projectilePath);
-    projectile.loadSim(projectilePath, pName);
-    projectile.calc_v_collapse();
-    projectile.to_origin();
-
-    Ball_group target;
-    target.parse_input_file(targetPath);
-    target.loadSim(targetPath, tName);
-    target.calc_v_collapse();
-    target.to_origin();
-
-    if (attrs.weld)
-    {
-        //Order matters here since target is merged first
-        //If order changes, set_num_groups wont work.
-        target.setGroup(0);
-        target.set_num_groups();
-        projectile.setGroup(1);
-        projectile.set_num_groups();
-    }
-    else
-    {
-        target.setGroup(0);
-        projectile.setGroup(0);
-    }
-    
-
-    attrs.num_particles = projectile.attrs.num_particles + target.attrs.num_particles;
-    
-    //Update v_custom if temp or eta are greater than zero
-    overwrite_v_custom(projectile,target);
-    
-    MPIsafe_print(std::cerr,"Total number of particles in sim: "+std::to_string(attrs.num_particles) + '\n');
-
-    // DO YOU WANT TO STOP EVERYTHING?
-    projectile.zeroAngVel();
-    projectile.zeroVel();
-    target.zeroAngVel();
-    target.zeroVel();
-
-    const vec3 com = target.getCOM();
-    const vec3 vcom = target.getVCOM();
-
-
-    pos_and_vel_for_collision(projectile,target);
-    // if (attrs.JKR){pos_and_vel_for_collision_JKR(projectile,target);}
-    // else{pos_and_vel_for_collision(projectile,target);}
-
-    // projectile.calc_momentum("Projectile");
-    // target.calc_momentum("Target");
-
-    allocate_group(projectile.attrs.num_particles + target.attrs.num_particles);
-    if (get_JKR(path))
-    {
-        allocate_group_JKR(projectile.attrs.num_particles + target.attrs.num_particles);
-    }
-    if (attrs.weld)
-    {
-        allocate_weld_group(projectile.attrs.num_groups + target.attrs.num_groups);
-    }
-    // double new_v_collapse = (projectile.attrs.v_collapse >= target.attrs.v_collapse) ? projectile.attrs.v_collapse : target.attrs.v_collapse;
-
-    merge_ball_group(target);
-    merge_ball_group(projectile);  // projectile second so smallest ball at end and largest ball at front
-                                   // for dt/k calcs.
-
-    if (attrs.weld)
-    {
-        set_num_groups();
-    }
-
-    // attrs.v_collapse = new_v_collapse;
-
-
-
-
-    //move center of mass to origin
-    to_origin();
-
-    // attrs.output_prefix = projectileName + targetName + "T" + rounder(attrs.KEfactor, 4) + "_vBig" +
-    //                 scientific(vBig) + "_vSmall" + scientific(vSmall) + "_IP" +
-    //                 rounder(attrs.impactParameter * 180 / 3.14159, 2) + "_rho" + rounder(attrs.density, 4);
+    simulation_initialization::sim_init_two_cluster(*this, path, projectileName, targetName);
 }
 
 
