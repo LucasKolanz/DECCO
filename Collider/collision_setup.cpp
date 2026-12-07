@@ -1,5 +1,6 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "collision_setup.hpp"
+#include "potential_energy.hpp"
 #include "ball_group.hpp"
 #include "../utilities/Utils.hpp"
 #include <cmath>
@@ -46,26 +47,7 @@ vec3 collision_setup::random_offset(Ball_group& projectile, Ball_group& target)
 
 double collision_setup::calc_group_noncontact_PE(const Ball_group_attributes& attrs, Ball_group& projectile, Ball_group& target)
 {
-    double PotE = 0;
-    const double Ra = projectile.getRadius(projectile.getCOM()) + projectile.getRmax()*2;
-    const double Rb = target.getRadius(target.getCOM()) + target.getRmax()*2;
-    const double sumRaRb = Ra + Rb;
-    const double dist = (projectile.getCOM() - target.getCOM()).norm();
-    const double overlap = sumRaRb - dist;
-    const double h = projectile.getRadius(projectile.getCOM()) + projectile.getRmax()*2 + target.getRadius(target.getCOM()) + target.getRmax() * 2;
-
-    const double diffRaRb = Ra - Rb;
-    const double z = sumRaRb + h;
-    const double two_RaRb = 2 * Ra * Rb;
-    const double denom_sum = z * z - (sumRaRb * sumRaRb);
-    const double denom_diff = z * z - (diffRaRb * diffRaRb);
-    const double U_vdw =
-        -attrs.Ha / 6 *
-        (two_RaRb / denom_sum + two_RaRb / denom_diff +
-        log(denom_sum / denom_diff));
-    PotE += U_vdw;
-    // PotE += (-G * projectile.mTotal * target.mTotal / (projectile.getCOM() - target.getCOM()).norm());
-    return PotE;
+    return potential_energy::calc_group_noncontact_PE(attrs, projectile, target);
 }
 
 double collision_setup::calc_eta_velocity(Ball_group_attributes& attrs, double eta, Ball_group& projectile, Ball_group& target)

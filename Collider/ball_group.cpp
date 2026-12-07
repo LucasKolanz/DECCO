@@ -18,6 +18,7 @@
 #include "contact_forces.hpp"
 #include "motion_integration.hpp"
 #include "aggregate_properties.hpp"
+#include "potential_energy.hpp"
 #include "aggregate_transformations.hpp"
 #include "timestep_control.hpp"
 #include "rigid_body_dynamics.hpp"
@@ -753,58 +754,7 @@ vec3 Ball_group::random_offset(
 // Update Gravitational Potential Energy:
 void Ball_group::updatePE()
 {
-    PE = 0;
-
-    if (attrs.num_particles > 1)  // Code below only necessary for effects between balls.
-    {
-        for (int A = 1; A < attrs.num_particles; A++) {
-            for (int B = 0; B < A; B++) {
-                const double sumRaRb = R[A] + R[B];
-                const double dist = (pos[A] - pos[B]).norm();
-                const double overlap = sumRaRb - dist;
-                double h = std::fabs(overlap);
-
-                // Check for collision between Ball and otherBall.
-                if (overlap > 0) {
-                    h = attrs.h_min;
-                    
-                    
-                    //Elastic PE
-                    PE += attrs.kin * ((sumRaRb - dist) * .5) * ((sumRaRb - dist) * .5);
-
- 
-                    // Van Der Waals PE:
-                    const double diffRaRb = R[A] - R[B];
-                    const double z = sumRaRb + h;
-                    const double two_RaRb = 2 * R[A] * R[B];
-                    const double denom_sum = z * z - (sumRaRb * sumRaRb);
-                    const double denom_diff = z * z - (diffRaRb * diffRaRb);
-                    const double U_vdw =
-                        -attrs.Ha / 6 *
-                        (two_RaRb / denom_sum + two_RaRb / denom_diff + 
-                        log(denom_sum / denom_diff));
-                    PE += U_vdw; 
-
-                } else {
-
-                    const double diffRaRb = R[A] - R[B];
-                    const double z = sumRaRb + h;
-                    const double two_RaRb = 2 * R[A] * R[B];
-                    const double denom_sum = z * z - (sumRaRb * sumRaRb);
-                    const double denom_diff = z * z - (diffRaRb * diffRaRb);
-                    const double U_vdw =
-                        -attrs.Ha / 6 *
-                        (two_RaRb / denom_sum + two_RaRb / denom_diff + log(denom_sum / denom_diff));
-                    PE += U_vdw;  // Van Der Waals TURN ON FOR REAL SIM
-                }
-                //Gravitational PE
-                // PE += -attrs.G * m[A] * m[B] / dist;
-            }
-        }
-    } else  // For the case of just one ball:
-    {
-        PE = 0;
-    }
+    potential_energy::updatePE(*this);
 }
 
 std::string Ball_group::get_data_info()
@@ -973,39 +923,7 @@ Ball_group Ball_group::spawn_particles(const int count)
 //This Potential energy should not include elastic PE.
 double Ball_group::calc_noncontact_PE()
 {
-    double PotE = 0;
-
-    if (attrs.num_particles > 1)  // Code below only necessary for effects between balls.
-    {
-        for (int A = 1; A < attrs.num_particles; A++) {
-            for (int B = 0; B < A; B++) {
-                const double sumRaRb = R[A] + R[B];
-                const double dist = (pos[A] - pos[B]).norm();
-                const double overlap = sumRaRb - dist;
-                double h = std::fabs(overlap);
-
-                // Check for collision between Ball and otherBall.
-                if (overlap > 0) {
-                    h = attrs.h_min;
-                } 
-                // Van Der Waals PE:
-                const double diffRaRb = R[A] - R[B];
-                const double z = sumRaRb + h;
-                const double two_RaRb = 2 * R[A] * R[B];
-                const double denom_sum = z * z - (sumRaRb * sumRaRb);
-                const double denom_diff = z * z - (diffRaRb * diffRaRb);
-                const double U_vdw =
-                    -attrs.Ha / 6 *
-                    (two_RaRb / denom_sum + two_RaRb / denom_diff + 
-                    log(denom_sum / denom_diff));
-                PotE += U_vdw; 
-
-                //Gravity PE:
-                // PotE += -attrs.G * m[A] * m[B] / dist;
-            }
-        }
-    } 
-    return PotE;
+    return potential_energy::calc_noncontact_PE(*this);
 }
 
 //This function should calculate the Potential enery between two groups.
