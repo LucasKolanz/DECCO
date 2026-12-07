@@ -71,6 +71,35 @@ class VerificationJobsTest(unittest.TestCase):
         self.invoke("make_collision_verification.py", "--run", success=False)
         self.assertFalse(list(self.root.rglob("timing.txt")))
 
+    def test_jkr_collision_matrix_changes_only_material_and_welding(self):
+        self.invoke("make_jkr_collision_verification.py", "--seed", "123", "--speed", "7")
+        configs = self.configs("jkrCollisionVerification")
+        self.assertEqual(set(configs), {
+            "quartz_particles", "quartz_welded",
+            "amorphousCarbon_particles", "amorphousCarbon_welded",
+        })
+        common = None
+        for material in ("quartz", "amorphousCarbon"):
+            for mode, weld in (("particles", "false"), ("welded", "true")):
+                config = dict(configs[f"{material}_{mode}"])
+                self.assertEqual(config.pop("material"), material)
+                self.assertEqual(config.pop("weld"), weld)
+                self.assertEqual(config["JKR"], "true")
+                self.assertEqual(config["impactParameter"], 0.5)
+                self.assertEqual(config["seed"], 123)
+                self.assertEqual(config["v_custom"], "7.0")
+                for key in ("note", "output_folder"):
+                    config.pop(key)
+                if common is None:
+                    common = config
+                self.assertEqual(config, common)
+        self.assertFalse(list(self.root.rglob("timing.txt")))
+
+    def test_missing_jkr_collision_inputs_cannot_run(self):
+        result = self.invoke("make_jkr_collision_verification.py", "--run", success=False)
+        self.assertIn("Missing collision inputs", result.stderr)
+        self.assertFalse(list(self.root.rglob("timing.txt")))
+
     def test_recording_pairs_change_only_recording_cadence(self):
         self.invoke("make_recording_verification.py")
         configs = self.configs("recordingVerification")

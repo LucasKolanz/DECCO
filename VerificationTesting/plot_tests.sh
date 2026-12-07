@@ -23,6 +23,16 @@ for case in head_on off_axis; do
         --save-data "collision_${case}_validation.csv" 
 done
 
+# Use the same normalized momentum, vector drift and energy plots for JKR.
+# for material in quartz amorphousCarbon; do
+#     for mode in particles welded; do
+#         python3 "$script_dir"/gen_collision_verification_plots.py \
+#             "$path/testJobs/jkrCollisionVerification_${attempt_id}/${material}_${mode}" \
+#             --output "jkr_collision_${material}_${mode}_validation.png" \
+#             --save-data "jkr_collision_${material}_${mode}_validation.csv"
+#     done
+# done
+
 for mode in BPCA BCCA; do
     python3 "$script_dir"/gen_growth_verification_plots.py \
         "$path/testJobs/growthVerification_${attempt_id}/$mode" \

@@ -105,10 +105,11 @@ def main():
     executable = executable.expanduser().resolve()
     if not executable.is_file() or not os.access(executable, os.X_OK):
         cli.error(f'Not an executable: {executable}')
-    # These are the same small cases previously enabled in run_tests.sh.
+    # Small verification suites enabled by run_tests.sh.
     suites = [
         ('make_weld_verification.py', ['--N-collide', '15', '--tot-time', '0.00008']),
         ('make_collision_verification.py', ['--N-collide', '15', '--tot-time', '0.00008']),
+        # ('make_jkr_collision_verification.py', ['--N-collide', '15', '--tot-time', '0.00008']),
         ('make_growth_verification.py', ['--num-particles', '8', '--tot-time', '0.00025']),
         ('make_recording_verification.py', ['--N-collide', '15', '--tot-time', '0.00008', '--sparse-writes', '10']),
     ]

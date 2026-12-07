@@ -583,49 +583,13 @@ Ball_group& Ball_group::operator=(const Ball_group& rhs)
 //initalize elastic properties for all balls ONLY FOR SINGLE MATERIAL AT THE MOMENT
 void Ball_group::JKRpropertiesInit(const materials mat_enum)
 {
-    material_properties mat;
-    if (mat_enum == amorphousCarbon)
-    {
-        mat = aCarbon_mat;
-    }
-    else if (mat_enum == quartz)
-    {
-        mat = quartz_mat;
-    }
-    else//(mat != aCarbon_mat && mat != quartz_mat)
-    {
-        MPIsafe_print(std::cerr,"ERROR in JKRpropertiesInit, material not implimented.\n");
-        MPIsafe_exit(-1);
-    }
-
-    for (int i = 0; i < attrs.num_particles; ++i)
-    {
-        nu[i] = mat.poissonRatio;
-        E[i] = mat.youngsModulus;
-        gamma[i] = mat.surfaceEnergyperUnitArea;
-        density[i] = mat.density;
-        G[i] = mat.shearModulus;
-    }
+    jkr_initialization::JKRpropertiesInit(*this, mat_enum);
 }
 
 //initalize elastic properties for all pairs
 void Ball_group::JKRreducedInit()
 {
-    for (int A = 1; A < attrs.num_particles; A++)  // cuda
-    {
-        // DONT DO ANYTHING HERE. A STARTS AT 1.
-        for (int B = 0; B < A; B++) 
-        {
-            int e = static_cast<int>(A * (A - 1) * .5) + B;  // a^2-a is always even, so this works.
-
-            reducedE[e] = 1.0/( ((1.0-nu[A]*nu[A])/E[A]) + ((1.0-nu[B]*nu[B])/E[B]) );
-            reducedG[e] = 1.0/(1.0/G[A] + 1.0/G[B]);
-            reducedGstar[e] = 1.0/((2.0-nu[A])/G[A] + (2.0-nu[B])/G[B]);
-            reducedR[e] = 1.0/(1.0/R[A] + 1.0/R[B]);
-            reducedGamma[e] = gamma[A] + gamma[B];// - 2*gamma_ab; add this term in for different surface energies. need to find gamma_ab (interface energy) for the different materials
-            a0[e] = std::pow(9.0*pi*reducedGamma[e]*reducedR[e]*reducedR[e]/reducedE[e],1.0/3.0);
-        }
-    }
+    jkr_initialization::JKRreducedInit(*this);
 }
 
 //Initializes the instance of DECCOData for reading and writing data

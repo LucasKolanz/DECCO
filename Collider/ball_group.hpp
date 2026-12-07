@@ -17,6 +17,7 @@
 
 #include <vector>
 #include "rigid_body_state.hpp"
+#include "jkr_initialization.hpp"
 
 #ifdef MPI_ENABLE
     #include <mpi.h>
@@ -35,7 +36,7 @@ using json = nlohmann::json;
 extern const int bufferlines;
 enum distributions {constant, logNorm};
 enum simType {BPCA, BCCA, BAPA, collider, relax, custom};
-enum materials {amorphousCarbon,quartz};
+
 
 constexpr double Kb = 1.380649e-16; //in erg/K
 constexpr double pi = 3.14159265358979311599796346854;
@@ -57,18 +58,7 @@ struct Device_attributes //This is a good idea but not implimented yet in the co
 
 
 //struct to keep track of material properties
-struct material_properties
-{
-    double surfaceEnergyperUnitArea; //(ergs/cm^2 and mJ/m^2) gamma
-    double youngsModulus; //(Barye = g/(cm*s^2)) E
-    double shearModulus; //(Barye) G = E/(2*(1+nu))
-    double poissonRatio; //(unitless) nu
-    double density; //(g/cm^3) 
-};
 
-// const material_properties quartz_mat = {25.0,54e1,23.0769e1,0.17,2.6}; //all from Wada 2007 
-const material_properties quartz_mat = {25.0,54e10,23.0769e10,0.17,2.6}; //all from Wada 2007 
-const material_properties aCarbon_mat = {25.0,250e10,1.04167e12,0.2,2.7}; //Properties from page 141 in Properties of Amorphous Carbon by Silva. TAC values used (in the middle of the range used) surface energy from page 149
 
 
 //This struct is meant to encompass all values necessary to carry out a simulation, besides the physical
