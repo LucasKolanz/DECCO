@@ -15,6 +15,7 @@ cpp_tests=(
     check-jkr-initialization
     check-initial-forces
     check-simulation-initialization
+    check-simulation-runner
     check-contact-forces
     check-motion-integration
     check-particle-initialization
