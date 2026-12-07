@@ -13,6 +13,7 @@
 // #include <algorithm>
 
 #include "ball_group.hpp"
+#include "particle_initialization.hpp"
 #include "aggregate_properties.hpp"
 #include "timestep_control.hpp"
 #include "rigid_body_dynamics.hpp"
@@ -2158,34 +2159,7 @@ double Ball_group::getMass()
 
 void Ball_group::generate_ball_field(const int nBalls)
 {
-    MPIsafe_print(std::cerr,"CLUSTER FORMATION (with "+std::to_string(nBalls)+" balls)\n");
-
-    //Order matters in this block a lot
-    allocate_group(nBalls);
-    if (attrs.JKR)
-    {
-        allocate_group_JKR(nBalls);
-        JKRpropertiesInit(attrs.material);
-        setRadii();
-        setMass();
-        JKRreducedInit();
-    }
-    else
-    {
-        setRadii();
-        setMass();
-    }
-
-
-    sphereInit();
-    
-    calc_helpfuls();
-
-    attrs.output_prefix = std::to_string(nBalls) + "_R" + scientific(getRadius(getCOM())) + "_v" +
-                    scientific(attrs.v_custom) + "_cor" + rounder(sqrtf(attrs.cor), 4) + "_mu" + rounder(attrs.u_s, 3) +
-                    "_rho" + rounder(attrs.density, 4);
-
-
+    particle_initialization::generate_ball_field(*this, nBalls);
 }
 
 
@@ -2232,18 +2206,7 @@ void Ball_group::loadDatafromH5(std::string path,std::string file)
 
 void Ball_group::sphereInit()
 {
-    for (int Ball = 0; Ball < attrs.num_particles; Ball++) {
-        // setRadii(Ball);
-        // setMass(Ball);
-        // m[Ball] = attrs.density * 4. / 3. * 3.14159 * std::pow(R[Ball], 3);
-        moi[Ball] = .4 * m[Ball] * R[Ball] * R[Ball];
-        w[Ball] = {0, 0, 0};
-        pos[Ball] = rand_vec3(attrs.spaceRange);
-    }
-
-    attrs.m_total = getMass();
-
-    placeBalls(attrs.num_particles);
+    particle_initialization::sphereInit(*this);
 }
 
 void Ball_group::setGroup(int group_num)
@@ -2256,33 +2219,12 @@ void Ball_group::setGroup(int group_num)
 
 void Ball_group::setRadii()
 {
-    for (int i = 0; i < attrs.num_particles; ++i)
-    {
-        if (attrs.radiiDistribution == constant)
-        {
-            R[i] = attrs.scaleBalls;
-        }
-        else
-        {
-            R[i] = lognorm_dist(attrs.scaleBalls*std::exp(-5.0*std::pow(attrs.lnSigma,2)/2.0),attrs.lnSigma);
-        }
-    }
-
+    particle_initialization::setRadii(*this);
 }
 
 void Ball_group::setMass()
 {
-    for (int i = 0; i < attrs.num_particles; ++i)
-    {
-        if (attrs.JKR)
-        {
-            m[i] = density[i] * 4. / 3. * pi * std::pow(R[i], 3);
-        }
-        else
-        {
-            m[i] = attrs.density * 4. / 3. * pi * std::pow(R[i], 3);
-        }
-    }
+    particle_initialization::setMass(*this);
 }
 
 //Gives the projectile and target a velocity based on v_custom such that they collide
@@ -2391,90 +2333,7 @@ void Ball_group::overwrite_v_custom(Ball_group &projectile,Ball_group &target)
 
 void Ball_group::placeBalls(const int nBalls)
 {
-    // Generate non-overlapping spherical particle field:
-    int collisionDetected = 0;
-    int oldCollisions = nBalls;
-
-    if (nBalls == 1)
-    {
-        pos[0] = {0,1e-5,0};
-    }
-    else if (nBalls == 2)
-    {
-        if (attrs.JKR)
-        {
-            pos[0] = {0, R[0]-1.01e-8, 0};
-            vel[0] = {0, -0.1, 0};
-            if (attrs.genBalls > 1)
-            {
-                pos[1] = {0, -(R[1]-1.01e-8), 0};
-                vel[1] = {0, 0.1, 0};
-        
-            }
-        }
-        else
-        {
-            pos[0] = {0, R[0]+1.01e-6, 0};
-            vel[0] = {0, 0, 0};
-            if (attrs.genBalls > 1)
-            {
-                pos[1] = {0, -(R[1]+1.01e-6), 0};
-                vel[1] = {0, 0, 0};
-        
-            }
-        }
-    }
-    else if (nBalls > 2)
-    {
-        for (int failed = 0; failed < attrs.attempts; failed++) {
-            for (int A = 0; A < nBalls; A++) {
-                for (int B = A + 1; B < nBalls; B++) {
-                    // Check for Ball overlap.
-                    const double dist = (pos[A] - pos[B]).norm();
-                    const double sumRaRb = R[A] + R[B];
-                    const double overlap = dist - sumRaRb;
-                    if (overlap < 0) {
-                        collisionDetected += 1;
-                        // Move the other ball:
-                        pos[B] = rand_vec3(attrs.spaceRange);
-                    }
-                }
-            }
-            if (collisionDetected < oldCollisions) {
-                oldCollisions = collisionDetected;
-                MPIsafe_print(std::cerr,"Collisions: "+std::to_string(collisionDetected)+'\n');
-            }
-            if (collisionDetected == 0) {
-                MPIsafe_print(std::cerr,"Success!\n");
-                break;
-            }
-            if (failed == attrs.attempts - 1 ||
-                collisionDetected >
-                    static_cast<int>(
-                        1.5 *
-                        static_cast<double>(
-                            nBalls)))  // Added the second part to speed up spatial constraint increase when
-                                       // there are clearly too many collisions for the space to be feasible.
-            {
-
-                std::string message("Failed "+std::to_string(attrs.spaceRange)+". Increasing range "+std::to_string(attrs.spaceRangeIncrement)+"cm^3.\n");
-                MPIsafe_print(std::cerr,message);
-                attrs.spaceRange += attrs.spaceRangeIncrement;
-                failed = 0;
-                for (int Ball = 0; Ball < nBalls; Ball++) {
-                    pos[Ball] = rand_vec3(
-                        attrs.spaceRange);  // Each time we fail and increase range, redistribute all balls randomly
-                                      // so we don't end up with big balls near mid and small balls outside.
-                }
-            }
-            collisionDetected = 0;
-        }
-
-        std::string message("Final spacerange: " + dToSci(attrs.spaceRange)+'\n' +
-                            "Initial Radius: "+dToSci(getRadius(getCOM()))+'\n' +
-                            "Mass: "+dToSci(attrs.m_total)+'\n');
-        MPIsafe_print(std::cerr,message);
-    }
+    particle_initialization::placeBalls(*this, nBalls);
 }
 
 

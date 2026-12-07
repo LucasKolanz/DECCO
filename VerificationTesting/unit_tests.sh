@@ -12,6 +12,7 @@ cpp_tests=(
     check-rigid-dynamics
     check-step-recording
     check-collision-setup
+    check-particle-initialization
     check-aggregate-properties
     check-timestep-control
 )
