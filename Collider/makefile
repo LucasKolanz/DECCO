@@ -266,3 +266,10 @@ $(OBJDIR)/overlap_removal_test: ../VerificationTesting/test_overlap_removal.cpp 
 
 check-overlap-removal: $(OBJDIR)/overlap_removal_test
 	./$(OBJDIR)/overlap_removal_test
+
+.PHONY: check-collision-placement
+$(OBJDIR)/collision_placement_test: ../VerificationTesting/test_collision_placement.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
+
+check-collision-placement: $(OBJDIR)/collision_placement_test
+	./$(OBJDIR)/collision_placement_test

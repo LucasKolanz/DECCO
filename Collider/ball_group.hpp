@@ -585,6 +585,7 @@ private:
 
     
 
+// Compatibility entry points; implementations live in collision_setup.
 bool is_touching(Ball_group &projectile,Ball_group &target);
 void moveApart(const vec3 &projectile_direction,Ball_group &projectile,Ball_group &target);
 bool get_JKR(const std::string folder);

@@ -136,7 +136,7 @@ void collision_setup::pos_and_vel_for_collision(const Ball_group_attributes& att
 
     //Now we can move the aggregates apart a little bit if they are touching
     //If they are touching, move the projectile in projectile_direction
-    moveApart(projectile_direction,projectile,target);
+    collision_setup::moveApart(projectile_direction,projectile,target);
 
 }
 
@@ -170,5 +170,35 @@ void collision_setup::overwrite_v_custom(Ball_group_attributes& attrs, Ball_grou
     else
     {
         MPIsafe_print(std::cerr,"v_custom has a value of "+std::to_string(attrs.v_custom)+"cm/s based on the value in the input file.\n");
+    }
+}
+
+bool collision_setup::is_touching(Ball_group &projectile,Ball_group &target)
+{
+    for (int i = 0; i < projectile.attrs.num_particles; ++i)
+    {
+        for (int j = 0; j < target.attrs.num_particles; ++j)
+        {
+            if((projectile.R[i]+target.R[j]) > (projectile.pos[i] - target.pos[j]).norm())
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+void collision_setup::moveApart(const vec3 &projectile_direction,Ball_group &projectile,Ball_group &target)
+{
+
+    double min_r = projectile.attrs.r_min > target.attrs.r_min ? target.attrs.r_min : projectile.attrs.r_min;
+
+    bool touching = collision_setup::is_touching(projectile,target);
+
+
+    while (touching)
+    {
+        projectile.move(-min_r*projectile_direction);
+        touching = collision_setup::is_touching(projectile,target);
     }
 }

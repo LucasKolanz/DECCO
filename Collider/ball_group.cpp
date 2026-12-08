@@ -2818,30 +2818,10 @@ bool get_JKR(const std::string folder)
 //Checks if any of projectil's balls are overlapping any target balls
 bool is_touching(Ball_group &projectile,Ball_group &target)
 {
-    for (int i = 0; i < projectile.attrs.num_particles; ++i)
-    {
-        for (int j = 0; j < target.attrs.num_particles; ++j)
-        {
-            if((projectile.R[i]+target.R[j]) > (projectile.pos[i] - target.pos[j]).norm())
-            {
-                return true;
-            }
-        }
-    }
-    return false;
+    return collision_setup::is_touching(projectile, target);
 }
 
 void moveApart(const vec3 &projectile_direction,Ball_group &projectile,Ball_group &target)
 {
-
-    double min_r = projectile.attrs.r_min > target.attrs.r_min ? target.attrs.r_min : projectile.attrs.r_min;
-
-    bool touching = is_touching(projectile,target);
-
-
-    while (touching)
-    {
-        projectile.move(-min_r*projectile_direction);
-        touching = is_touching(projectile,target);
-    }
+    collision_setup::moveApart(projectile_direction, projectile, target);
 }

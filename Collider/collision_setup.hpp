@@ -22,4 +22,13 @@ double calc_max_bolt_velocity(double temp, double mass);
 void pos_and_vel_for_collision(const Ball_group_attributes& attrs, Ball_group& projectile, Ball_group& target);
 /// Update the requested speed from eta or temperature, or retain an explicit value.
 void overwrite_v_custom(Ball_group_attributes& attrs, Ball_group& projectile, Ball_group& target);
+/// True if any projectile/target monomers strictly overlap; exact touching is
+/// false. Uses ordinary displacement (no periodic wrapping); empty input is false.
+bool is_touching(Ball_group& projectile, Ball_group& target);
+/// Translate the whole projectile by -min(cached r_min)*projectile_direction
+/// until no cross-aggregate pair overlaps. Target and non-position state remain
+/// unchanged. Direction is not normalized; property/rigid caches are not refreshed.
+/// Requires positive cached minima and a finite nonzero direction when overlapping.
+/// Retains the legacy loop without an iteration limit.
+void moveApart(const vec3& projectile_direction, Ball_group& projectile, Ball_group& target);
 }

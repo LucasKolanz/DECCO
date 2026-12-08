@@ -12,6 +12,7 @@ cpp_tests=(
     check-rigid-dynamics
     check-step-recording
     check-collision-setup
+    check-collision-placement
     check-jkr-initialization
     check-initial-forces
     check-simulation-initialization
