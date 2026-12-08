@@ -3,6 +3,7 @@
 #ifndef GPU_ENABLE
 #include "ball_group.hpp"
 #include "simulation_io.hpp"
+#include "contact_forces.hpp"
 #include "../utilities/Utils.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include "../utilities/simple_graph.hpp"
@@ -11,6 +12,49 @@
 #include <iostream>
 #include <sstream>
 #include <vector>
+
+void simulation_runner::step(Ball_group& state, int step, bool write_step)
+{
+
+    int world_rank = getRank();
+    int world_size = getSize();
+    /// FIRST PASS - Update Kinematic Parameters:
+    // t.start_event("UpdateKinPar");
+
+    state.half_step_updates();
+
+
+
+    // t.end_event("UpdateKinPar");
+
+    contact_forces::accumulate(state, write_step, world_rank, world_size);
+
+    #ifdef MPI_ENABLE
+        MPI_Allreduce(MPI_IN_PLACE,state.acc,state.attrs.num_particles*3,MPI_DOUBLE,MPI_SUM,MPI_COMM_WORLD);
+        MPI_Allreduce(MPI_IN_PLACE,state.aacc,state.attrs.num_particles*3,MPI_DOUBLE,MPI_SUM,MPI_COMM_WORLD);
+        double local_PE = state.PE;
+        state.PE = 0.0;
+        MPI_Reduce(&local_PE,&state.PE,1,MPI_DOUBLE,MPI_SUM,0,MPI_COMM_WORLD);
+    #endif
+
+    if (state.attrs.weld)
+    {
+        state.group_accs_from_monomer(step,true);
+    }
+
+
+    // THIRD PASS - Calculate velocity for next step:
+    state.full_step_updates(write_step,world_rank);
+
+
+
+     // THIRD PASS END
+    if (write_step && world_rank == 0)
+    {
+        state.attrs.num_writes ++;
+    }
+
+}
 
 bool simulation_runner::run(Ball_group& state, unsigned long long start_step)
 {
@@ -108,7 +152,7 @@ bool simulation_runner::run(Ball_group& state, unsigned long long start_step)
         }
         else
         {
-            state.sim_one_step(Step,write_step);
+            simulation_runner::step(state,Step,write_step);
         }
         // #ifndef GPU_ENABLE
         // #else

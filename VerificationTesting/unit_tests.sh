@@ -17,6 +17,7 @@ cpp_tests=(
     check-initial-forces
     check-simulation-initialization
     check-simulation-runner
+    check-cpu-step
     check-contact-forces
     check-motion-integration
     check-particle-initialization

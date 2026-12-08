@@ -1690,45 +1690,7 @@ void Ball_group::full_step_updates(const int write_step, const int world_rank)
 #ifndef GPU_ENABLE
 void Ball_group::sim_one_step(int step,bool write_step)
 {
- 
-    int world_rank = getRank();
-    int world_size = getSize();
-    /// FIRST PASS - Update Kinematic Parameters:
-    // t.start_event("UpdateKinPar");
-
-    half_step_updates();
-
-
-    
-    // t.end_event("UpdateKinPar");
-
-    contact_forces::accumulate(*this, write_step, world_rank, world_size);
-
-    #ifdef MPI_ENABLE
-        MPI_Allreduce(MPI_IN_PLACE,acc,attrs.num_particles*3,MPI_DOUBLE,MPI_SUM,MPI_COMM_WORLD);
-        MPI_Allreduce(MPI_IN_PLACE,aacc,attrs.num_particles*3,MPI_DOUBLE,MPI_SUM,MPI_COMM_WORLD);
-        double local_PE = PE;
-        PE = 0.0;
-        MPI_Reduce(&local_PE,&PE,1,MPI_DOUBLE,MPI_SUM,0,MPI_COMM_WORLD);
-    #endif
-
-    if (attrs.weld)
-    {
-        group_accs_from_monomer(step,true);
-    }
-
-    
-    // THIRD PASS - Calculate velocity for next step:
-    full_step_updates(write_step,world_rank);
-
-
-
-     // THIRD PASS END
-    if (write_step && world_rank == 0)
-    {
-        attrs.num_writes ++;
-    }
-
+    simulation_runner::step(*this, step, write_step);
 }  // one Step end
 #endif 
 
