@@ -3,6 +3,7 @@
 #include "ball_group.hpp"
 #include <cstdlib>
 #include <iostream>
+#include <unordered_set>
 
 vec3 aggregate_properties::calc_group_com(const Ball_group& state, const int group_num)
 {
@@ -213,4 +214,37 @@ double aggregate_properties::getMmax(const Ball_group& state)
         if (state.m[Ball] > m_max) { m_max = state.m[Ball]; }
     }
     return m_max;
+}
+
+int aggregate_properties::set_num_groups(Ball_group& state)
+{
+    state.attrs.num_groups = state.count_num_groups();
+    return state.attrs.num_groups;
+}
+
+int aggregate_properties::count_num_groups(const Ball_group& state)
+{
+    std::unordered_set<int> unique_groups;
+
+    for (int b = 0; b < state.attrs.num_particles; ++b)
+    {
+        unique_groups.insert(state.group[b]);
+    }
+
+    return unique_groups.size();
+}
+
+void aggregate_properties::calc_helpfuls(Ball_group& state, const bool includeRadius)
+{
+    state.attrs.r_min = state.getRmin();
+    state.attrs.r_max = state.getRmax();
+    state.attrs.m_total = state.getMass();
+
+    state.attrs.v_max = state.getVelMax();
+
+    if (includeRadius) {state.attrs.initial_radius = state.getRadius(state.getCOM());}
+    state.attrs.soc = 4 * state.attrs.r_max + state.attrs.initial_radius;
+
+    // soc = -1;
+
 }

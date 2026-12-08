@@ -20,6 +20,7 @@ cpp_tests=(
     check-motion-integration
     check-particle-initialization
     check-aggregate-properties
+    check-aggregate-metadata
     check-potential-energy
     check-aggregate-transformations
     check-speed-estimation

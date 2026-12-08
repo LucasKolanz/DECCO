@@ -365,8 +365,7 @@ void Ball_group::init_data(int counter = 0)
 //increase by 1 each time a new group is added
 int Ball_group::set_num_groups()
 {
-    attrs.num_groups = count_num_groups();
-    return attrs.num_groups;
+    return aggregate_properties::set_num_groups(*this);
 }
 // int Ball_group::set_num_groups()
 // {
@@ -551,29 +550,12 @@ double Ball_group::get_soc()
 
 int Ball_group::count_num_groups()
 {
-    std::unordered_set<int> unique_groups;
-
-    for (int b = 0; b < attrs.num_particles; ++b)
-    {
-        unique_groups.insert(group[b]);
-    }
-
-    return unique_groups.size();
+    return aggregate_properties::count_num_groups(*this);
 }
 
 void Ball_group::calc_helpfuls(const bool includeRadius)
 {
-    attrs.r_min = getRmin();
-    attrs.r_max = getRmax();
-    attrs.m_total = getMass();
-
-    attrs.v_max = getVelMax();
-
-    if (includeRadius) {attrs.initial_radius = getRadius(getCOM());}
-    attrs.soc = 4 * attrs.r_max + attrs.initial_radius;
-
-    // soc = -1;
-
+    aggregate_properties::calc_helpfuls(*this, includeRadius);
 }   
 
 // Spin a specific weld group with angular velocity angvel (rad/s)

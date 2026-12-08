@@ -252,3 +252,10 @@ $(OBJDIR)/speed_estimation_test: ../VerificationTesting/test_speed_estimation.cp
 
 check-speed-estimation: $(OBJDIR)/speed_estimation_test
 	./$(OBJDIR)/speed_estimation_test
+
+.PHONY: check-aggregate-metadata
+$(OBJDIR)/aggregate_metadata_test: ../VerificationTesting/test_aggregate_metadata.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
+
+check-aggregate-metadata: $(OBJDIR)/aggregate_metadata_test
+	./$(OBJDIR)/aggregate_metadata_test
