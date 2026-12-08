@@ -468,62 +468,7 @@ void Ball_group::calibrate_dt(int const Step, const double& customSpeed = -1.)
 /// @brief Push balls apart until no overlaps
 void Ball_group::pushApart() const
 {
-    MPIsafe_print(std::cerr,std::string("Separating spheres - Current max overlap:\n"));
-    /// Using acc array as storage for accumulated position change.
-    int* counter = new int[attrs.num_particles];
-    for (int Ball = 0; Ball < attrs.num_particles; Ball++) {
-        acc[Ball] = {0, 0, 0};
-        counter[Ball] = 0;
-    }
-
-    double overlapMax = -1;
-    const double pseudoDT = attrs.r_min * .1;
-    int step = 0;
-
-    while (true) {
-        // if (step % 10 == 0)
-        //{
-        //  simDataWrite("pushApart_");
-        //}
-
-        for (int A = 0; A < attrs.num_particles; A++) {
-            for (int B = A + 1; B < attrs.num_particles; B++) {
-                // Check for Ball overlap.
-                vec3 rVecab = pos[B] - pos[A];
-                vec3 rVecba = -1 * rVecab;
-                const double dist = (rVecab).norm();
-                const double sumRaRb = R[A] + R[B];
-                const double overlap = sumRaRb - dist;
-
-                if (overlapMax < overlap) { overlapMax = overlap; }
-
-                if (overlap > 0) {
-                    acc[A] += overlap * (rVecba / dist);
-                    acc[B] += overlap * (rVecab / dist);
-                    counter[A] += 1;
-                    counter[B] += 1;
-                }
-            }
-        }
-
-        for (int Ball = 0; Ball < attrs.num_particles; Ball++) {
-            if (counter[Ball] > 0) {
-                pos[Ball] += acc[Ball].normalized() * pseudoDT;
-                acc[Ball] = {0, 0, 0};
-                counter[Ball] = 0;
-            }
-        }
-
-        if (overlapMax > 0) {
-            MPIsafe_print(std::cerr,std::string(std::to_string(overlapMax) + "                        \r"));//Why is there a \r here? Keeping until I know
-        } else {
-            MPIsafe_print(std::cerr,"\nSuccess!\n");
-            break;
-        }
-        overlapMax = -1;
-        step++;
-    }
-    delete[] counter;
+    particle_initialization::pushApart(*this);
 }
 
 

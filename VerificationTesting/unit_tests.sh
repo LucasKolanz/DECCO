@@ -19,6 +19,7 @@ cpp_tests=(
     check-contact-forces
     check-motion-integration
     check-particle-initialization
+    check-overlap-removal
     check-aggregate-properties
     check-aggregate-metadata
     check-potential-energy
