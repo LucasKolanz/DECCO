@@ -16,6 +16,7 @@ cpp_tests=(
     check-jkr-initialization
     check-initial-forces
     check-simulation-initialization
+    check-constructor-dispatch
     check-simulation-runner
     check-cpu-step
     check-contact-forces

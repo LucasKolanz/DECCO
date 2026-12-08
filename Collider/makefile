@@ -126,7 +126,7 @@ $(OBJDIR)/%.o: %.cpp $(HPP) | $(OBJDIR)
 
 # Clean
 clean:
-	rm -f $(OBJDIR)/*.o $(EXEC) $(TEST_EXEC) $(OBJDIR)/config_io_test $(OBJDIR)/rigid_motion_test $(OBJDIR)/rigid_state_test $(OBJDIR)/step_recording_test $(OBJDIR)/collision_setup_test $(OBJDIR)/rigid_dynamics_test $(OBJDIR)/timestep_control_test $(OBJDIR)/aggregate_properties_test $(OBJDIR)/particle_initialization_test $(OBJDIR)/jkr_initialization_test $(OBJDIR)/initial_forces_test $(OBJDIR)/motion_integration_test $(OBJDIR)/aggregate_transformations_test $(OBJDIR)/contact_forces_test $(OBJDIR)/simulation_initialization_test $(OBJDIR)/simulation_runner_test $(OBJDIR)/potential_energy_test $(OBJDIR)/cpu_step_test
+	rm -f $(OBJDIR)/*.o $(EXEC) $(TEST_EXEC) $(OBJDIR)/config_io_test $(OBJDIR)/rigid_motion_test $(OBJDIR)/rigid_state_test $(OBJDIR)/step_recording_test $(OBJDIR)/collision_setup_test $(OBJDIR)/rigid_dynamics_test $(OBJDIR)/timestep_control_test $(OBJDIR)/aggregate_properties_test $(OBJDIR)/particle_initialization_test $(OBJDIR)/jkr_initialization_test $(OBJDIR)/initial_forces_test $(OBJDIR)/motion_integration_test $(OBJDIR)/aggregate_transformations_test $(OBJDIR)/contact_forces_test $(OBJDIR)/simulation_initialization_test $(OBJDIR)/simulation_runner_test $(OBJDIR)/potential_energy_test $(OBJDIR)/cpu_step_test $(OBJDIR)/constructor_dispatch_test
 # Regression checks that use temporary files rather than simulation job folders.
 .PHONY: check-config-io
 CONFIG_IO_OBJECTS = $(filter-out $(OBJDIR)/Collider.o,$(OBJECTS))
@@ -280,3 +280,10 @@ $(OBJDIR)/cpu_step_test: ../VerificationTesting/test_cpu_step.cpp $(CONFIG_IO_OB
 
 check-cpu-step: $(OBJDIR)/cpu_step_test
 	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; ./$(OBJDIR)/cpu_step_test "$$tmp"
+
+.PHONY: check-constructor-dispatch
+$(OBJDIR)/constructor_dispatch_test: ../VerificationTesting/test_constructor_dispatch.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
+
+check-constructor-dispatch: $(OBJDIR)/constructor_dispatch_test
+	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; ./$(OBJDIR)/constructor_dispatch_test "$$tmp" ../default_files/default_input.json

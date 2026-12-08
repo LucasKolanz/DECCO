@@ -6,6 +6,48 @@
 #include <iostream>
 #include <string>
 
+void simulation_initialization::initialize_configured(Ball_group& state, const std::string& path, int index)
+{
+
+
+
+    if (state.attrs.typeSim == BPCA || state.attrs.typeSim == BCCA || state.attrs.typeSim == BAPA)
+    {
+        state.aggregationInit(path,index);
+    }
+    else if (state.attrs.typeSim == collider)
+    {
+        state.colliderInit(path);
+        // MPIsafe_print(std::cerr,"COLLIDER NOT IMPLIMENTED. NOW EXITING . . .\n");
+        // MPIsafe_exit(-1);
+    }
+    else if (state.attrs.typeSim == relax)
+    {
+        if (state.attrs.relax_index > 0)
+        {
+            state.relaxInit(path);
+        }
+        else
+        {
+            std::string message("ERROR: simType is relax but relax_index is ("+std::to_string(state.attrs.relax_index)+") < 0\n");
+            MPIsafe_print(std::cerr,message);
+        }
+    }
+    else if (state.attrs.typeSim == custom)
+    {
+        state.customInit();
+    }
+    else
+    {
+        std::string message("ERROR: simType is not set.\n");
+        MPIsafe_print(std::cerr,message);
+        MPIsafe_exit(-1);
+    }
+
+
+
+}
+
 void simulation_initialization::relaxInit(Ball_group& state, const std::string path)
 {
     int restart;

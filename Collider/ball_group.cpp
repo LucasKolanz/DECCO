@@ -75,43 +75,7 @@ Ball_group::Ball_group(const int nBalls, const bool JKR)
 Ball_group::Ball_group(std::string& path, const int index)
 {
     parse_input_file(path);
-    
-
-    if (attrs.typeSim == BPCA || attrs.typeSim == BCCA || attrs.typeSim == BAPA)
-    {
-        aggregationInit(path,index);
-    }
-    else if (attrs.typeSim == collider)
-    {
-        colliderInit(path);
-        // MPIsafe_print(std::cerr,"COLLIDER NOT IMPLIMENTED. NOW EXITING . . .\n");
-        // MPIsafe_exit(-1);
-    }
-    else if (attrs.typeSim == relax)
-    {
-        if (attrs.relax_index > 0)
-        {
-            relaxInit(path);
-        }
-        else
-        {
-            std::string message("ERROR: simType is relax but relax_index is ("+std::to_string(attrs.relax_index)+") < 0\n");
-            MPIsafe_print(std::cerr,message);
-        }
-    }
-    else if (attrs.typeSim == custom)
-    {
-        customInit();
-    }
-    else
-    {
-        std::string message("ERROR: simType is not set.\n");
-        MPIsafe_print(std::cerr,message);
-        MPIsafe_exit(-1);
-    }
-
-
-
+    simulation_initialization::initialize_configured(*this, path, index);
 }
 
 Ball_group::Ball_group(const Ball_group& rhs)
