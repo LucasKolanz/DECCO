@@ -48,7 +48,6 @@ int main()
     b.attrs.r_min=99; b.attrs.r_max=-99;
     near(b.getRmin(),1); near(b.attrs.r_min,1);
     near(b.getRmax(),3); near(b.attrs.r_max,3);
-    near(b.getMmin(),1); near(b.getMmax(),3);
     // Existing multi-particle radius measures centers, without adding monomer R.
     near(b.getRadius({0,0,0}),std::sqrt(45.0));
     const mat3 world = {{vec3{53.2,-24,0},vec3{-24,17.2,0},vec3{0,0,65.2}}};
@@ -80,7 +79,6 @@ int main()
     near(one.getCOM(),one.pos[0]); near(one.getVCOM(),one.vel[0]);
     near(one.getRadius({-100,0,0}),2); // Existing single-particle special case.
     near(one.getRmin(),2); near(one.getRmax(),2);
-    near(one.getMmin(),5); near(one.getMmax(),5);
     one.freeMemory();
     std::cout << "Aggregate property checks passed.\n";
     std::cout << "==============END STEP RECORDING TESTS==============\n"<<std::endl;

@@ -56,7 +56,6 @@ int main(int argc, char** argv)
     source.sim_init_write(0);
     assert(source.check_restart(folder) == 1);
     assert(source.check_restart(folder, true) == 0);
-    assert(!Ball_group::getLastLine(folder, "0_simData.csv").empty());
 
     Ball_group loaded;
     loaded.parse_input_file(folder);

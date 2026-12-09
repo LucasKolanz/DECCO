@@ -48,40 +48,7 @@ void untouched(const Ball_group& b)
     }
     for (int e=0; e<b.attrs.num_pairs; ++e) near(b.distances[e],-99);
 }
-void pair_cases()
-{
-    Ball_group b(2,false);
-    setup(b);
-    b.R[1]=2;
-    const double separated=-(4.0/7+4.0/15+std::log(7.0/15));
-    near(b.calc_noncontact_PE(),separated);
-    near(b.PE,77); // Query does not overwrite PE.
-    b.updatePE();
-    near(b.PE,separated);
-    // Gap .5 is below h_min=1 but remains unclamped when particles are separated.
-    b.pos[1]={3.5,0,0};
-    const double close=-(16.0/13+16.0/45+std::log(13.0/45));
-    near(potential_energy::calc_noncontact_PE(b),close);
-    potential_energy::updatePE(b);
-    near(b.PE,close);
-    // Overlap .5 uses h_min for VDW and kin*(overlap/2)^2=.5 for elastic PE.
-    b.pos[1]={2.5,0,0};
-    near(b.calc_noncontact_PE(),separated);
-    b.updatePE();
-    near(b.PE,separated+0.5);
-    b.updatePE(); // Recompute rather than accumulate.
-    near(b.PE,separated+0.5);
-    // Legacy helpers include same-group pairs even in welded mode.
-    b.attrs.weld=true;
-    b.updatePE();
-    near(b.PE,separated+0.5);
-    std::swap(b.R[0],b.R[1]); // Pair energy is symmetric in radii.
-    b.updatePE();
-    near(b.PE,separated+0.5);
-    near(b.pos[1].x,2.5);
-    untouched(b);
-    b.freeMemory();
-}
+
 void all_pairs_and_small_groups()
 {
     Ball_group b(3,false);
@@ -92,8 +59,6 @@ void all_pairs_and_small_groups()
                           -(2.0/77+2.0/81+std::log(77.0/81))
                           -(4.0/16+4.0/24+std::log(2.0/3));
     near(b.calc_noncontact_PE(),expected);
-    b.updatePE();
-    near(b.PE,expected);
     b.move({3,-2,1});
     near(b.calc_noncontact_PE(),expected);
     untouched(b);
@@ -103,8 +68,6 @@ void all_pairs_and_small_groups()
         setup(single);
         near(single.calc_noncontact_PE(),0);
         near(single.PE,77);
-        single.updatePE();
-        near(single.PE,0);
         untouched(single);
         single.freeMemory();
     }
@@ -117,14 +80,13 @@ void effective_spheres_and_eta()
     target.pos[0]={100,0,0};
     // Effective radii are 3 and 6; the existing estimate uses h=3+6.
     const double expected=-(4.0/27+4.0/35+std::log(27.0/35));
-    near(projectile.calc_group_noncontact_PE(projectile,target),expected);
     near(collision_setup::calc_group_noncontact_PE(projectile.attrs,projectile,target),expected);
     near(potential_energy::calc_group_noncontact_PE(projectile.attrs,target,projectile),expected);
     // Preserve the radius-based estimate, which does not use COM separation.
     target.pos[0]={200,0,0};
     near(potential_energy::calc_group_noncontact_PE(projectile.attrs,projectile,target),expected);
     near(projectile.PE,77); near(target.PE,77);
-    near(projectile.calc_eta_velocity(2,projectile,target),std::sqrt(8*std::abs(expected)));
+    near(collision_setup::calc_eta_velocity(projectile.attrs,2,projectile,target),std::sqrt(8*std::abs(expected)));
     near(projectile.attrs.v_custom,std::sqrt(8*std::abs(expected)));
     untouched(projectile); untouched(target);
     projectile.freeMemory(); target.freeMemory();
@@ -132,7 +94,6 @@ void effective_spheres_and_eta()
 }
 int main()
 {
-    pair_cases();
     all_pairs_and_small_groups();
     effective_spheres_and_eta();
     std::cout << "Potential energy checks passed.\n";

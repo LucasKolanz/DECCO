@@ -20,7 +20,6 @@ double getMass(Ball_group& state);
 double getRmin(Ball_group& state);
 double getRmax(Ball_group& state);
 double getMmin(const Ball_group& state);
-double getMmax(const Ball_group& state);
 /// Refresh radius extrema, mass, maximum speed, optionally aggregate radius,
 /// then soc, in that order. Requires nonempty initialized arrays and positive
 /// total mass when includeRadius is true. False preserves initial_radius.

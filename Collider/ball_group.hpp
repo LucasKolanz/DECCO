@@ -335,14 +335,6 @@ struct Ball_group_attributes
 class Ball_group
 {
 public:
-    // enum distributions {constant, logNorm};
-    // enum simType {BPCA, BCCA, collider, relax};
-    
-    //Take these out after JKR stuff is figured out
-    double max_w = 0.0;
-    double min_overlap = 0.0;
-    bool touched = false;
-
 
     Ball_group_attributes attrs;
     Device_attributes* d_attrs = nullptr;
@@ -447,32 +439,24 @@ public:
     void spin(const vec3& angvel) const;
     void kick(const vec3& vec) const;
     void move(const vec3& vec) const;
-    void offset(const double& rad1, const double& rad2, const double& impactParam) const;
     void pushApart() const;
     void updatePE();
     void pos_and_vel_for_collision(Ball_group &projectile,Ball_group &target);
     void pos_and_vel_for_collision(Ball_group &projectile);
-    void pos_and_vel_for_collision_JKR(Ball_group &projectile,Ball_group &target);
-    void pos_and_vel_for_collision_JKR(Ball_group &projectile);
     void overwrite_v_custom(Ball_group &projectile,Ball_group &target);
     void overwrite_v_custom(Ball_group &projectile);
     void to_origin() const;
     void rotAll(const char axis, const double angle) const;
-    // vec3 random_offset(const double3x3 local_coords,vec3 projectile_pos,vec3 projectile_vel,const double projectile_rad);
-    vec3 random_offset(Ball_group &projectile, Ball_group &target);
 
+    void offset(const double& rad1, const double& rad2, const double& impactParam) const;
     void calc_offsets_coms();
     /// Complete velocities without recording output or accumulating diagnostics.
     void advance_velocities();
     /// Compatibility entry point: advance, then record on requested rank-zero steps.
     void full_step_updates(const int write_step, const int world_rank);
     void half_step_updates();
-    void sim_one_step(int step,bool write_step);
     bool sim_looper(unsigned long long start_step);
 
-    // void weld_accelerations();
-    // void weld_velocities();
-    // void monomer_posvel_from_group();
     void init_weld_vectors();
     void group_vel_from_monomer();
     void group_w_from_monomer();
@@ -489,31 +473,23 @@ public:
     
     //Functions which calculate/set values for Ball_group
     inline double calc_VDW_force_mag(const double Ra, const double Rb, const double h);
-    // void calc_mu_scale_factor();
     void calibrate_dt(int const Step, const double& customSpeed);
     void calc_v_collapse();
     [[nodiscard]] double getVelMax();
     void calc_helpfuls(const bool includeRadius=true);
-    inline void setMass(int Ball);
-    inline void setRadii(int Ball);
     double get_soc();    
     vec3 calc_momentum(const std::string& of) const;
     [[nodiscard]] double getRadius(const vec3& center) const;
     [[nodiscard]] vec3 getCOM() const;
     [[nodiscard]] vec3 getVCOM() const;
     void zeroVel() const;
-    // void zeroSaveVals();
     void zeroAngVel() const;
     double calc_mass(const double& radius, const double& density);
     double calc_moi(const double& radius, const double& mass);
-    double calc_max_bolt_velocity(double temp, double mass);
-    double calc_eta_velocity(const double eta, Ball_group &projectile, Ball_group &target);
-    double calc_group_noncontact_PE(Ball_group &projectile,Ball_group &target);
     double calc_noncontact_PE();
     [[nodiscard]] double getRmin();
     [[nodiscard]] double getRmax();
     [[nodiscard]] double getMmin() const;
-    [[nodiscard]] double getMmax() const;
     double getMass();
     int set_num_groups();
 
@@ -528,11 +504,9 @@ public:
     void customInit();
     void sim_init_write(int counter=0);
     void parse_input_file(std::string location);
-    Ball_group spawn_particles(const int count);
     Ball_group add_projectile(const simType);
     void merge_ball_group(const Ball_group& src,const bool includeRadius=true);
     void freeMemory();
-    // std::string find_whole_file_name(std::string path,const int index=-1);
     int check_restart(std::string folder,bool restart=false);
     #ifdef HDF5_ENABLE
         void loadDatafromH5(std::string path, std::string file);
@@ -556,15 +530,9 @@ public:
     void allocate_group(const int nBalls);
     void allocate_weld_group(const int num_groups);
     void init_conditions();
-    void parseSimData(std::string line);
     void loadConsts(const std::string& path, const std::string& filename);
-    [[nodiscard]] static std::string getLastLine(const std::string& path, const std::string& filename);
-    // void simDataWrite(std::string& outFilename);
-    void threeSizeSphere(const int nBalls);
     void generate_ball_field(const int nBalls);
     void loadSim(const std::string& path, const std::string& filename,const bool verbose = true);
-    void distSizeSphere(const int nBalls);
-    void oneSizeSphere(const int nBalls);
     void sphereInit();
     void placeBalls(const int nBalls);
     void setRadii();
@@ -572,7 +540,6 @@ public:
     void setMass();
     void updateDTK(const double& velocity);
     void simInit_cond_and_center(bool add_prefix);
-    void sim_continue(const std::string& path);
     void sim_init_two_cluster(const std::string& path,const std::string& projectileName,const std::string& targetName);
     void verify_projectile(const std::string projectile_folder, const int index, const double max_wait_time);
 
@@ -585,15 +552,7 @@ private:
 
     
 
-// Compatibility entry points; implementations live in collision_setup.
-bool is_touching(Ball_group &projectile,Ball_group &target);
-void moveApart(const vec3 &projectile_direction,Ball_group &projectile,Ball_group &target);
 bool get_JKR(const std::string folder);
-// vec3 rotateVec(const double E0,const vec3 E,const vec3 vec);
-// vec3 quatRotate(const double s, const vec3& v, const vec3& vec);
-vec3 worldToLocal(const double s, const vec3& v,const vec3& vecWorld);
-vec3 localToWorld(const double s, const vec3& v,const vec3& vecLocal);
-vec3 rotateVecA(const double E0,const vec3 E,const vec3 vec);
-vec3 rotateVecInvA(const double E0,const vec3 E,const vec3 vec);
+
 
 #endif

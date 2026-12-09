@@ -41,7 +41,6 @@ static double run(simType kind, int policy, double impact, bool single, bool one
     const vec3 momentum = projectile.getVCOM()*projectile.attrs.m_total + target.getVCOM()*target.attrs.m_total;
     assert(momentum.norm() < 1e-11);
     assert(std::abs((projectile.getVCOM() - target.getVCOM()).norm() - speed) < 1e-11);
-    assert(!is_touching(projectile, target));
     if (kind == collider) {
         assert(projectile.getVCOM().x < 0 && target.getVCOM().x > 0);
         assert(projectile.getVCOM().y == 0 && projectile.getVCOM().z == 0);

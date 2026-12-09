@@ -152,58 +152,6 @@ void simulation_io::sim_init_write(Ball_group& state, int counter)
 
 }
 
-void simulation_io::parseSimData(Ball_group& state, std::string line)
-{
-    std::string lineElement;
-    // Get number of balls in file
-    int count = 54 / state.attrs.properties;
-    state.attrs.num_particles = static_cast<int>((static_cast<int>(std::count(line.begin(), line.end(), ',')) + 1)/11);
-    if (state.attrs.num_particles > 0)
-    {
-        count = state.attrs.num_particles;
-    }
-    if (state.attrs.properties == -1)
-    {
-        std::cerr<<"WARNING: attrs.properties not set. Setting attrs.properties = 11 by default."<<std::endl;
-        state.attrs.properties = 11;
-    }
-    // int count = std::count(line.begin(), line.end(), ',') / properties + 1;
-
-    state.allocate_group(count);
-    if (state.attrs.JKR)
-    {
-        state.allocate_group_JKR(count);
-    }
-    std::stringstream chosenLine(line);  // This is the last line of the read file, containing all data
-                                         // for all balls at last time step
-
-
-    // Get position and angular velocity data:
-    for (int A = 0; A < state.attrs.num_particles; A++) {
-        for (int i = 0; i < 3; i++)  // Position
-        {
-            std::getline(chosenLine, lineElement, ',');
-            state.pos[A][i] = std::stod(lineElement);
-        }
-        for (int i = 0; i < 3; i++)  // Angular Velocity
-        {
-            std::getline(chosenLine, lineElement, ',');
-            state.w[A][i] = std::stod(lineElement);
-        }
-        std::getline(chosenLine, lineElement, ',');  // Angular velocity magnitude skipped
-        for (int i = 0; i < 3; i++)                  // velocity
-        {
-            std::getline(chosenLine, lineElement, ',');
-            state.vel[A][i] = std::stod(lineElement);
-        }
-        std::getline(chosenLine,lineElement);
-        state.group[A] = std::stod(lineElement);
-        for (int i = 0; i < state.attrs.properties - 11; i++)  // We used 11 elements. This skips the rest.
-        {
-            std::getline(chosenLine, lineElement, ',');
-        }
-    }
-}
 
 void simulation_io::loadConsts(Ball_group& state, const std::string& path, const std::string& filename)
 {
@@ -228,45 +176,6 @@ void simulation_io::loadConsts(Ball_group& state, const std::string& path, const
     state.getMass();
 }
 
-std::string simulation_io::getLastLine(const std::string& path, const std::string& filename)
-{
-
-
-    if (auto simDataStream = std::ifstream(path+filename, std::ifstream::in)) {
-        MPIsafe_print(std::cerr,"\nParsing last line of data.\n");
-
-        simDataStream.seekg(-1, std::ios_base::end);  // go to
-         // spot before the EOF
-
-        bool keepLooping = true;
-        bool first_run = true;
-        while (keepLooping) {
-            char ch = ' ';
-            simDataStream.get(ch);  // Get current byte's data
-
-            if (static_cast<int>(simDataStream.tellg()) <=
-                1) {                     // If the data was at or before the 0th byte
-                simDataStream.seekg(0);  // The first line is the last line
-                keepLooping = false;     // So stop there
-            } else if (ch == '\n' && not first_run) {     // If the data was a newline
-                keepLooping = false;     // Stop at the current position (if we arent on the first character).
-            } else {                     // If the data was neither a newline nor at the 0 byte
-                simDataStream.seekg(-2, std::ios_base::cur);  // Move to the front of that data, then to
-                                                              // the front of the data before it
-            }
-            first_run = false;
-        }
-        std::string line;
-        std::getline(simDataStream, line);  // Read the current line
-        return line;
-    } else {
-
-        std::string message("Could not open simData file: "+path+filename+"... Exiting program.\n");
-        MPIsafe_print(std::cerr,message);
-        MPIsafe_exit(EXIT_FAILURE);
-        return "ERROR"; //This shouldn't return but not returning anything is giving a warning
-    }
-}
 
 void simulation_io::loadSim(Ball_group& state, const std::string& path, const std::string& filename, bool verbose)
 {

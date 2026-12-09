@@ -60,8 +60,7 @@ void run_case(const std::string& folder, bool welded, bool contact,
     b.PE=5; b.KE=10;
     b.mom={1,2,3}; b.ang_mom={4,5,6};
 
-    if (direct) simulation_runner::step(b,7,record);
-    else b.sim_one_step(7,record);
+    simulation_runner::step(b,7,record);
 
     // Initial accelerations give half-step vx=+/-0.75 and wz=0.5.
     // The centers each move 0.375 BEFORE forces are evaluated.

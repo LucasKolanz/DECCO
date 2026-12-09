@@ -207,14 +207,7 @@ double aggregate_properties::getMmin(const Ball_group& state)
     return m_min;
 }
 
-double aggregate_properties::getMmax(const Ball_group& state)
-{
-    double m_max = state.m[0];
-    for (int Ball = 1; Ball < state.attrs.num_particles; Ball++) {
-        if (state.m[Ball] > m_max) { m_max = state.m[Ball]; }
-    }
-    return m_max;
-}
+
 
 int aggregate_properties::set_num_groups(Ball_group& state)
 {

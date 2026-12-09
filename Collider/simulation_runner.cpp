@@ -42,11 +42,8 @@ void simulation_runner::step(Ball_group& state, int step, bool write_step)
         state.group_accs_from_monomer(step,true);
     }
 
-
     // THIRD PASS - Calculate velocity for next step:
     state.full_step_updates(write_step,world_rank);
-
-
 
      // THIRD PASS END
     if (write_step && world_rank == 0)

@@ -46,7 +46,6 @@ void check_other_state(const Ball_group& b, double radius)
 }
 void expect_overlap(Ball_group& p, Ball_group& t, bool expected)
 {
-    assert(::is_touching(p,t)==expected);
     assert(collision_setup::is_touching(p,t)==expected);
     assert(collision_setup::is_touching(t,p)==expected);
 }
@@ -69,7 +68,7 @@ void overlap_query()
     check_other_state(p,1); check_other_state(t,0.5);
     p.freeMemory(); t.freeMemory(); empty.freeMemory();
 }
-void separation(bool small_projectile, double direction_scale, bool module_entry)
+void separation(bool small_projectile, double direction_scale)
 {
     Ball_group p(2,false), t(2,false);
     const double pr=small_projectile ? 0.5 : 1;
@@ -78,8 +77,7 @@ void separation(bool small_projectile, double direction_scale, bool module_entry
     p.attrs.weld=t.attrs.weld=true;
     for (int i=0; i<2; ++i) p.pos[i].x=0.125;
     const vec3 direction={-direction_scale,0,0};
-    if (module_entry) collision_setup::moveApart(direction,p,t);
-    else ::moveApart(direction,p,t);
+    collision_setup::moveApart(direction,p,t);
     // Sum of radii=1.5. Unit direction: three 0.5 shifts. Double-length
     // direction: two 1.0 shifts. The supplied direction is not normalized.
     const double final_x=direction_scale==1 ? 1.625 : 2.125;
@@ -90,7 +88,7 @@ void separation(bool small_projectile, double direction_scale, bool module_entry
     near(p.pos[1]-p.pos[0],{0,5,0}); // Whole aggregate translates intact.
     expect_overlap(p,t,false);
     check_other_state(p,pr); check_other_state(t,tr);
-    ::moveApart(direction,p,t); // Already separated: no further displacement.
+    collision_setup::moveApart(direction,p,t); // Already separated: no further displacement.
     near(p.pos[0],{final_x,0,0}); near(p.pos[1],{final_x,5,0});
     p.freeMemory(); t.freeMemory();
 }
@@ -101,12 +99,12 @@ void exact_touch_and_empty()
     p.pos[0]={0,0,0}; t.pos[0]={1.5,0,0};
     collision_setup::moveApart({-1,0,0},p,t);
     near(p.pos[0],{0,0,0}); near(t.pos[0],{1.5,0,0});
-    ::moveApart({-1,0,0},p,empty);
+    collision_setup::moveApart({-1,0,0},p,empty);
     collision_setup::moveApart({-1,0,0},empty,t);
     near(p.pos[0],{0,0,0}); near(t.pos[0],{1.5,0,0});
     // A coincident pair separates to exact touching after three 0.5 shifts.
     t.pos[0]={0,0,0};
-    ::moveApart({0,-1,0},p,t);
+    collision_setup::moveApart({0,-1,0},p,t);
     near(p.pos[0],{0,1.5,0}); near(t.pos[0],{0,0,0});
     expect_overlap(p,t,false);
     check_other_state(p,1); check_other_state(t,0.5);
@@ -118,8 +116,7 @@ int main()
     std::cout << "==============STARTING COLLISION PLACEMENT TESTS==============\n";
     overlap_query();
     for (bool small : {false,true})
-        for (double scale : {1.0,2.0})
-            for (bool module : {false,true}) separation(small,scale,module);
+        for (double scale : {1.0,2.0}) separation(small,scale);
     exact_touch_and_empty();
     std::cout << "Collision overlap and aggregate-placement checks passed.\n";
     std::cout << "==============END COLLISION PLACEMENT TESTS==============\n\n";

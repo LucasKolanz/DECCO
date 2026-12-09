@@ -1,6 +1,8 @@
 // CPU force-stage fixtures; no simulation files or trajectories.
 #include "../Collider/ball_group.hpp"
 #include "../Collider/contact_forces.hpp"
+#include "../Collider/simulation_runner.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -189,7 +191,7 @@ void wrapper_and_single_particle()
     Ball_group b(2, false);
     setup(b);
     b.acc[0] = b.acc[1] = {99,99,99};
-    b.sim_one_step(1, false); // dt=0: checks orchestration without moving particles.
+    simulation_runner::step(b, 1, false); // dt=0: checks orchestration without moving particles.
     near(b.acc[0], {-2,0,0});
     near(b.acc[1], {2,0,0});
     near(b.pos[1], {1.5,0,0});

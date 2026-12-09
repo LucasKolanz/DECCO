@@ -34,17 +34,6 @@
 #include "../utilities/simple_graph.hpp"
 
 
-//For testing
-// Ball_group::Ball_group(std::string& path,bool test)
-// {
-//     parse_input_file(path);
-//     attrs.relax_index = 93;
-//     std::string filename = find_file_name(path,attrs.relax_index);
-//     std::cerr<<"Filename: "<<filename<<std::endl; 
-//     loadSim(path, filename.substr(filename.find_last_of('/')+1,filename.size()));
-//     // std::cerr<<isConnected(pos,R,attrs.num_particles)<<std::endl;
-// }
-
 
 /// @brief For creating a new ballGroup of size nBalls
 /// @param nBalls Number of balls to allocate.
@@ -200,60 +189,6 @@ void Ball_group::customInit()
     simulation_initialization::customInit(*this);
 }
 
-// //Initalize custom parameters in here (this is for the spinny scenario)
-// void Ball_group::customInit()
-// {
-//     int nBalls = 2;
-//     attrs.num_particles = nBalls;
-//     // attrs.num_groups = 4;
-//     allocate_group(nBalls);
-
-
-//     R[0] = 1e-5;
-//     R[1] = 0.5e-5;
-
-//     m[0] = attrs.density*(4.0/3.0)*pi*R[0]*R[0]*R[0];
-//     m[1] = attrs.density*(4.0/3.0)*pi*R[1]*R[1]*R[1];
-
-//     moi[0] = .4 * m[0] * R[0] * R[0];
-//     moi[1] = .4 * m[1] * R[1] * R[1];
-
-//     w[0] = {0,0,0};   
-//     w[1] = {0,0,0};   
-
-//     pos[0] = {R[0],0,0};
-//     pos[1] = {-R[1],0,0};
-
-//     for (int i = 0; i < attrs.num_particles; ++i)
-//     {
-//         std::cerr<<"particle pos: "<<pos[i]<<std::endl;
-//     }
-
-//     double bel = 1.75;
-//     // std::cout<<"velocity of impact: "<<bel*2<<std::endl;
-//     vel[0] = {0,0,0};
-//     vel[1] = {0,bel,0};
-    
-//     calc_helpfuls(true);
-//     attrs.m_total = getMass();
-//     calc_v_collapse(); 
-//     simInit_cond_and_center(false);
-//     // if (1)
-//     if (attrs.dt < 0)
-//     {
-//         // if (attrs.v_custom < 1.0)
-//         // {
-//         //     calibrate_dt(0, 1.0);
-//         // } //This value of 0.36 seems to work well, but a better approximation would be beneficial
-//         // else
-//         // {
-//         //     calibrate_dt(0, attrs.v_custom);
-//         // }
-//         calibrate_dt(0, bel);
-//     }
-// }
-
-
 Ball_group& Ball_group::operator=(const Ball_group& rhs)
 {
 
@@ -331,22 +266,6 @@ int Ball_group::set_num_groups()
 {
     return aggregate_properties::set_num_groups(*this);
 }
-// int Ball_group::set_num_groups()
-// {
-//     int g = 0;
-//     for (int i = 0; i < attrs.num_particles; ++i)
-//     {
-//         if (group[i] == g)
-//         {
-//             g++;
-//             continue;
-//         }
-//     }
-
-//     attrs.num_groups = g;
-//     return attrs.num_groups;
-// }
-
 
 
 //Parses input.json file that is in the same folder the executable is in
@@ -360,16 +279,17 @@ vec3 Ball_group::calc_group_com(const int group_num)
     return aggregate_properties::calc_group_com(*this, group_num);
 }
 
+
 double Ball_group::calc_group_mass(const int group_num)
 {
     return aggregate_properties::calc_group_mass(*this, group_num);
 }
 
 // @brief calculates the vdw force
+// @TODO use this in the VDW force calculations in potential_energy.cpp
 inline double Ball_group::calc_VDW_force_mag(const double Ra,const double Rb,const double h)
 {
     const double h2 = h * h;
-    // constexpr double h2 = h * h;
     const double twoRah = 2 * Ra * h;
     const double twoRbh = 2 * Rb * h;
     return attrs.Ha / 6 * 64 * Ra * Ra * Ra * Rb * Rb * Rb *
@@ -379,62 +299,10 @@ inline double Ball_group::calc_VDW_force_mag(const double Ra,const double Rb,con
 
 }
 
-// // @breif calculates the mu scaling factor for all pairs of particle sizes
-// void Ball_group::calc_mu_scale_factor()
-// {
-//     int e;
-//     for (int A = 1; A < attrs.num_particles; ++A)
-//     {
-//         for (int B = 0; B < A; ++B)
-//         {   
-//             e = static_cast<unsigned>(A * (A - 1) * .5) + B;  // a^2-a is always even, so this works.
-//             u_scale[e] = calc_VDW_force_mag(R[A],R[B],h_min_physical)/
-//                                 calc_VDW_force_mag(R[A],R[B],h_min);  
-//         }
-//     }
-// }
-
-////////////////////////////////////
-// void Ball_group::zeroSaveVals()
-// {
-//     int size = attrs.num_particles*attrs.num_particles;
-//     for (int i = 0; i < size; ++i)
-//     {
-//         vdwForce[i] = {0,0,0};
-//         // elasticForce[i] = {0,0,0};
-//         // slideForce[i] = {0,0,0};
-//         // rollForce[i] = {0,0,0};
-//         // torqueForce[i] = {0,0,0};
-//     }
-//     // for (int i = 0; i < num_particles; ++i)
-//     // {
-//     //     // if (i < num_particles)
-//     //     // {
-//     //     // distB3[i] = 0.0;
-//     //     // }
-//     //     // slidDir[i] = {0,0,0};
-//     //     // rollDir[i] = {0,0,0};
-//     //     // inout[i] = 0.0;
-//     //     // slidB3[i] = {0,0,0};
-//     //     // rollB3[i] = {0,0,0};
-//     //     // // slidFric[i] = {0,0,0};
-//     //     // rollFric[i] = {0,0,0};
-//     // }
-// }
-////////////////////////////////////
-
 void Ball_group::calibrate_dt(int const Step, const double& customSpeed = -1.)
 {
     timestep_control::calibrate_dt(*this, Step, customSpeed);
 }
-
-// todo - make bigger balls favor the middle, or, smaller balls favor the outside.
-/// @brief Push balls apart until no overlaps
-void Ball_group::pushApart() const
-{
-    particle_initialization::pushApart(*this);
-}
-
 
 //This function could use some work
 //I believe it is supposed to calculate an approximate v_collapse so that
@@ -498,14 +366,6 @@ vec3 Ball_group::calc_momentum(const std::string& of = "") const
     return aggregate_properties::calc_momentum(*this, of);
 }
 
-// // offset cluster
-// void Ball_group::offset(const double& rad1, const double& rad2, const double& impactParam) const
-// {
-//     for (int Ball = 0; Ball < attrs.num_particles; Ball++) {
-//         pos[Ball].x += (rad1 + rad2) * cos(impactParam);
-//         pos[Ball].y += (rad1 + rad2) * sin(impactParam);
-//     }
-// }
 
 //impactParam is the normalized impact parameter
 void Ball_group::offset(
@@ -530,17 +390,6 @@ void Ball_group::offset(
     move(-shift);
 }
 
-//@brief gives the projectile an offset (making sure projectile and target will still collide)
-//@param local_coords is plane perpendicular to direction of projectile
-//@param projectile is projectile's position before offset is applied
-//@param projectile_vel is projectile's velocity
-//@returns the vector from the original particle position to the new position
-vec3 Ball_group::random_offset(
-    Ball_group &projectile,
-    Ball_group &target)
-{
-    return collision_setup::random_offset(projectile, target);
-}
 
 /// Approximate the radius of the ballGroup.
 [[nodiscard]] double Ball_group::getRadius(const vec3& center) const
@@ -548,11 +397,6 @@ vec3 Ball_group::random_offset(
     return aggregate_properties::getRadius(*this, center);
 }
 
-// Update Gravitational Potential Energy:
-void Ball_group::updatePE()
-{
-    potential_energy::updatePE(*this);
-}
 
 std::string Ball_group::get_data_info()
 {
@@ -621,127 +465,11 @@ mat3 Ball_group::calc_group_moi_local(const int& group_num)
     return aggregate_properties::calc_group_moi_local(*this, group_num);
 }
 
-//Not used anywhere at the moment
-Ball_group Ball_group::spawn_particles(const int count)
-{
-    // Load file data:
-    std::cerr << "Add Particle\n";
-
-    // Random particle to origin
-    Ball_group projectile(count,attrs.JKR);
-    if (attrs.JKR)
-    {
-        JKRpropertiesInit(attrs.material);
-        JKRreducedInit();
-    }
-    // Particle random position at twice radius of target:
-    // We want the farthest from origin since we are offsetting form origin. Not com.
-    const auto cluster_radius = 3;
-
-    const vec3 projectile_direction = rand_vec3(1).normalized();
-    projectile.pos[0] = projectile_direction * (cluster_radius + attrs.scaleBalls * 4);
-    projectile.w[0] = {0, 0, 0};
-    // Velocity toward origin:
-    projectile.vel[0] = -attrs.v_custom * projectile_direction;
-    projectile.R[0] = 1e-5;  // rand_between(1,3)*1e-5;
-    projectile.m[0] = attrs.density * 4. / 3. * pi * std::pow(projectile.R[0], 3);
-    projectile.moi[0] = calc_moi(projectile.R[0], projectile.m[0]);
-
-    const double3x3 local_coords = local_coordinates(to_double3(projectile_direction));
-    // to_vec3(local_coords.y).print();
-    // to_vec3(local_coords.z).print();
-    // projectile.pos[0].print();
-    for (int i = 1; i < projectile.attrs.num_particles - 3; i++) {
-        const auto rand_y = rand_between(-cluster_radius, cluster_radius);
-        const auto rand_z = rand_between(-cluster_radius, cluster_radius);
-        // projectile.pos[i] = projectile.pos[0] + perpendicular_shift(local_coords, rand_y, rand_z);
-        projectile.pos[i] = projectile.pos[0] + perpendicular_shift(local_coords, rand_y, rand_z);
-        // std::cout << rand_y << '\t' << to_vec3(local_coords.y * rand_y) <<'\t'<< projectile.pos[i] <<
-        // '\n';
-    }
-    projectile.pos[projectile.attrs.num_particles - 3] = projectile_direction * 2;
-    projectile.pos[projectile.attrs.num_particles - 2] = projectile_direction * 4;
-    projectile.pos[projectile.attrs.num_particles - 1] = projectile_direction * 6;
-
-    Ball_group new_group{projectile.attrs.num_particles + attrs.num_particles,attrs.JKR};
-    if (attrs.JKR)
-    {
-        JKRpropertiesInit(attrs.material);
-        JKRreducedInit();
-    }
-
-
-    new_group.merge_ball_group(*this);
-    new_group.merge_ball_group(projectile);
-
-    return new_group;
-}
-
-//@brief returns new position of particle after it is given random offset
-//@param local_coords is plane perpendicular to direction of projectile
-//@param projectile_pos is projectile's position before offset is applied
-//@param projectile_vel is projectile's velocity
-//@param projectile_rad is projectile's radius
-//@returns the vector from the original particle position to the new position
-
-//TODO:: Make this work with two aggregates instead of just a particle and aggregate
-// vec3 Ball_group::random_offset(
-//     const double3x3 local_coords,
-//     vec3 projectile_pos,
-//     vec3 projectile_vel,
-//     const double projectile_rad)
-// {
-//     const auto cluster_radius = getRadius(vec3(0, 0, 0));
-//     bool intersect = false;
-//     int count = 0;
-//     vec3 new_position = vec3(0,0,0);
-//     do {
-//         const auto rand_y = rand_between(-cluster_radius, cluster_radius);
-//         const auto rand_z = rand_between(-cluster_radius, cluster_radius);
-//         auto test_pos = projectile_pos + perpendicular_shift(local_coords, rand_y, rand_z);
-
-//         count++;
-//         for (size_t i = 0; i < attrs.num_particles; i++) {
-//             // Check that velocity intersects one of the spheres:
-//             if (line_sphere_intersect(test_pos, projectile_vel, pos[i], R[i] + projectile_rad)) {
-//                 new_position = test_pos;
-//                 intersect = true;
-//                 break;
-//             }
-//         }
-//     } while (!intersect);
-
-//     return projectile_pos-new_position;
-// }
-
-
-
 //This function should calculate the Potential energy of a group.
 //This Potential energy should not include elastic PE.
 double Ball_group::calc_noncontact_PE()
 {
     return potential_energy::calc_noncontact_PE(*this);
-}
-
-//This function should calculate the Potential enery between two groups.
-//This Potentail energy shouldn't include elastic PE.
-double Ball_group::calc_group_noncontact_PE(Ball_group &projectile,Ball_group &target)
-{
-    return collision_setup::calc_group_noncontact_PE(attrs, projectile, target);
-}
-
-//This function calculates v_custom to be the velocity 
-//of a collision where the kinetic energy  is eta times 
-//the potential energy.
-double Ball_group::calc_eta_velocity(const double eta, Ball_group& projectile, Ball_group& target)
-{
-    return collision_setup::calc_eta_velocity(attrs, eta, projectile, target);
-}
-
-
-double Ball_group::calc_max_bolt_velocity(double temp, double mass)
-{
-    return collision_setup::calc_max_bolt_velocity(temp, mass);
 }
 
 //make sure projectile file with this index exists and is in a state to use.
@@ -1035,19 +763,6 @@ void Ball_group::init_conditions()
     return aggregate_properties::getMmin(*this);
 }
 
-[[nodiscard]] double Ball_group::getMmax() const
-{
-    return aggregate_properties::getMmax(*this);
-}
-
-
-
-
-
-void Ball_group::parseSimData(std::string line)
-{
-    simulation_io::parseSimData(*this, line);
-}
 
 /// Get previous sim constants by filename.
 void Ball_group::loadConsts(const std::string& path, const std::string& filename)
@@ -1055,119 +770,11 @@ void Ball_group::loadConsts(const std::string& path, const std::string& filename
     simulation_io::loadConsts(*this, path, filename);
 }
 
-
-//This used to be [[nodiscard]] static std::string ... but wont compile outside the actual class definition
-/// Get last line of previous simData by filename.
-[[nodiscard]] std::string Ball_group::getLastLine(const std::string& path, const std::string& filename)
-{
-    return simulation_io::getLastLine(path, filename);
-}
-
-
 double Ball_group::getMass()
 {
     return aggregate_properties::getMass(*this);
 }
 
-//This function hasn't been used in a long time and needs to be updated to make sure it still works if you want to use it
-// void Ball_group::threeSizeSphere(const int nBalls)
-// {
-//     // Make nBalls of 3 sizes in CGS with ratios such that the mass is distributed evenly among the 3
-//     // sizes (less large nBalls than small nBalls).
-//     const int smalls = static_cast<int>(std::round(
-//         static_cast<double>(nBalls) * 27. /
-//         31.375));  // Just here for reference. Whatever nBalls are left will be smalls.
-//     const int mediums = static_cast<int>(std::round(static_cast<double>(nBalls) * 27. / (8 * 31.375)));
-//     const int larges = static_cast<int>(std::round(static_cast<double>(nBalls) * 1. / 31.375));
-
-
-//     for (int Ball = 0; Ball < larges; Ball++) {
-//         // Below comment maintains asteroid radius while increasing particle count.
-//         // std::pow(1. / (double)nBalls, 1. / 3.) * 3. * scaleBalls;
-
-//         R[Ball] = 3. * attrs.scaleBalls;
-//         m[Ball] = attrs.density * 4. / 3. * 3.14159 * std::pow(R[Ball], 3);
-//         moi[Ball] = .4 * m[Ball] * R[Ball] * R[Ball];
-//         w[Ball] = {0, 0, 0};
-//         pos[Ball] = rand_vec3(attrs.spaceRange);
-//     }
-
-//     for (int Ball = larges; Ball < (larges + mediums); Ball++) {
-//         R[Ball] = 2. * attrs.scaleBalls;  // std::pow(1. / (double)nBalls, 1. / 3.) * 2. * scaleBalls;
-//         m[Ball] = attrs.density * 4. / 3. * 3.14159 * std::pow(R[Ball], 3);
-//         moi[Ball] = .4 * m[Ball] * R[Ball] * R[Ball];
-//         w[Ball] = {0, 0, 0};
-//         pos[Ball] = rand_vec3(attrs.spaceRange);
-//     }
-//     for (int Ball = (larges + mediums); Ball < nBalls; Ball++) {
-//         R[Ball] = 1. * attrs.scaleBalls;  // std::pow(1. / (double)nBalls, 1. / 3.) * 1. * scaleBalls;
-//         m[Ball] = attrs.density * 4. / 3. * 3.14159 * std::pow(R[Ball], 3);
-//         moi[Ball] = .4 * m[Ball] * R[Ball] * R[Ball];
-//         w[Ball] = {0, 0, 0};
-//         pos[Ball] = rand_vec3(attrs.spaceRange);
-//     }
-
-//     attrs.m_total = 0;
-//     for (int i = 0; i < nBalls; i++)
-//     {
-//         attrs.m_total += m[i];
-//         std::cerr<<"Ball "<<i<<"\tmass is "<<m[i]<<"\t"<<"radius is "<<R[i]<<std::endl;
-//     }
-
-//     std::cerr << "Smalls: " << smalls << " Mediums: " << mediums << " Larges: " << larges << '\n';
-
-//     // Generate non-overlapping spherical particle field:
-//     int collisionDetected = 0;
-//     int oldCollisions = nBalls;
-
-//     for (int failed = 0; failed < attrs.attempts; failed++) {
-//         for (int A = 0; A < nBalls; A++) {
-//             for (int B = A + 1; B < nBalls; B++) {
-//                 // Check for Ball overlap.
-//                 const double dist = (pos[A] - pos[B]).norm();
-//                 const double sumRaRb = R[A] + R[B];
-//                 const double overlap = dist - sumRaRb;
-//                 if (overlap < 0) {
-//                     collisionDetected += 1;
-//                     // Move the other ball:
-//                     pos[B] = rand_vec3(attrs.spaceRange);
-//                 }
-//             }
-//         }
-//         if (collisionDetected < oldCollisions) {
-//             oldCollisions = collisionDetected;
-//             std::cerr << "Collisions: " << collisionDetected << "                        \r";
-//         }
-//         if (collisionDetected == 0) {
-//             std::cerr << "\nSuccess!\n";
-//             break;
-//         }
-//         if (failed == attrs.attempts - 1 ||
-//             collisionDetected >
-//                 static_cast<int>(
-//                     1.5 *
-//                     static_cast<double>(
-//                         nBalls)))  // Added the second part to speed up spatial constraint increase when
-//                                    // there are clearly too many collisions for the space to be feasible.
-//         {
-//             std::cerr << "Failed " << attrs.spaceRange << ". Increasing range " << attrs.spaceRangeIncrement
-//                       << "cm^3.\n";
-//             attrs.spaceRange += attrs.spaceRangeIncrement;
-//             failed = 0;
-//             for (int Ball = 0; Ball < nBalls; Ball++) {
-//                 pos[Ball] = rand_vec3(
-//                     attrs.spaceRange);  // Each time we fail and increase range, redistribute all balls randomly
-//                                   // so we don't end up with big balls near mid and small balls outside.
-//             }
-//         }
-//         collisionDetected = 0;
-//     }
-
-//     std::cerr << "Final spacerange: " << dToSci(attrs.spaceRange) << '\n';
-//     std::cerr << "m_total: " << dToSci(attrs.m_total) << '\n';
-//     std::cerr << "Initial Radius: " << dToSci(getRadius(getCOM())) << '\n';
-//     std::cerr << "Mass: " << dToSci(getMass()) << '\n';
-// }
 
 void Ball_group::generate_ball_field(const int nBalls)
 {
@@ -1201,20 +808,7 @@ void Ball_group::loadDatafromH5(std::string path,std::string file)
 }
 #endif
 
-// void Ball_group::distSizeSphere(const int nBalls)
-// {
-//     for (int Ball = 0; Ball < nBalls; Ball++) {
-//         R[Ball] = lognorm_dist(attrs.scaleBalls*std::exp(-5*std::pow(attrs.lnSigma,2)/2),attrs.lnSigma);
-//         m[Ball] = attrs.density * 4. / 3. * 3.14159 * std::pow(R[Ball], 3);
-//         moi[Ball] = .4 * m[Ball] * R[Ball] * R[Ball];
-//         w[Ball] = {0, 0, 0};
-//         pos[Ball] = rand_vec3(attrs.spaceRange);
-//     }
 
-//     attrs.m_total = getMass();
-
-//     placeBalls(nBalls);
-// }
 
 void Ball_group::sphereInit()
 {
@@ -1238,85 +832,6 @@ void Ball_group::setMass()
 {
     particle_initialization::setMass(*this);
 }
-
-//Gives the projectile and target a velocity based on v_custom such that they collide
-//at a speed of v_custom but the velocity of the center of mass is zero. The direction
-//of the velocities is both down the x-axis at eachother. Also positions
-//the projectile such that any offsets are taken into account and the projectile is 
-//placed down the x-axis a bit. FOR JKR SIMULATIONS
-// void Ball_group::pos_and_vel_for_collision_JKR(Ball_group &projectile)
-// {
-//     pos_and_vel_for_collision_JKR(projectile,*this);
-// }
-// void Ball_group::pos_and_vel_for_collision_JKR(Ball_group &projectile,Ball_group &target)
-// {
-
-//     target.attrs.initial_radius = target.getRadius(target.getCOM());
-
-//     // Collision velocity calculation:
-//     // Make it so collision velocity is v_custom and 
-//     // the velocity of the center of mass is zero
-//     const double mSmall = projectile.attrs.m_total;
-//     const double mBig = target.attrs.m_total;
-//     const double mTot = mBig + mSmall;
-//     // const double vSmall = -sqrt(2 * KEfactor * fabs(PEsys) * (mBig / (mSmall * mTot))); // Negative
-//     // because small offsets right.
-//     const double vBig = std::fabs(attrs.v_custom)*(mSmall)/(mTot);     //-(mSmall / mBig) * vSmall;  // Negative to oppose projectile.
-//     const double vSmall = std::fabs(vBig-attrs.v_custom);  
-//     // const double vBig = 0; // Dymorphous override.
-
-//     if (std::isnan(vSmall) || std::isnan(vBig)) {
-//         MPIsafe_print(std::cerr,"A VELOCITY WAS NAN!!!!!!!!!!!!!!!!!!!!!!\n\n");
-//         MPIsafe_exit(EXIT_FAILURE);
-//     }
-
-//     vec3 projectile_direction;
-//     if (attrs.typeSim == BCCA || attrs.typeSim == BPCA || attrs.typeSim == BAPA)
-//     {
-//         projectile_direction = rand_unit_vec3();
-//         // projectile_direction = vec3(-1,0,0);
-//     }
-//     else
-//     {
-//         projectile_direction = vec3(-1,0,0);
-//     }
-
-//     MPIsafe_print(std::cerr,"Projectile direction: ("+dToSci(projectile_direction.x)+','+dToSci(projectile_direction.y)+','+dToSci(projectile_direction.z)+")\n");
-
-//     projectile.kick(vSmall*projectile_direction);
-//     target.kick(vBig*(-projectile_direction));
-
-
-//     if (attrs.impactParameter < 0.0)
-//     {
-//         //move the projectile so it is barely not touching the target        
-//         projectile.move((projectile.attrs.initial_radius + target.attrs.initial_radius)*(-projectile_direction));
-
-//         //give the projectile a random offset such that they still collide
-//         vec3 offset = random_offset(projectile, target);
-        
-//         MPIsafe_print(std::cerr,"Applying random offset of "+vToSci(offset)+" cm.\n");
-
-//     }
-//     else
-//     {
-//         // TODO::MAke this work in any direction, not just xy plane  
-//         MPIsafe_print(std::cerr,"ERROR::if you made it here, you need to finish this code before this can run.\n");
-//         MPIsafe_exit(-1);
-//         // projectile.move((projectile.attrs.initial_radius + target.attrs.initial_radius)*projectile_direction);
-//         projectile.offset(
-//             projectile.attrs.initial_radius + projectile.getRmax(), target.attrs.initial_radius + target.getRmax(), attrs.impactParameter);
-//         MPIsafe_print(std::cerr,"Applying impact parameter of "+std::to_string(attrs.impactParameter)+" cm.\n");
-//             // //Next line was the original
-//             // projectile.attrs.initial_radius, target.attrs.initial_radius + target.getRmax() * 2, attrs.impactParameter);
-//             // (projectile.attrs.initial_radius + target.attrs.initial_radius)*3, 0.0, attrs.impactParameter);
-//     }
-
-//     //Now we can move the aggregates apart a little bit if they are touching
-//     //If they are touching, move the projectile in projectile_direction
-//     moveApart(projectile_direction,projectile,target);
-
-// }
 
 //Gives the projectile and target a velocity based on v_custom such that they collide
 //at a speed of v_custom but the velocity of the center of mass is zero. The direction
@@ -1389,6 +904,7 @@ int Ball_group::check_restart(std::string folder,bool relax/*=false*/)
 //with a known slope and intercept, givin N, the number of particles, what is the 
 //optimum number of threads. The function then chooses the power of 2 that is closest
 //to this optimum
+// this function itself is active and returns attrs.MAXOMPthreads.
 int Ball_group::get_num_threads()
 {
     // int N = attrs.num_particles;
@@ -1427,175 +943,6 @@ int Ball_group::get_num_threads()
     // }
     return threads;
 }
-
-
-
-
-
-//Returns the path + filename of the specified index
-//If index < 0 (default is -1) then it will return the largest (completed) index
-// std::string Ball_group::find_whole_file_name(std::string path, const int index)
-// {
-//     std::string file;
-//     std::string largest_file_name;
-//     std::string second_largest_file_name;
-//     std::string simDatacsv = "simData.csv";
-//     std::string datah5 = "data.h5";
-
-//     // TODO::: write this function so we actually know if its csv or h5
-//     std::string dataType = data_type_from_input(path);
-//     int csv = -1;
-//     if (dataType == "csv")
-//     {
-//         csv = 1;
-//     }
-//     else if (dataType == "h5" || dataType == "hdf5")
-//     {
-//         csv = 0;
-//     }
-//     else
-//     {
-//         std::string test_file = path+std::to_string(index);
-//         if (fs::exists(test_file+"_simData.csv"))
-//         {
-//             return test_file + "_simData.csv";
-//         }
-//         else if (fs::exists(test_file+"_data.h5"))
-//         {
-//             return test_file + "_data.h5";
-//         }
-//         else if (fs::exists(test_file+"_data.hdf5"))
-//         {
-//             return test_file + "_data.hdf5";
-//         }
-//         else
-//         {
-//             MPIsafe_print(std::cerr,"ERROR in find_whole_file_name: dataType '"+dataType+"' not recognized.");
-//             MPIsafe_exit(-1);
-//         }
-//     }
-
-//     int largest_file_index = -1;
-//     int second_largest_file_index = -1;
-//     int file_index=0;
-//     for (const auto & entry : fs::directory_iterator(path))
-//     {
-//         file = entry.path();
-//         size_t pos = file.find_last_of("/");
-//         file = file.erase(0,pos+1);
-
-//         //Is the data in csv format?
-//         //If so, find largest and second largest file index
-//         // if (file.size() > simDatacsv.size() && csv)
-//         if (file.size() > simDatacsv.size() && file.substr(file.size()-simDatacsv.size(),file.size()) == simDatacsv)
-//         {
-//             // file_count++;
-//             size_t _pos = file.find_first_of("_");
-//             size_t _secpos = file.substr(_pos+1,file.size()).find_first_of("_");
-//             _secpos += _pos+1; //add 1 to account for _pos+1 in substr above
-//             file_index = stoi(file.substr(0,file.find_first_of("_")));
-//             if (file[_pos+1] == 'R')
-//             {
-//                 file_index = 0;
-//             }
-//             if (file_index > largest_file_index)
-//             {
-//                 second_largest_file_index = largest_file_index;
-//                 second_largest_file_name = largest_file_name;
-//                 largest_file_index = file_index;
-//                 largest_file_name = file;
-//             }
-//             else if (file_index > second_largest_file_index)
-//             {
-//                 second_largest_file_name = file;
-//                 second_largest_file_index = file_index;
-//             }
-
-
-
-//         }
-//         // else if (file.size() > datah5.size() && not csv)
-//         else if (file.size() > datah5.size() && file.substr(file.size()-datah5.size(),file.size()) == datah5)
-//         {
-//             size_t _pos = file.find_first_of("_");
-//             file_index = stoi(file.substr(0,file.find_first_of("_")));
-//             if (file_index > largest_file_index)
-//             {
-//                 largest_file_index = file_index;
-//                 largest_file_name = file;
-//             }
-//         }
-//     }
-
-
-
-//     //if index is greater than zero we know if its csv or h5 so just return here
-//     if (index >= 0)
-//     {
-//         if (csv == 1)
-//         {
-//             return std::to_string(index) + "_" + simDatacsv;
-//         }
-//         else
-//         {
-//             return std::to_string(index) + "_" + datah5;
-//         }
-//     }
-
-
-//     //TODO: check if {index}_checkpoint.txt exists don't delete, that sim is complete
-//     bool checkpoint_exists = fs::exists(path+std::to_string(largest_file_index)+"_checkpoint.txt");
-//     //If this is all true then we need to delete the whole partial file and just use the previous finished one. 
-//     if (csv == 1 && index < 0 && second_largest_file_index > 0 && !checkpoint_exists) 
-//     {
-//         if (getRank() == 0)
-//         {
-//             std::string file1 = path + largest_file_name;
-//             std::string file2 = path + largest_file_name.substr(0,largest_file_name.size()-simDatacsv.size()) + "constants.csv";
-//             std::string file3 = path + largest_file_name.substr(0,largest_file_name.size()-simDatacsv.size()) + "energy.csv";
-//             // std::string file4 = path + largest_file_name.substr(0,largest_file_name.size()-simDatacsv.size()) + "checkpoint.txt";
-
-//             std::string message("Removing the following files: \n"
-//                                 +'\t'+file1+'\n'
-//                                 +'\t'+file2+'\n'
-//                                 +'\t'+file3+'\n');
-//                                 // +'\t'+file4+'\n');
-//             MPIsafe_print(std::cerr,message);
-
-//             int status1 = remove(file1.c_str());
-//             int status2 = remove(file2.c_str());
-//             int status3 = remove(file3.c_str());
-//             // int status4 = remove(file4.c_str());
-
-
-//             if (status1 != 0)
-//             {
-//                 MPIsafe_print(std::cerr,"File1: '"+file1+"' could not be removed, now exiting with failure.\n");
-//                 MPIsafe_exit(EXIT_FAILURE);
-//             }
-//             else if (status2 != 0)
-//             {
-//                 MPIsafe_print(std::cerr,"File2: '"+file2+"' could not be removed, now exiting with failure.\n");
-//                 MPIsafe_exit(EXIT_FAILURE);
-//             }
-//             else if (status3 != 0)
-//             {
-//                 MPIsafe_print(std::cerr,"File3: '"+file3+"' could not be removed, now exiting with failure.\n");
-//                 MPIsafe_exit(EXIT_FAILURE);
-//             }
-//             // else if (status4 != 0)
-//             // {
-//             //     MPIsafe_print(std::cerr,"File4: '"+file4+"' could not be removed, now exiting with failure.\n");
-//             //     MPIsafe_exit(EXIT_FAILURE);
-//             // }
-//         }
-//         MPIsafe_barrier();
-//         largest_file_name = second_largest_file_name;
-//     }
-//     elseif (csv == 0 && index < 0 && second_largest_file_index > 0 && !checkpoint_exists)
-
-//     return largest_file_name;
-// }
 
 //This function sets rigid.pos and rigid.offset_body for each group
 //based on the current positions of each monomer (and what group 
@@ -1652,13 +999,6 @@ void Ball_group::full_step_updates(const int write_step, const int world_rank)
 
 
 #ifndef GPU_ENABLE
-void Ball_group::sim_one_step(int step,bool write_step)
-{
-    simulation_runner::step(*this, step, write_step);
-}  // one Step end
-#endif 
-
-#ifndef GPU_ENABLE
 void Ball_group::sim_one_step_JKR(int step,bool write_step)
 {
     int world_rank = getRank();
@@ -1684,7 +1024,6 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
         q[Ball].exponential_integrate(w_body,attrs.dt);
 
         
-
         // Reinitialize acceleration to be recalculated:
         acc[Ball] = {0, 0, 0};
 
@@ -2086,7 +1425,7 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
 #endif 
 
 
-//WELD IS NOT IN GPU VERSION YET
+//WELD IS NOT IN GPU VERSION YET. THIS NEEDS TO BE MOVED TO simulation_runner WHEN IT IS.
 #ifdef GPU_ENABLE
 void Ball_group::sim_one_step(int step,bool write_step)
 {
@@ -2738,16 +2077,4 @@ bool Ball_group::isAggregation()
 bool get_JKR(const std::string folder)
 {
     return simulation_config::get_JKR(folder);
-}
-
-
-//Checks if any of projectil's balls are overlapping any target balls
-bool is_touching(Ball_group &projectile,Ball_group &target)
-{
-    return collision_setup::is_touching(projectile, target);
-}
-
-void moveApart(const vec3 &projectile_direction,Ball_group &projectile,Ball_group &target)
-{
-    collision_setup::moveApart(projectile_direction, projectile, target);
 }

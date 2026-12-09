@@ -3,61 +3,6 @@
 #include "ball_group.hpp"
 #include <cmath>
 
-void potential_energy::updatePE(Ball_group& state)
-{
-    state.PE = 0;
-
-    if (state.attrs.num_particles > 1)  // Code below only necessary for effects between balls.
-    {
-        for (int A = 1; A < state.attrs.num_particles; A++) {
-            for (int B = 0; B < A; B++) {
-                const double sumRaRb = state.R[A] + state.R[B];
-                const double dist = (state.pos[A] - state.pos[B]).norm();
-                const double overlap = sumRaRb - dist;
-                double h = std::fabs(overlap);
-
-                // Check for collision between Ball and otherBall.
-                if (overlap > 0) {
-                    h = state.attrs.h_min;
-
-
-                    //Elastic PE
-                    state.PE += state.attrs.kin * ((sumRaRb - dist) * .5) * ((sumRaRb - dist) * .5);
-
-
-                    // Van Der Waals PE:
-                    const double diffRaRb = state.R[A] - state.R[B];
-                    const double z = sumRaRb + h;
-                    const double two_RaRb = 2 * state.R[A] * state.R[B];
-                    const double denom_sum = z * z - (sumRaRb * sumRaRb);
-                    const double denom_diff = z * z - (diffRaRb * diffRaRb);
-                    const double U_vdw =
-                        -state.attrs.Ha / 6 *
-                        (two_RaRb / denom_sum + two_RaRb / denom_diff +
-                        log(denom_sum / denom_diff));
-                    state.PE += U_vdw;
-
-                } else {
-
-                    const double diffRaRb = state.R[A] - state.R[B];
-                    const double z = sumRaRb + h;
-                    const double two_RaRb = 2 * state.R[A] * state.R[B];
-                    const double denom_sum = z * z - (sumRaRb * sumRaRb);
-                    const double denom_diff = z * z - (diffRaRb * diffRaRb);
-                    const double U_vdw =
-                        -state.attrs.Ha / 6 *
-                        (two_RaRb / denom_sum + two_RaRb / denom_diff + log(denom_sum / denom_diff));
-                    state.PE += U_vdw;  // Van Der Waals TURN ON FOR REAL SIM
-                }
-                //Gravitational PE
-                // PE += -attrs.G * m[A] * m[B] / dist;
-            }
-        }
-    } else  // For the case of just one ball:
-    {
-        state.PE = 0;
-    }
-}
 
 double potential_energy::calc_noncontact_PE(Ball_group& state)
 {

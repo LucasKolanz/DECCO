@@ -260,10 +260,6 @@ $(OBJDIR)/aggregate_metadata_test: ../VerificationTesting/test_aggregate_metadat
 check-aggregate-metadata: $(OBJDIR)/aggregate_metadata_test
 	./$(OBJDIR)/aggregate_metadata_test
 
-.PHONY: check-overlap-removal
-$(OBJDIR)/overlap_removal_test: ../VerificationTesting/test_overlap_removal.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
-
 check-overlap-removal: $(OBJDIR)/overlap_removal_test
 	./$(OBJDIR)/overlap_removal_test
 
