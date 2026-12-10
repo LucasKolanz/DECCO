@@ -267,7 +267,10 @@ Ball_group aggregate_growth::append_projectile(Ball_group& target, const simType
     }
 
     //The next line is important because the previous line overwrites the value of num_particles set in the Ball_group constructor
+    const int new_num_pairs = new_group.attrs.num_pairs;
     new_group.attrs = target.attrs;
+    new_group.attrs.num_pairs = new_num_pairs;
+    new_group.attrs.num_particles_added = new_num_particles;
     new_group.attrs.num_groups = new_num_groups;
     new_group.attrs.num_particles = new_num_particles;
 

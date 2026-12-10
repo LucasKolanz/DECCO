@@ -109,7 +109,7 @@ struct Ball_group_attributes
 
     int seed = -1;
     int output_width = -1;
-    distributions radiiDistribution;
+    distributions radiiDistribution = constant;
     simType typeSim = BPCA; //Default to BPCA for now
     double lnSigma = 0.2; //sigma for log normal distribution 
 
@@ -198,7 +198,7 @@ struct Ball_group_attributes
     bool JKR = false;
     double critRollingDisp = -1.0;
     double critSlidingDisp = -1.0;
-    materials material;
+    materials material = amorphousCarbon;
 
 
     // Overload the assignment operator
@@ -213,6 +213,7 @@ struct Ball_group_attributes
             targetName = other.targetName;
             output_prefix = other.output_prefix;
             random_folder_template = other.random_folder_template;
+            filetype = other.filetype;
 
             radiiFraction = other.radiiFraction;
             debug = other.debug;
@@ -306,7 +307,6 @@ struct Ball_group_attributes
             dynamicTime = other.dynamicTime;
 
             data_type = other.data_type;
-            filetype = other.filetype;
             num_writes = other.num_writes;
             isConnectedFails = other.isConnectedFails;
             maxConnectedFails = other.maxConnectedFails;
@@ -345,6 +345,8 @@ public:
 
 
     //////////////////////////////////
+    // Host arrays below are exclusively owned by this Ball_group.
+    // Raw pointers remain public for existing kernels; do not rebind/share ownership.
     //The following attributes are the physical characteristics of all balls contained in Ball_group
     vec3 mom = {0, 0, 0};
     vec3 ang_mom = {
@@ -417,6 +419,7 @@ public:
 
     //////////////////////////////////
 
+    // Exclusively owned output writer. Copies detach it; moves transfer it.
     //The DECCOData class takes care of reading and writing data in whatever format is specified in the input file 
     DECCOData* data = nullptr;
     
@@ -431,8 +434,15 @@ public:
     // explicit Ball_group(const std::string& path, const std::string& filename, int start_file_index);
     explicit Ball_group(std::string& path,const int index=-1);
     // explicit Ball_group(const std::string& path,const std::string& projectileName,const std::string& targetName,const double& customVel);
+    /// Copy physical/configuration state into independent host arrays.
+    /// Copies start without an output writer or pending output buffers.
     Ball_group(const Ball_group& rhs);
     Ball_group& operator=(const Ball_group& rhs);
+    /// Transfer host storage, output writer, and pending buffers; empty the source.
+    /// Device mappings are not transferable; use outside GPU execution.
+    Ball_group(Ball_group&& rhs);
+    Ball_group& operator=(Ball_group&& rhs);
+    ~Ball_group();
 
     //Functions directly related to changing the state of a Ball_group
     void wspin(const int g, const vec3& angvel) const;
@@ -506,6 +516,7 @@ public:
     void parse_input_file(std::string location);
     Ball_group add_projectile(const simType);
     void merge_ball_group(const Ball_group& src,const bool includeRadius=true);
+    /// Release host storage; safe repeatedly and before destruction. Retains configuration.
     void freeMemory();
     int check_restart(std::string folder,bool restart=false);
     #ifdef HDF5_ENABLE
@@ -546,6 +557,8 @@ public:
 
 
 private:
+    void release_host_storage() noexcept;
+    void reset_storage_counts() noexcept;
 
 };
 
