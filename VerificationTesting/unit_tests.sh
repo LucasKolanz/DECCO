@@ -7,6 +7,7 @@ project_dir="$(cd -- "$script_dir/.." && pwd)"
 python="${PYTHON:-python3}"
 
 cpp_tests=(
+    check-data-io
     check-ball-group-storage
     check-config-io
     check-rigid-body
