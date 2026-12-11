@@ -6,8 +6,8 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 project_dir="$(cd -- "$script_dir/.." && pwd)"
 python="${PYTHON:-python3}"
 
-cpp_tests=(
-    check-data-io
+data_tests=(check-data-io)
+collider_tests=(
     check-ball-group-storage
     check-config-io
     check-rigid-body
@@ -32,13 +32,33 @@ cpp_tests=(
     check-timestep-control
 )
 
-printf '\nRunning C++ unit/regression tests...\n'
-make -C "$project_dir/Collider" "${cpp_tests[@]}"
+usage() {
+    printf 'Usage: bash %s [all|collider|data|python]\n' "${0##*/}"
+}
 
-printf '\nRunning Python unit tests...\n'
-"$python" -m unittest discover -s "$script_dir" -p 'test_*.py' -v
+if (( $# > 1 )); then
+    usage >&2
+    exit 2
+fi
 
-printf '\nAll installed unit tests passed.\n'
+suite="${1:-all}"
+case "${suite,,}" in
+    all) cpp_tests=("${data_tests[@]}" "${collider_tests[@]}") ;;
+    collider|collider/) cpp_tests=("${collider_tests[@]}") ;;
+    data|data/) cpp_tests=("${data_tests[@]}") ;;
+    python) cpp_tests=() ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+esac
 
+if (( ${#cpp_tests[@]} )); then
+    printf '\nRunning C++ unit/regression tests (%s)...\n' "$suite"
+    make -C "$project_dir/Collider" "${cpp_tests[@]}"
+fi
 
+if [[ ${suite,,} == all || ${suite,,} == python ]]; then
+    printf '\nRunning Python unit tests...\n'
+    "$python" -m unittest discover -s "$script_dir" -p 'test_*.py' -v
+fi
 
+printf '\nSelected unit tests passed (%s).\n' "$suite"

@@ -294,7 +294,7 @@ check-ball-group-storage: $(OBJDIR)/ball_group_storage_test
 	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; ./$(OBJDIR)/ball_group_storage_test "$$tmp"
 
 .PHONY: check-data-io
-$(OBJDIR)/data_io_test: ../VerificationTesting/test_data_io.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)
+$(OBJDIR)/data_io_test: ../VerificationTesting/test_data_io.cpp ../data/data_io.hpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
 
 check-data-io: $(OBJDIR)/data_io_test

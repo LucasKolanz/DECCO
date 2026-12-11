@@ -5,6 +5,91 @@
 #include <vector>
 #include "../data/DECCOData.hpp"
 
+#include "../data/data_io.hpp"
+
+namespace contract {
+using namespace decco::io;
+
+// Exercise the shared rules without depending on a file adapter.
+struct MemoryReader : Reader {
+    Layout info;
+    Constants constants;
+    std::vector<Frame> frames;
+    explicit MemoryReader(Layout layout) : info(layout) {}
+    Layout layout() const override { return info; }
+    std::size_t frame_count() const override { return frames.size(); }
+    Constants load_constants() const override { return constants; }
+    Frame load_frame(std::size_t i) const override { return frames.at(i); }
+};
+
+struct MemoryWriter : Writer {
+    MemoryReader& output;
+    explicit MemoryWriter(MemoryReader& r) : Writer(r.info), output(r) {}
+    MemoryWriter(MemoryReader& r, Step step) : Writer(r.info, step), output(r) {}
+    void store_constants(const Constants& rows) override { output.constants = rows; }
+    void store_frame(const Frame& frame) override { output.frames.push_back(frame); }
+    void flush() override {}
+};
+
+template<class Error, class Action>
+void rejects(Action action)
+{
+    try { action(); }
+    catch (const Error&) { return; }
+    assert(false && "Expected exception");
+}
+
+void check(Format format)
+{
+    MemoryReader reader({format, Schema::v2, 2});
+    MemoryWriter writer(reader);
+    Constants constants{{0,1,2,3}, {1,4,5,6}};
+    Frame frame{0, 0.0, {{0,3,{1,2,3},{4,5,6},{7,8,9}},
+                         {1,4,{},{},{}}}, Energy{1,2,3,4,5}};
+    rejects<std::out_of_range>([&]{ reader.read_last_frame(); });
+    rejects<std::logic_error>([&]{ writer.append_frame(frame); });
+    rejects<std::invalid_argument>([&]{ writer.write_constants({constants[0]}); });
+    writer.write_constants(constants);
+    rejects<std::logic_error>([&]{ writer.write_constants(constants); });
+    assert(reader.read_constants()[1].mass == 5);
+    writer.append_frame(frame);
+    rejects<std::invalid_argument>([&]{ writer.append_frame(frame); });
+    frame.step.reset();
+    rejects<std::invalid_argument>([&]{ writer.append_frame(frame); });
+    frame.step = Step{1} << 34;
+    frame.time.reset();
+    rejects<std::invalid_argument>([&]{ writer.append_frame(frame); });
+    frame.time = 0.125;
+    frame.particles[1].particle_id = 0;
+    rejects<std::invalid_argument>([&]{ writer.append_frame(frame); });
+    frame.particles[1].particle_id = 1;
+    writer.append_frame(frame);
+    writer.flush();
+    assert(reader.frame_count() == 2);
+    assert(reader.read_frame(0).step == 0);
+    assert(reader.read_frame(1).step == frame.step);
+    assert(reader.read_last_frame().energy->total == 3);
+    rejects<std::out_of_range>([&]{ reader.read_frame(2); });
+    MemoryWriter resumed(reader, *frame.step);
+    rejects<std::invalid_argument>([&]{ resumed.append_frame(frame); });
+    ++*frame.step;
+    frame.time = 0.25;
+    resumed.append_frame(frame);
+    assert(reader.read_last_frame().step == frame.step);
+
+    MemoryReader legacy({format, Schema::legacy, 2});
+    MemoryWriter old(legacy);
+    old.write_constants(constants);
+    frame.step.reset();
+    frame.time.reset();
+    frame.energy.reset();
+    old.append_frame(frame);
+    assert(!legacy.read_last_frame().step);
+    legacy.frames.back().particles.pop_back();
+    rejects<std::invalid_argument>([&]{ legacy.read_last_frame(); });
+}
+} // namespace contract
+
 namespace {
 using Row = std::vector<double>;
 
@@ -93,9 +178,11 @@ int main(int argc, char** argv)
 {
     assert(argc == 2);
     const std::string dir = std::string(argv[1]) + "/";
+    contract::check(decco::io::Format::csv);
     csv(dir);
     std::cout << "Legacy CSV and discovery checks passed\n";
 #ifdef HDF5_ENABLE
+    contract::check(decco::io::Format::hdf5);
     hdf5(dir + "1_data.h5", 2);
     hdf5(dir + "1_RELAXdata.h5", -1);
     std::cout << "Fixed and extensible HDF5 checks passed\n";
