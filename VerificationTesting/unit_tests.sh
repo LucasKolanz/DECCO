@@ -6,7 +6,7 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 project_dir="$(cd -- "$script_dir/.." && pwd)"
 python="${PYTHON:-python3}"
 
-data_tests=(check-data-io)
+data_tests=(check-data-io check-restart)
 collider_tests=(
     check-rng-state
     check-ball-group-storage

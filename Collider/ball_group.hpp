@@ -89,7 +89,7 @@ struct Ball_group_attributes
     int MAXMPInodes = 1;
     int MPInodes = 1;
     int start_index = 0;
-    int start_step = 1;
+    unsigned long long start_step = 1;
     int relax_index = 0;
 
     unsigned long long skip=-1;  // Steps thrown away before recording a step to the buffer. 500*.04 is every 20 seconds in sim.

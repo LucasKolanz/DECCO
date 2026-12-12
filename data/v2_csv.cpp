@@ -1,3 +1,4 @@
+#include "resume.hpp"
 #include "v2_csv.hpp"
 #include <type_traits>
 #include <cstdio>
@@ -89,6 +90,22 @@ public:
             if (fs::exists(name)) throw std::runtime_error("Output already exists: " + name);
     }
 
+    std::string output_path() const override { return paths.trajectory; }
+
+    CsvWriter(const std::string& path, std::size_t n, const Boundary& b)
+        : Writer({Format::csv, Schema::v2, n}, b.step, b.frames), paths(path)
+    {
+        auto reopen = [](std::ofstream& out, const std::string& name, std::uintmax_t size) {
+            out.exceptions(std::ios::failbit | std::ios::badbit);
+            out.imbue(std::locale::classic());
+            fs::resize_file(name, size);
+            out.open(name, std::ios::app);
+            out << std::setprecision(std::numeric_limits<double>::max_digits10);
+        };
+        reopen(trajectory, paths.trajectory, b.trajectory_bytes);
+        reopen(energy, paths.energy, b.energy_bytes);
+    }
+
     void flush() override
     {
         if (trajectory.is_open()) trajectory.flush();
@@ -103,6 +120,7 @@ class Input {
     std::ifstream file;
     std::size_t number = 0;
     std::istringstream fields;
+    std::uintmax_t limit;
 
     template<class T> void field(T& value)
     {
@@ -119,8 +137,8 @@ class Input {
     }
 
 public:
-    Input(const std::string& name, const char* header)
-        : path(name), file(path, std::ios::binary)
+    Input(const std::string& name, const char* header, std::uintmax_t end = 0)
+        : path(name), file(path, std::ios::binary), limit(end)
     {
         fields.imbue(std::locale::classic());
         fields >> std::noskipws;
@@ -134,6 +152,11 @@ public:
 
     bool next()
     {
+        if (limit) {
+            const std::streamoff here = file.tellg();
+            if (here < 0 || std::uintmax_t(here) > limit) fail("Invalid saved byte offset");
+            if (std::uintmax_t(here) == limit) return false;
+        }
         ++number;
         if (std::getline(file, line)) {
             if (!line.empty() && line.back() == '\r') line.pop_back();
@@ -186,9 +209,9 @@ class CsvReader final : public Reader {
     Constants constants;
     std::vector<Save> saves;
 
-    void index_trajectory()
+    void index_trajectory(std::uintmax_t limit)
     {
-        Input input(paths.trajectory, trajectory_header);
+        Input input(paths.trajectory, trajectory_header, limit);
         while (true) {
             Save save{};
             save.offset = input.position();
@@ -207,10 +230,10 @@ class CsvReader final : public Reader {
         }
     }
 
-    void load_energy()
+    void load_energy(std::uintmax_t limit)
     {
         if (!fs::exists(paths.energy)) return;
-        Input input(paths.energy, energy_header);
+        Input input(paths.energy, energy_header, limit);
         std::size_t i = 0;
         while (input.next()) {
             Step step;
@@ -245,7 +268,7 @@ class CsvReader final : public Reader {
     }
 
 public:
-    explicit CsvReader(const std::string& path) : paths(path)
+    explicit CsvReader(const std::string& path, Boundary b = {}) : paths(path)
     {
         Input input(paths.particles, particles_header);
         while (input.next()) {
@@ -255,14 +278,27 @@ public:
             constants.push_back(c);
         }
         if (constants.empty()) input.fail("Empty particle table");
-        index_trajectory();
-        load_energy();
+        index_trajectory(b.trajectory_bytes);
+        load_energy(b.energy_bytes);
     }
 
     Layout layout() const override { return {Format::csv, Schema::v2, constants.size()}; }
     std::size_t frame_count() const override { return saves.size(); }
 };
 } // namespace
+
+std::unique_ptr<Writer> resume_csv(const std::string& path, const Boundary& b,
+                                   const Constants& constants, const Frame& frame)
+{
+    Paths paths(path);
+    if (!b.trajectory_bytes || !b.energy_bytes ||
+        fs::file_size(path) < b.trajectory_bytes || fs::file_size(paths.energy) < b.energy_bytes)
+        throw std::runtime_error("Missing committed CSV data");
+    CsvReader reader(path, b);
+    if (reader.frame_count() != b.frames) throw std::runtime_error("CSV frame count mismatch");
+    verify_boundary(reader, b, constants, frame);
+    return std::make_unique<CsvWriter>(path, constants.size(), b);
+}
 
 std::unique_ptr<Reader> open_v2_csv(const std::string& path)
 {

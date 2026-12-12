@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <string>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -112,6 +113,9 @@ public:
     Writer& operator=(const Writer&) = delete;
     Layout layout() const { return layout_; }
 
+    std::size_t frames_written() const { return frames_; }
+    virtual std::string output_path() const { return {}; }
+
     void write_constants(const Constants& rows)
     {
         if (initialized_) throw std::logic_error("Constants already written");
@@ -127,6 +131,7 @@ public:
         if (last_step_ && frame.step && *frame.step <= *last_step_)
             throw std::invalid_argument("Saved steps must increase");
         store_frame(frame);
+        ++frames_;
         if (frame.step) last_step_ = frame.step;
     }
 
@@ -136,8 +141,8 @@ public:
 protected:
     explicit Writer(Layout layout) : layout_(layout) {}
     // For reopening a file after validating its constants and last complete save.
-    Writer(Layout layout, Step completed_step)
-        : layout_(layout), initialized_(true), last_step_(completed_step) {}
+    Writer(Layout layout, Step completed_step, std::size_t frames = 0)
+        : layout_(layout), initialized_(true), last_step_(completed_step), frames_(frames) {}
 
 private:
     virtual void store_constants(const Constants&) = 0;
@@ -145,6 +150,7 @@ private:
     Layout layout_;
     bool initialized_ = false;
     std::optional<Step> last_step_;
+    std::size_t frames_ = 0;
 };
 
 } // namespace decco::io

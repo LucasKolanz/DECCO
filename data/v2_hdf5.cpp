@@ -1,4 +1,5 @@
 #ifdef HDF5_ENABLE
+#include "resume.hpp"
 #include "v2_hdf5.hpp"
 #include <H5Cpp.h>
 #include <algorithm>
@@ -119,8 +120,8 @@ public:
         setup(true);
     }
 
-    explicit Tables(const std::string& path)
-        : file(path, H5F_ACC_RDONLY), capacity(0)
+    explicit Tables(const std::string& path, bool writable = false, std::size_t prefix = 0)
+        : file(path, writable ? H5F_ACC_RDWR : H5F_ACC_RDONLY), capacity(0)
     {
         require(read_scalar(file, "/schema_version") == 2, "Expected DECCO HDF5 v2");
         auto particles = read_scalar(file, "/particle_count");
@@ -128,8 +129,14 @@ public:
         n = particles;
         auto saved = read_scalar(file, "/frame_count");
         require(saved <= std::numeric_limits<std::size_t>::max(), "Invalid frame count");
-        count = saved;
+        require(prefix <= saved, "HDF5 output predates checkpoint");
+        count = prefix ? prefix : saved;
         setup(false);
+        if (writable) {
+            hsize_t size, limit;
+            datasets.at("/trajectory/step").getSpace().getSimpleExtentDims(&size, &limit);
+            if (limit != H5S_UNLIMITED) capacity = size;
+        }
     }
 
     const H5::DataSet& operator[](const char* name) const { return datasets.at(name); }
@@ -226,6 +233,15 @@ class HdfWriter final : public Writer {
 public:
     HdfWriter(const std::string& path, std::size_t n, std::size_t cap)
         : Writer({Format::hdf5, Schema::v2, n}), tables(path, n, cap) {}
+    HdfWriter(const std::string& path, std::size_t n, const Boundary& b)
+        : Writer({Format::hdf5, Schema::v2, n}, b.step, b.frames), tables(path, true, b.frames)
+    {
+        tables.count = b.frames;
+        const Step committed = b.frames;
+        tables.file.openDataSet("/frame_count").write(&committed, Type::NATIVE_UINT64);
+        flush();
+    }
+    std::string output_path() const override { return tables.file.getFileName(); }
     void flush() override { tables.file.flush(H5F_SCOPE_GLOBAL); }
 };
 
@@ -267,7 +283,7 @@ class HdfReader final : public Reader {
     }
 
 public:
-    explicit HdfReader(const std::string& path) : tables(path)
+    explicit HdfReader(const std::string& path, std::size_t prefix = 0) : tables(path, false, prefix)
     {
         const auto n = tables.n;
         std::vector<Step> ids(n);
@@ -300,6 +316,13 @@ public:
     std::size_t frame_count() const override { return tables.count; }
 };
 } // namespace
+
+std::unique_ptr<Writer> resume_hdf5(const std::string& path, const Boundary& b,
+                                    const Constants& constants, const Frame& frame)
+{
+    verify_boundary(HdfReader(path, b.frames), b, constants, frame);
+    return std::make_unique<HdfWriter>(path, constants.size(), b);
+}
 
 std::unique_ptr<Reader> open_v2_hdf5(const std::string& path)
 {

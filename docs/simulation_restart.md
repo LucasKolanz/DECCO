@@ -1,0 +1,53 @@
+# CPU restart API for v2 output
+
+This step supplies the save and resume functions for the step 10 runner migration.
+The existing Collider executable still uses its legacy startup and output paths.
+Legacy files alone cannot reconstruct RNG and contact history.
+
+## Writing
+
+Use one v2 writer per stage on rank zero. Pass e.g. 300_trajectory.csv or
+300_data.h5. Every rank calls simulation_restart::save(state, step,
+writer.get(), energy) at the same completed step, outside parallel regions.
+Other ranks pass a null writer. Supply the initial state as step 0. This API
+owns the constants and frame writes. Do not also append the frame separately.
+Pass the actual elapsed time in attrs.simTimeElapsed, the next integration
+dt in attrs.dt, and optional energy diagnostics before clearing them. The
+resumed state starts with zeroed diagnostic accumulators.
+
+Each save checks RNG agreement and gathers distributed pair history. Rank
+zero flushes the trajectory and energy, streams a tagged CSV file to
+300_restart.csv.tmp, then renames it to 300_restart.csv in the same directory.
+The checksum covers every record preceding the trailer. Floating point
+fields in this internal file are decimal integers representing the raw
+binary64 bits, including NaN contact sentinels. Only one generation is kept.
+Storage and write work scale as O(N²) for dense pair history.
+
+## Continuing
+
+Start with the original input configuration, on the same build, with the
+same MPI size, thread settings, simulation kind, material, JKR and weld flags.
+Close previous file handles first. Use a shared directory accessible to all ranks.
+All ranks call auto writer = simulation_restart::resume(state, trajectory).
+Only rank zero receives a writer. Continue at state.attrs.start_step, the
+completed step plus one. Skip generation, initial force evaluation, reseeding
+and the initial frame write. The legacy state.data pointer is detached.
+Do not pass this state directly to the old recording loop.
+
+The checkpoint stores the active integration settings and physical arrays.
+It does not replace input.json or verify every input parameter. CSV recovery
+validates the committed prefix before removing trailing bytes. HDF5 recovery
+validates the committed rows and resets the visible count, reusing unused
+capacity on subsequent writes. A completed checkpoint.txt marker blocks
+resumption. Stop after any save failure and reopen from the published checkpoint.
+Atomic rename protects the previous restart record during replacement. It
+cannot repair a damaged HDF5 container or guarantee durability after power loss.
+
+## Checks
+
+Run bash VerificationTesting/unit_tests.sh data, or make -C Collider check-restart.
+Use a separate object directory for HDF5 builds, e.g.
+make -C Collider HDF5_TEST=1 OBJDIR=objs_restart_h5 check-restart.
+For MPI, launch the MPI-enabled restart_test executable with a single fresh
+shared directory argument for all ranks. The CPU continuation test compares
+one ordinary integration step. Welded and JKR checks compare restored fields.
