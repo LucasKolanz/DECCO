@@ -7,6 +7,7 @@
 
 #include "../data/data_io.hpp"
 #include "../data/legacy_io.hpp"
+#include "../data/v2_csv.hpp"
 
 namespace contract {
 using namespace decco::io;
@@ -291,6 +292,79 @@ void check_hdf5(const std::string& dir)
 #endif
 } // namespace legacy_tests
 
+namespace v2_tests {
+using namespace decco::io;
+using contract::rejects;
+
+void check(const std::string& dir)
+{
+    const auto base = dir + "v2_2_";
+    const auto path = base + "trajectory.csv";
+    const auto energy = base + "energy.csv";
+    const auto particles = base + "particles.csv";
+    auto writer = create_v2_csv(path, 2);
+    Constants constants{{0,1,2,3}, {1,4,5,6}};
+    writer->write_constants(constants);
+    writer->flush();
+    assert(open_v2_csv(path)->frame_count() == 0);
+    Frame f{0, 0., {{0,3,{1,2,3},{4,5,6},{7,8,9}},
+                     {1,-1,{-1,-2,-3},{},{}}}, std::nullopt};
+    writer->append_frame(f);
+    f.step = (Step{1} << 53) + 1;
+    f.time = 0.125;
+    f.energy = Energy{-2,3,1,4,5};
+    f.particles[1].position[0] = 1.2345678901234567e-12;
+    writer->append_frame(f);
+    writer->flush();
+    writer.reset();
+
+    auto rows = lines(path);
+    assert(rows.size() == 5);
+    assert(rows[0] == "step,time,particle_id,group_id,x,y,z,vx,vy,vz,wx,wy,wz");
+    assert(rows[1] == "0,0,0,3,1,2,3,4,5,6,7,8,9");
+    assert(rows[2] == "0,0,1,-1,-1,-2,-3,0,0,0,0,0,0");
+    assert(lines(particles) == std::vector<std::string>({
+        "particle_id,radius,mass,moment_of_inertia","0,1,2,3","1,4,5,6"}));
+    const auto energies = lines(energy);
+    assert(energies.size() == 2);
+    assert(energies[1] == "9007199254740993,0.125,-2,3,1,4,5");
+    auto reader = open_v2_csv(path);
+    assert(reader->layout().schema == Schema::v2);
+    assert(reader->layout().particle_count == 2);
+    assert(reader->read_constants()[1].mass == 5);
+    assert(reader->frame_count() == 2);
+    auto last = reader->read_last_frame();
+    assert(last.step == f.step && last.time == f.time);
+    assert(last.energy && last.energy->potential == -2);
+    assert(last.particles[1].position == f.particles[1].position);
+    assert(last.particles[0].angular_velocity == f.particles[0].angular_velocity);
+    assert(!reader->read_frame(0).energy);
+    assert(reader->read_frame(0).particles[1].group_id == -1);
+    rejects<std::runtime_error>([&]{ create_v2_csv(path, 2); });
+    rejects<std::invalid_argument>([&]{ create_v2_csv(dir + "2_simData.csv", 2); });
+
+    std::ofstream(energy, std::ios::app) << energies[1] << '\n';
+    rejects<std::runtime_error>([&]{ open_v2_csv(path); });
+    std::ofstream(energy) << energies[0] << "\n0,1,-2,3,1,4,5\n";
+    rejects<std::runtime_error>([&]{ open_v2_csv(path); });
+    std::ofstream(energy) << energies[0] << '\n';
+    auto bad = [&](const std::string& body) {
+        std::ofstream(path) << rows[0] << '\n' << body;
+        rejects<std::runtime_error>([&]{ open_v2_csv(path); });
+    };
+    bad(rows[1]);
+    bad(rows[1] + "\n" + rows[1]);
+    bad(rows[1] + "\n" + rows[4]);
+    bad(rows[1] + ",0\n" + rows[2]);
+    bad(rows[3] + "\n" + rows[4] + "\n" + rows[1] + "\n" + rows[2]);
+    std::ofstream(path) << rows[0] << "\r\n" << rows[1] << "\r\n" << rows[2];
+    assert(open_v2_csv(path)->frame_count() == 1);
+    std::ofstream(dir + "9_energy.csv") << "Time,PE,KE,E,p,L\n";
+    rejects<std::runtime_error>([&]{ create_v2_csv(dir + "9_trajectory.csv", 9); });
+    assert(lines(dir + "9_energy.csv")[0] == "Time,PE,KE,E,p,L");
+}
+} // namespace v2_tests
+
 int main(int argc, char** argv)
 {
     assert(argc == 2);
@@ -298,6 +372,8 @@ int main(int argc, char** argv)
     contract::check(decco::io::Format::csv);
     csv(dir);
     legacy_tests::check_csv(dir);
+    v2_tests::check(dir);
+    std::cout << "CSV v2 checks passed\n";
     std::cout << "Legacy CSV and discovery checks passed\n";
 #ifdef HDF5_ENABLE
     contract::check(decco::io::Format::hdf5);
