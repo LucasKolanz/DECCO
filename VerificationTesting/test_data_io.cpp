@@ -8,6 +8,9 @@
 #include "../data/data_io.hpp"
 #include "../data/legacy_io.hpp"
 #include "../data/v2_csv.hpp"
+#ifdef HDF5_ENABLE
+#include "../data/v2_hdf5.hpp"
+#endif
 
 namespace contract {
 using namespace decco::io;
@@ -365,6 +368,95 @@ void check(const std::string& dir)
 }
 } // namespace v2_tests
 
+#ifdef HDF5_ENABLE
+namespace hdf_v2_tests {
+using namespace decco::io;
+using contract::rejects;
+
+void check(const std::string& dir, std::size_t capacity)
+{
+    const auto base = dir + (capacity ? "fixed_v2_2_" : "extend_v2_2_");
+    const auto path = base + "data.h5";
+    const auto csv = base + "trajectory.csv";
+    const Constants constants{{0,1,2,3},{1,4,5,6}};
+    Frame frame{0,0.,{{0,-1,{1,2,3},{4,5,6},{7,8,9}},
+                      {1,7,{-1,-2,-3},{-4,-5,-6},{-7,-8,-9}}}, std::nullopt};
+    {
+        auto h = create_v2_hdf5(path, 2, capacity);
+        auto c = create_v2_csv(csv, 2);
+        for (Writer* writer : {h.get(), c.get()}) {
+            writer->write_constants(constants);
+            writer->append_frame(frame);
+        }
+        frame.step = (Step{1} << 53) + 1;
+        frame.time = 0.125;
+        frame.particles[0].group_id = 11;
+        frame.particles[1].position[0] = 1.2345678901234567e-12;
+        frame.energy = Energy{-2,3,1,4,5};
+        for (Writer* writer : {h.get(), c.get()}) {
+            writer->append_frame(frame);
+            rejects<std::invalid_argument>([&]{ writer->append_frame(frame); });
+            writer->flush();
+        }
+    }
+    {
+        H5::H5File file(path, H5F_ACC_RDONLY);
+        auto space = file.openDataSet("/trajectory/position").getSpace();
+        assert(space.getSimpleExtentNdims() == 3);
+        hsize_t dims[3], limit[3];
+        space.getSimpleExtentDims(dims, limit);
+        assert(dims[0] == (capacity ? capacity : 2) && dims[1] == 2 && dims[2] == 3);
+        assert(limit[0] == (capacity ? capacity : H5S_UNLIMITED));
+        assert(file.openDataSet("/particles/mass").getSpace().getSimpleExtentNpoints() == 2);
+        auto h = open_v2_hdf5(path);
+        auto c = open_v2_csv(csv);
+        assert(h->layout().schema == Schema::v2 && h->layout().format == Format::hdf5);
+        assert(h->frame_count() == 2 && h->layout().particle_count == 2);
+        assert(h->read_constants()[1].moment_of_inertia == 6);
+        assert(!h->read_frame(0).energy);
+        assert(h->read_last_frame().step == frame.step);
+        rejects<std::out_of_range>([&]{ h->read_frame(2); });
+        for (std::size_t i = 0; i < 2; ++i) {
+            const auto a = h->read_frame(i);
+            const auto b = c->read_frame(i);
+            assert(a.step == b.step && a.time == b.time);
+            for (std::size_t j = 0; j < 2; ++j) {
+                const auto& p = a.particles[j];
+                const auto& q = b.particles[j];
+                assert(p.particle_id == j && p.group_id == q.group_id);
+                assert(p.position == q.position && p.velocity == q.velocity);
+                assert(p.angular_velocity == q.angular_velocity);
+            }
+        }
+        const auto e = h->read_last_frame().energy;
+        assert(e && e->potential == -2 && e->kinetic == 3 && e->total == 1);
+        assert(e->momentum_magnitude == 4 && e->angular_momentum_magnitude == 5);
+    }
+    {
+        H5::H5File file(path, H5F_ACC_RDWR);
+        Step bad = 99;
+        file.openDataSet(capacity ? "/frame_count" : "/schema_version")
+            .write(&bad, H5::PredType::NATIVE_UINT64);
+    }
+    rejects<std::runtime_error>([&]{ open_v2_hdf5(path); });
+}
+
+void limits(const std::string& dir)
+{
+    const auto path = dir + "capacity_v2.h5";
+    rejects<std::runtime_error>([&]{ create_v2_hdf5(path, 0); });
+    auto writer = create_v2_hdf5(path, 1, 1);
+    writer->write_constants({{0,1,2,3}});
+    Frame f{0,0.,{{0,0,{},{},{}}},std::nullopt};
+    writer->append_frame(f);
+    f.step = 1;
+    rejects<std::length_error>([&]{ writer->append_frame(f); });
+    writer.reset();
+    assert(open_v2_hdf5(path)->frame_count() == 1);
+}
+} // namespace hdf_v2_tests
+#endif
+
 int main(int argc, char** argv)
 {
     assert(argc == 2);
@@ -380,6 +472,10 @@ int main(int argc, char** argv)
     hdf5(dir + "1_data.h5", 2);
     hdf5(dir + "1_RELAXdata.h5", -1);
     legacy_tests::check_hdf5(dir);
+    hdf_v2_tests::check(dir, 0);
+    hdf_v2_tests::check(dir, 4);
+    hdf_v2_tests::limits(dir);
+    std::cout << "HDF5 v2 checks passed\n";
     std::cout << "Fixed and extensible HDF5 checks passed\n";
 #else
     contract::rejects<std::runtime_error>([&]{ decco::io::open_legacy(dir + "missing.h5"); });
