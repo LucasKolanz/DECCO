@@ -128,7 +128,7 @@ $(OBJDIR)/%.o: %.cpp $(HPP) | $(OBJDIR)
 
 # Clean
 clean:
-	rm -f $(OBJDIR)/data_io_test $(OBJDIR)/*.o $(EXEC) $(TEST_EXEC) $(OBJDIR)/config_io_test $(OBJDIR)/rigid_motion_test $(OBJDIR)/rigid_state_test $(OBJDIR)/step_recording_test $(OBJDIR)/collision_setup_test $(OBJDIR)/rigid_dynamics_test $(OBJDIR)/timestep_control_test $(OBJDIR)/aggregate_properties_test $(OBJDIR)/particle_initialization_test $(OBJDIR)/jkr_initialization_test $(OBJDIR)/initial_forces_test $(OBJDIR)/motion_integration_test $(OBJDIR)/aggregate_transformations_test $(OBJDIR)/contact_forces_test $(OBJDIR)/simulation_initialization_test $(OBJDIR)/simulation_runner_test $(OBJDIR)/potential_energy_test $(OBJDIR)/cpu_step_test $(OBJDIR)/constructor_dispatch_test $(OBJDIR)/ball_group_storage_test
+	rm -f $(OBJDIR)/rng_state_test $(OBJDIR)/data_io_test $(OBJDIR)/*.o $(EXEC) $(TEST_EXEC) $(OBJDIR)/config_io_test $(OBJDIR)/rigid_motion_test $(OBJDIR)/rigid_state_test $(OBJDIR)/step_recording_test $(OBJDIR)/collision_setup_test $(OBJDIR)/rigid_dynamics_test $(OBJDIR)/timestep_control_test $(OBJDIR)/aggregate_properties_test $(OBJDIR)/particle_initialization_test $(OBJDIR)/jkr_initialization_test $(OBJDIR)/initial_forces_test $(OBJDIR)/motion_integration_test $(OBJDIR)/aggregate_transformations_test $(OBJDIR)/contact_forces_test $(OBJDIR)/simulation_initialization_test $(OBJDIR)/simulation_runner_test $(OBJDIR)/potential_energy_test $(OBJDIR)/cpu_step_test $(OBJDIR)/constructor_dispatch_test $(OBJDIR)/ball_group_storage_test
 # Regression checks that use temporary files rather than simulation job folders.
 .PHONY: check-config-io
 CONFIG_IO_OBJECTS = $(filter-out $(OBJDIR)/Collider.o,$(OBJECTS))
@@ -299,3 +299,10 @@ $(OBJDIR)/data_io_test: ../VerificationTesting/test_data_io.cpp ../data/data_io.
 
 check-data-io: $(OBJDIR)/data_io_test
 	@tmp=$$(mktemp -d) || exit 1; trap 'rm -rf "$$tmp"' EXIT; $(OBJDIR)/data_io_test "$$tmp"
+
+.PHONY: check-rng-state
+$(OBJDIR)/rng_state_test: ../VerificationTesting/test_rng_state.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
+
+check-rng-state: $(OBJDIR)/rng_state_test
+	$(OBJDIR)/rng_state_test

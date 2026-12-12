@@ -8,6 +8,7 @@ python="${PYTHON:-python3}"
 
 data_tests=(check-data-io)
 collider_tests=(
+    check-rng-state
     check-ball-group-storage
     check-config-io
     check-rigid-body

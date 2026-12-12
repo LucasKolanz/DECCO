@@ -1,6 +1,13 @@
 
 
 #include <random>
+#include <cstdint>
+#include <locale>
+#include <sstream>
+#include <stdexcept>
+#ifdef MPI_ENABLE
+#include <mpi.h>
+#endif
 #include <fstream>
 
 #include "Utils.hpp"
@@ -19,45 +26,23 @@
 
 
 
-// std::random_device rd;
-// std::mt19937 random_generator(rd());
-std::mt19937 random_generator;
+namespace {
+// Distributions are local to each call. No cached variates survive a draw.
+using Engine = std::mt19937_64;
+Engine random_generator;
+constexpr char rng_version[] = "DECCO-RNG-v1-mt19937_64";
 
-
-
-// double get_gaus()
-// {
-//     double ret;
-//     std::string line;
-//     if (!std::getline(gauss,line))
-//     {
-//         gauss.close();
-//         std::ifstream gauss(gaus_file,std::ios::in);
-//         std::getline(gauss,line);
-//     }
-//     // std::cerr<<line<<std::endl;
-//     std::stringstream ss;  
-//     ss << line;  
-//     ss >> ret; 
-//     return ret;
-// }
-
-// int get_rand()
-// {
-//     int ret;
-//     std::string line;
-//     if (!std::getline(rando,line))
-//     {
-//         rando.close();
-//         std::ifstream rando(rand_file,std::ios::in);
-//         std::getline(rando,line);
-//     }
-//     // std::cerr<<line<<std::endl;
-//     std::stringstream ss;  
-//     ss << line;  
-//     ss >> ret; 
-//     return ret;
-// }
+// Detect accidental edits, including truncation inside the last number.
+std::uint64_t state_checksum(const std::string& payload)
+{
+    std::uint64_t hash = 14695981039346656037ULL;
+    for (unsigned char byte : payload) {
+        hash ^= byte;
+        hash *= 1099511628211ULL;
+    }
+    return hash;
+}
+} // namespace
 
 // //if the attribute_key exists in input, set variable based on input[attribute_key]
 // template <typename T>
@@ -124,6 +109,8 @@ int set_seed_from_input(const std::string input_file_location,const std::string 
         MPIsafe_exit(-1);
     }
 
+    // Time-based seeds can straddle a second boundary on different ranks.
+    MPIsafe_bcast_int(seed, 0);
     if (getRank() == 0)
     {
         std::ofstream seedFile;
@@ -142,17 +129,54 @@ int set_seed_from_input(const std::string input_file_location,const std::string 
 void seed_generators(size_t seed)
 {
     MPIsafe_print(std::cerr,"SEEDING GENERATORS!! seed of "+std::to_string(seed)+"\n");
-    random_generator.seed(seed);//This was in the else but it should be outside so random_generator is always seeded the same as srand (right?)
-    srand(seed);
+    random_generator.seed(seed);
+}
 
-    // std::uniform_real_distribution<double> dist(0.0, 1.0);  
-    // std::cerr << "Testing uniform:\n";
-    // for (int i = 0; i < 5; ++i)
-    //     std::cerr << "  " << dist(random_generator) << "\n";
+std::string serialize_rng_state()
+{
+    std::ostringstream stream;
+    stream.imbue(std::locale::classic());
+    if (!(stream << random_generator))
+        throw std::runtime_error("Unable to serialize random engine");
+    const auto payload = stream.str();
+    return std::string(rng_version) + " " + std::to_string(state_checksum(payload))
+           + " " + payload;
+}
 
-    // std::cerr << "Testing gaussian:\n";
-    // for (int i = 0; i < 5; ++i)
-    //     std::cerr << "  " << random_gaussian(0.0, 1.0) << "\n";
+void restore_rng_state(const std::string& state)
+{
+    const std::string prefix = std::string(rng_version) + " ";
+    if (state.compare(0, prefix.size(), prefix) != 0)
+        throw std::invalid_argument("Unsupported random engine or state version");
+    const auto split = state.find(' ', prefix.size());
+    if (split == std::string::npos)
+        throw std::invalid_argument("Missing random engine state");
+    const auto payload = state.substr(split + 1);
+    if (state.substr(prefix.size(), split - prefix.size()) !=
+        std::to_string(state_checksum(payload)))
+        throw std::invalid_argument("Random engine state checksum mismatch");
+
+    std::istringstream stream(payload);
+    stream.imbue(std::locale::classic());
+    Engine restored;
+    if (!(stream >> restored) || stream.peek() != std::char_traits<char>::eof())
+        throw std::invalid_argument("Malformed random engine state");
+    random_generator = restored;
+}
+
+std::string shared_rng_state()
+{
+    const auto local = serialize_rng_state();
+#ifdef MPI_ENABLE
+    auto root = local;
+    MPIsafe_bcast_string(root, 0);
+    const int matches = local == root;
+    int all_match = 0;
+    MPI_Allreduce(&matches, &all_match, 1, MPI_INT, MPI_MIN, MPI_COMM_WORLD);
+    if (!all_match)
+        throw std::runtime_error("Random engine states differ across MPI ranks");
+#endif
+    return local;
 }
 
 bool isAllDigits(const std::string& s) {
@@ -499,8 +523,7 @@ random_gaussian(const double mean, const double standard_deviation)
 double
 rand_between(const double min, const double max)
 {
-    double f = (double)rand() / RAND_MAX;
-    // double f = (double)get_rand() / RAND_MAX;
+    const double f = std::generate_canonical<double, 53>(random_generator);
     double rand_double = min + f * (max - min);
     MPIsafe_bcast_double(rand_double,/*rank=*/0);
 

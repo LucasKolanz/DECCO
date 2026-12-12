@@ -93,6 +93,15 @@ void checked_copy(
 
 
 void seed_generators(size_t seed);
+
+/// Capture this rank's engine without consuming a draw.
+std::string serialize_rng_state();
+/// Restore this rank's engine. Invalid state throws and leaves the engine intact.
+void restore_rng_state(const std::string& state);
+/// Collective on MPI_COMM_WORLD. All ranks must call at the same save boundary.
+/// Throws on every rank if a single shared state cannot represent all ranks.
+std::string shared_rng_state();
+
 //Reads seed from input.json, writes seed to seed_file_full_path, and seeds generators with it
 int set_seed_from_input(const std::string input_file_location,const std::string seed_file_full_path);
 
