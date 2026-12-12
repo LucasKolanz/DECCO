@@ -6,6 +6,7 @@
 #include "../data/DECCOData.hpp"
 
 #include "../data/data_io.hpp"
+#include "../data/legacy_io.hpp"
 
 namespace contract {
 using namespace decco::io;
@@ -160,6 +161,8 @@ void csv(const std::string& dir)
 void hdf5(const std::string& path, int capacity)
 {
     DECCOData data(path, 1, capacity);
+    Row constants{1,2,3};
+    assert(data.Write(constants, "constants"));
     Row first{1,2,3,0,3,4,5,6,7,8,9};
     Row second{-1,-2,-3,3,4,0,5,-6,-7,-8,10};
     assert(data.Write(first, "simData"));
@@ -174,19 +177,137 @@ void hdf5(const std::string& path, int capacity)
 #endif
 }
 
+namespace legacy_tests {
+using namespace decco::io;
+using contract::rejects;
+
+void round_trip(const std::string& path, Format format, LegacyOptions options = {})
+{
+    auto writer = create_legacy(path, 2, options);
+    writer->write_constants({{0,1,2,3}, {1,4,5,6}});
+    Frame frame{0, 0.0, {{0,7,{1,2,3},{4,5,6},{0,3,4}},
+                         {1,8,{-1,-2,-3},{-4,-5,-6},{0,0,0}}},
+                Energy{1,2,3,4,5}};
+    writer->append_frame(frame);
+    frame.step = 123;
+    frame.time = 0.125;
+    frame.particles[1].position[0] = 1.2345678901234567;
+    frame.energy->potential = -5;
+    frame.energy->total = -3;
+    writer->append_frame(frame);
+    frame.step = 124;
+    frame.energy.reset();
+    rejects<std::invalid_argument>([&]{ writer->append_frame(frame); });
+    writer->flush();
+    writer.reset();
+
+    auto reader = open_legacy(path);
+    assert(reader->layout().format == format);
+    assert(reader->layout().schema == Schema::legacy);
+    assert(reader->layout().particle_count == 2);
+    assert(reader->read_constants()[1].moment_of_inertia == 6);
+    assert(reader->frame_count() == 2);
+    const auto last = reader->read_last_frame();
+    assert(!last.step && last.time == 0.125);
+    assert(last.energy && last.energy->total == -3);
+    assert(last.energy->angular_momentum_magnitude == 5);
+    assert(last.particles[1].position == frame.particles[1].position);
+    assert(last.particles[1].velocity == frame.particles[1].velocity);
+    assert(last.particles[0].angular_velocity == frame.particles[0].angular_velocity);
+    assert(last.particles[1].group_id == 8);
+    assert(reader->read_frame(0).particles[1].position[0] == -1);
+    rejects<std::out_of_range>([&]{ reader->read_frame(2); });
+    rejects<std::runtime_error>([&]{ create_legacy(path, 2); });
+}
+
+void check_csv(const std::string& dir)
+{
+    // Written by the original DECCOData fixture above.
+    auto old = open_legacy(dir + "2_simData.csv");
+    assert(old->frame_count() == 2);
+    assert(old->read_last_frame().particles[1].velocity[2] == -8);
+    assert(old->read_frame(0).time == 0);
+    const std::string name = "2_RELAXsimData.csv";
+    const std::string path = dir + "legacy_" + name;
+    round_trip(path, Format::csv);
+    vec3 pos[2], spin[2], vel[2];
+    int group[2];
+    CSVHandler::loadCSVSimData(dir, "legacy_" + name, pos, spin, vel, group);
+    assert(group[1] == 8 && spin[0].z == 4 && vel[1].y == -5);
+    assert(lines(path)[1].find("1,2,3,0,3,4,5,4,5,6,7,") == 0);
+
+    const auto bare = dir + "1_simData.csv";
+    auto writer = create_legacy(bare, 1);
+    writer->write_constants({{0,1,2,3}});
+    Frame frame{};
+    frame.particles.push_back({0,0,{},{},{}});
+    writer->append_frame(frame);
+    writer.reset();
+    auto last = open_legacy(bare)->read_last_frame();
+    assert(!last.step && !last.time && !last.energy);
+    std::ofstream(bare, std::ios::app) << "1,2,3\n";
+    rejects<std::runtime_error>([&]{ open_legacy(bare); });
+    rejects<std::invalid_argument>([&]{ create_legacy(bare, 0); });
+}
+
+#ifdef HDF5_ENABLE
+void check_hdf5(const std::string& dir)
+{
+    for (const auto& name : {"1_data.h5", "1_RELAXdata.h5"}) {
+        auto old = open_legacy(dir + name);
+        assert(old->frame_count() == 2);
+        assert(old->read_last_frame().particles[0].group_id == 10);
+        assert(!old->read_last_frame().energy);
+    }
+    for (std::size_t capacity : {0, 4}) {
+        const auto path = dir + (capacity ? "2_data.h5" : "2_RELAXdata.h5");
+        round_trip(path, Format::hdf5, {capacity, "legacy metadata"});
+        DECCOData original(path, 2);
+        auto first = original.Read("simData", false, 0);
+        assert(first.size() == 22 && first[6] == 5 && first[10] == 7);
+        assert(original.Read("energy", false, 1)[0] == 0.125);
+        assert(original.Read("constants")[5] == 6);
+        assert(HDF5Handler::readMetadataFromDataset("constants", path, "sim_info")
+               == "legacy metadata");
+        H5::H5File file(path, H5F_ACC_RDONLY);
+        assert(file.openDataSet("simData").getSpace().getSimpleExtentNpoints()
+               == (capacity ? 88 : 44));
+    }
+    const auto path = dir + "fixed.h5";
+    auto writer = create_legacy(path, 1, {1, {}});
+    writer->write_constants({{0,1,2,3}});
+    Frame frame{};
+    frame.particles.push_back({0,0,{},{},{}});
+    writer->append_frame(frame);
+    rejects<std::length_error>([&]{ writer->append_frame(frame); });
+    writer.reset();
+    {
+        H5::H5File file(path, H5F_ACC_RDWR);
+        int bad = 2;
+        file.openDataSet("writes").write(&bad, H5::PredType::NATIVE_INT);
+    }
+    rejects<std::runtime_error>([&]{ open_legacy(path); });
+}
+#endif
+} // namespace legacy_tests
+
 int main(int argc, char** argv)
 {
     assert(argc == 2);
     const std::string dir = std::string(argv[1]) + "/";
     contract::check(decco::io::Format::csv);
     csv(dir);
+    legacy_tests::check_csv(dir);
     std::cout << "Legacy CSV and discovery checks passed\n";
 #ifdef HDF5_ENABLE
     contract::check(decco::io::Format::hdf5);
     hdf5(dir + "1_data.h5", 2);
     hdf5(dir + "1_RELAXdata.h5", -1);
+    legacy_tests::check_hdf5(dir);
     std::cout << "Fixed and extensible HDF5 checks passed\n";
 #else
+    contract::rejects<std::runtime_error>([&]{ decco::io::open_legacy(dir + "missing.h5"); });
+    contract::rejects<std::runtime_error>([&]{ decco::io::create_legacy(dir + "disabled.h5", 1); });
     std::cout << "HDF5 checks skipped (CSV build)\n";
 #endif
 }
