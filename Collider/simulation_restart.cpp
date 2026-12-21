@@ -2,6 +2,10 @@
 #include "ball_group.hpp"
 #include "../utilities/Utils.hpp"
 #include "../data/resume.hpp"
+#include "../data/v2_csv.hpp"
+#ifdef HDF5_ENABLE
+#include "../data/v2_hdf5.hpp"
+#endif
 #include <algorithm>
 #include <charconv>
 #include <cstring>
@@ -19,7 +23,7 @@ void require(bool ok, const std::string& message)
 struct Files {
     std::string base;
     bool csv;
-    explicit Files(const std::string& path)
+    explicit Files(const std::string& path, bool completed = false)
     {
         csv = fs::path(path).extension() == ".csv";
         const std::string suffix = csv ? "trajectory.csv" :
@@ -28,7 +32,7 @@ struct Files {
                 path.compare(path.size()-suffix.size(), suffix.size(), suffix) == 0,
                 "Expected a prefixed trajectory.csv or data.h5 path");
         base = path.substr(0, path.size()-suffix.size());
-        require(!fs::exists(base+"checkpoint.txt"), "Stage already marked complete");
+        require(fs::exists(base+"checkpoint.txt") == completed, "Stage completion marker mismatch");
     }
     std::string restart() const { return base+"restart.csv"; }
 };
@@ -287,7 +291,7 @@ void save(Ball_group& s, Step step, Writer* writer, std::optional<Energy> energy
     });
 }
 
-std::unique_ptr<Writer> resume(Ball_group& s, const std::string& path)
+std::unique_ptr<Writer> resume(Ball_group& s, const std::string& path, bool completed)
 {
     Ball_group restored;
     restored.attrs = s.attrs;
@@ -297,7 +301,7 @@ std::unique_ptr<Writer> resume(Ball_group& s, const std::string& path)
     int valid = 1;
     std::string error;
     try {
-        Files files(path);
+        Files files(path,completed);
         snap.csv = files.csv;
         std::ifstream input(files.restart(), std::ios::binary);
         Archive ar{&input, nullptr};
@@ -318,6 +322,18 @@ std::unique_ptr<Writer> resume(Ball_group& s, const std::string& path)
         root_only([&] {
             const auto rows = constants(restored);
             const auto expected = frame(restored, snap.boundary.step);
+            if (completed) {
+                std::unique_ptr<Reader> reader;
+                if (snap.csv) reader = open_v2_csv(path);
+#ifdef HDF5_ENABLE
+                else reader = open_v2_hdf5(path);
+#endif
+                require(reader && reader->frame_count() == snap.boundary.frames &&
+                        restored.attrs.start_step == restored.attrs.steps,
+                        "Completed stage has inconsistent output");
+                verify_boundary(*reader,snap.boundary,rows,expected);
+                return;
+            }
             if (snap.csv) writer = resume_csv(path, snap.boundary, rows, expected);
 #ifdef HDF5_ENABLE
             else writer = resume_hdf5(path, snap.boundary, rows, expected);
@@ -328,6 +344,11 @@ std::unique_ptr<Writer> resume(Ball_group& s, const std::string& path)
     } catch (...) {
         restore_rng_state(previous);
         throw;
+    }
+    if (completed) {
+        restored.attrs.mid_sim_restart = false;
+        restored.attrs.start_step = 1;
+        restored.attrs.isConnectedFails = 0;
     }
     s = std::move(restored);
     return writer;

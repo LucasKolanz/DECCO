@@ -76,6 +76,7 @@ struct Ball_group_attributes
     std::string random_folder_template = "";
 
     double radiiFraction = -1;
+    bool v2 = false;
     bool debug = false;
     bool write_all = false;
     bool mid_sim_restart = false;
@@ -217,6 +218,7 @@ struct Ball_group_attributes
 
             radiiFraction = other.radiiFraction;
             debug = other.debug;
+            v2 = other.v2;
             write_all = other.write_all;
             mid_sim_restart = other.mid_sim_restart;
             allocated = other.allocated;

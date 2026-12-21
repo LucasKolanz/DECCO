@@ -1,7 +1,33 @@
 # CPU restart API for v2 output
 
-This step supplies the save and resume functions for the step 10 runner migration.
-The existing Collider executable still uses its legacy startup and output paths.
+Set `"dataSchema": "v2"` in input.json to use the CPU stage runner.
+Choose `"dataFormat": "csv"` or `"dataFormat": "h5"`. The latter requires
+a build with HDF5_TEST=1. Missing dataSchema and explicit legacy both retain
+the previous runner. GPU output remains legacy. The existing MPI launch
+guard in Collider.cpp remains in place.
+
+Start a new v2 job in its own output directory. A collision may load legacy
+or v2 trajectories as inputs. Use the source directory's input.json and
+the matching constants alongside each CSV. For a relaxation job, place the
+unrelaxed source in the job directory and set relaxIndex. Relaxation output
+uses the RELAX prefix.
+
+Rerun Collider with the same input and directory to continue. Keep the same
+format, physics, seed configuration and thread count. Each stage records
+step zero, the configured intervals and the last integrated step. Step and
+elapsed time restart at zero for each new growth stage. A completed final
+stage is skipped. A completed intermediate stage is opened read-only to
+recover the previous target and RNG before the next projectile. Disconnected
+attempts go to numbered rejected directories. Missing or inconsistent restart
+records for interrupted stages stop the job. Preserve the output for inspection.
+
+The shared verification job generators accept `--data-schema v2` and
+`--data-format csv` or `--data-format h5`. For HDF5 supply an enabled
+binary with `--executable`. Reading HDF5 in Python requires h5py.
+The shared utils.py readers expose their existing array shapes. The line
+argument still selects a saved snapshot by ordinal, including negative
+indices. Use the trajectory step field to obtain the integration step.
+
 Legacy files alone cannot reconstruct RNG and contact history.
 
 ## Writing
@@ -45,9 +71,9 @@ cannot repair a damaged HDF5 container or guarantee durability after power loss.
 
 ## Checks
 
-Run bash VerificationTesting/unit_tests.sh data, or make -C Collider check-restart.
+Run bash VerificationTesting/unit_tests.sh data, or make -C Collider check-restart check-stage-io.
 Use a separate object directory for HDF5 builds, e.g.
-make -C Collider HDF5_TEST=1 OBJDIR=objs_restart_h5 check-restart.
+make -C Collider HDF5_TEST=1 OBJDIR=objs_restart_h5 check-restart check-stage-io.
 For MPI, launch the MPI-enabled restart_test executable with a single fresh
 shared directory argument for all ranks. The CPU continuation test compares
 one ordinary integration step. Welded and JKR checks compare restored fields.

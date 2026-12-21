@@ -67,7 +67,7 @@ def run_jobs(folders, cpus):
                 del active[cpu]
                 if status != 0:
                     raise RuntimeError(f'Job exited {status}: {folder}; see sim_errors.txt')
-                if not (folder / 'timing.txt').exists() or not any(folder.glob('*_simData.csv')):
+                if not (folder / 'timing.txt').exists() or not any(any(folder.glob(pattern)) for pattern in ("*_simData.csv", "*_trajectory.csv", "*_data.h5")):
                     raise RuntimeError(f'Job returned without expected outputs: {folder}')
                 print(f'Finished (physics checks pending): {folder}', flush=True)
             if active:

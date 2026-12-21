@@ -4,7 +4,7 @@ import argparse
 import csv
 from pathlib import Path
 import numpy as np
-from verification_physics_plots import load_stage, stage_indices, main
+from verification_physics_plots import load_stage, stage_indices, main, stage_constants, v2_reader
 
 
 def align(reference_time, sample_time, values):
@@ -20,7 +20,8 @@ def align(reference_time, sample_time, values):
 
 
 def particles(folder, index, count, n):
-    data = np.loadtxt(folder / f"{index}_simData.csv", delimiter=",", skiprows=1, ndmin=2)
+    stage = v2_reader.find(folder, index)
+    data = v2_reader.all_rows(stage) if stage else np.loadtxt(folder / f"{index}_simData.csv", delimiter=",", skiprows=1, ndmin=2)
     if data.shape != (count, 11*n) or not np.all(np.isfinite(data)):
         raise ValueError(f"Invalid particle snapshots in {folder}")
     return data.reshape(count, n, 11)
@@ -43,7 +44,7 @@ def run():
     index = indices[0][0]
     sparse = load_stage(folders[0], index)
     dense = load_stage(folders[1], index, p_scale=sparse['p_scale'], l_scale=sparse['l_scale'])
-    constants = [np.loadtxt(folder / f"{index}_constants.csv", delimiter=",", ndmin=2) for folder in folders]
+    constants = [stage_constants(folder, index) for folder in folders]
     if not np.array_equal(*constants):
         raise ValueError("Sparse/dense particle constants differ; these are not a matched pair")
     states = [particles(folder, index, len(stage['time']), stage['n'])

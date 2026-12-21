@@ -10,14 +10,17 @@ Neither denominator uses net initial momentum, which can vanish.
 import argparse
 import csv
 from pathlib import Path
-import re
+import sys
+from contextlib import nullcontext
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utilities"))
+import v2_reader
 
 import numpy as np
 
 
 def parser(description, output):
     cli = argparse.ArgumentParser(description=description)
-    cli.add_argument("data_folder", type=Path, help="One case directory containing DECCO CSV output.")
+    cli.add_argument("data_folder", type=Path, help="One case directory containing DECCO CSV or v2 HDF5 output.")
     cli.add_argument("--output", type=Path, default=Path(output), help="Momentum figure filename.")
     cli.add_argument("--energy-output", type=Path, help="Default: <output stem>_energy.<extension>.")
     cli.add_argument("--save-data", type=Path, help="Optional CSV with every plotted series and its scales.")
@@ -30,11 +33,19 @@ def parser(description, output):
 
 
 def stage_indices(folder):
-    indices = sorted(int(match.group(1)) for path in folder.glob("*_simData.csv")
-                     if (match := re.fullmatch(r"(\d+)_simData\.csv", path.name)))
+    indices = sorted({int(match[1]) for path in folder.iterdir()
+                      if (match := v2_reader.STAGE.fullmatch(path.name)) and not match[2]
+                      and (path.suffix == ".csv" or v2_reader.is_v2(path))})
     if not indices:
-        raise ValueError(f"No <index>_simData.csv files in {folder}. These plotters expect CSV verification jobs.")
+        raise ValueError(f"No CSV or v2 HDF5 trajectories in {folder}")
     return indices
+
+
+def stage_constants(folder, index):
+    path = v2_reader.find(folder, index)
+    if path:
+        return v2_reader.constants(path)
+    return np.loadtxt(Path(folder) / f"{index}_constants.csv", delimiter=",", ndmin=2)
 
 
 def load_stage(folder, index, first=0, steps=-1, p_scale=None, l_scale=None):
@@ -45,18 +56,22 @@ def load_stage(folder, index, first=0, steps=-1, p_scale=None, l_scale=None):
         if scale is not None and (not np.isfinite(scale) or scale <= 0):
             raise ValueError(f"--{name} must be finite and positive")
     prefix = Path(folder) / str(index)
-    constants = np.loadtxt(str(prefix) + "_constants.csv", delimiter=",", ndmin=2)
+    stage = v2_reader.find(folder, index)
+    constants = stage_constants(folder, index)
     if constants.shape[1] != 3 or not len(constants) or not np.all(np.isfinite(constants)):
         raise ValueError(f"Stage {index}: expected finite radius,mass,moi constants")
     radius, mass, moi = constants.T
     if np.any(constants <= 0):
         raise ValueError(f"Stage {index}: radius, mass and intrinsic moment must be positive")
     n = len(mass)
-    energy_path = Path(str(prefix) + "_energy.csv")
-    with energy_path.open() as stream:
-        if next(csv.reader(stream)) != ["Time", "PE", "KE", "E", "p", "L"]:
-            raise ValueError(f"Unexpected energy header: {energy_path}")
-    energy = np.loadtxt(energy_path, delimiter=",", skiprows=1, ndmin=2)
+    if stage:
+        energy = v2_reader.energy(stage)
+    else:
+        energy_path = Path(str(prefix) + "_energy.csv")
+        with energy_path.open() as stream:
+            if next(csv.reader(stream)) != ["Time", "PE", "KE", "E", "p", "L"]:
+                raise ValueError(f"Unexpected energy header: {energy_path}")
+        energy = np.loadtxt(energy_path, delimiter=",", skiprows=1, ndmin=2)
     if energy.shape[1] != 6 or len(energy) < 2 or not np.all(np.isfinite(energy)):
         raise ValueError(f"Stage {index}: need >=2 finite energy rows with six columns")
     if np.any(np.diff(energy[:, 0]) <= 0):
@@ -67,12 +82,15 @@ def load_stage(folder, index, first=0, steps=-1, p_scale=None, l_scale=None):
 
     total_p, total_l = [], []
     initial = None
-    with Path(str(prefix) + "_simData.csv").open() as stream:
-        reader = csv.reader(stream)
-        expected = [f"{name}{i}" for i in range(n)
-                    for name in ("x", "y", "z", "wx", "wy", "wz", "wmag", "vx", "vy", "vz", "bound")]
-        if next(reader) != expected:
-            raise ValueError(f"Stage {index}: unexpected particle column layout")
+    with (nullcontext() if stage else Path(str(prefix) + "_simData.csv").open()) as stream:
+        if stage:
+            reader = v2_reader.rows(stage, check_energy=True)
+        else:
+            reader = csv.reader(stream)
+            expected = [f"{name}{i}" for i in range(n)
+                        for name in ("x", "y", "z", "wx", "wy", "wz", "wmag", "vx", "vy", "vz", "bound")]
+            if next(reader) != expected:
+                raise ValueError(f"Stage {index}: unexpected particle column layout")
         count = 0
         for line, row in enumerate(reader):
             count += 1

@@ -41,6 +41,9 @@ def parser(description):
                         help="Requested output intervals (actual writes depend on dt rounding).")
     result.add_argument("-t", "--tot-time", type=positive_float, default=8e-5,
                         help="Duration in seconds, per collision for growth runs.")
+    result.add_argument("--data-schema", choices=("legacy", "v2"), default="legacy")
+    result.add_argument("--data-format", choices=("csv", "h5"), default="csv",
+                        help="HDF5 requires v2 and an HDF5-enabled executable.")
     result.add_argument("--seed", type=int, default=101)
     result.add_argument("--speed", type=positive_float, default=5.0, help="Relative speed in cm/s.")
     result.add_argument("--data-dir", type=Path,
@@ -57,18 +60,22 @@ def parser(description):
 
 def collision_arguments(result):
     result.add_argument("-N", "--N-collide", type=positive_int, default=15)
-    result.add_argument("--projectile", type=Path, help="Override projectile *_simData.csv.")
-    result.add_argument("--target", type=Path, help="Override target *_simData.csv.")
+    result.add_argument("--projectile", type=Path, help="Override projectile trajectory.")
+    result.add_argument("--target", type=Path, help="Override target trajectory.")
 
 
 def base_input(args):
     with (PROJECT / "default_files/default_input.json").open() as stream:
         config = json.load(stream)
     root = (args.data_dir or Path(config["data_directory"])).expanduser().resolve()
+    schema = getattr(args, "data_schema", "legacy")
+    fmt = getattr(args, "data_format", "csv")
+    if fmt == "h5" and schema != "v2":
+        raise ValueError("Verification plots require --data-schema v2 for HDF5 output")
     config.update(
         data_directory=str(root) + "/", project_directory=str(PROJECT) + "/",
         seed=args.seed, OMPthreads=args.num_threads, MPInodes=1,
-        dataFormat="csv", JKR="false", weld="false", dynamicTime=False,
+        dataSchema=schema, dataFormat=fmt, JKR="false", weld="false", dynamicTime=False,
         simTimeSeconds=args.tot_time, timeResolution=args.tot_time / args.num_writes,
         v_custom=str(args.speed), temp=-1, eta=-1, dt=-1, kin=-1, kout=-1,
         steps=0, skip=0, simTimeElapsed=0, relaxIndex=-1,
@@ -94,10 +101,13 @@ def missing_inputs(config):
         if not config[key]:
             continue
         path = Path(config[key])
-        if not path.name.endswith("_simData.csv") or not path.name.split("_")[0].isdigit():
-            raise ValueError(f"{key} must be a DECCO CSV named <index>_simData.csv: {path}")
-        required.extend((path, path.with_name(path.name.replace("_simData.csv", "_constants.csv")),
-                         path.parent / "input.json"))
+        index, _, suffix = path.name.partition("_")
+        if not index.isdigit() or suffix not in ("simData.csv", "trajectory.csv", "data.h5"):
+            raise ValueError(f"{key} must be a DECCO trajectory: {path}")
+        required.extend((path, path.parent / "input.json"))
+        if suffix != "data.h5":
+            companion = "particles.csv" if suffix == "trajectory.csv" else "constants.csv"
+            required.append(path.with_name(f"{index}_{companion}"))
     return sorted({str(path) for path in required if not path.is_file()})
 
 
@@ -126,12 +136,14 @@ def prepare_jobs(args, suite, cases, checks):
         config["note"] = f"Verification: {suite}/{name}; seed={args.seed}"
         if folder.exists():
             input_path = folder / "input.json"
-            if not input_path.is_file() or json.loads(input_path.read_text()) != config:
+            existing = json.loads(input_path.read_text()) if input_path.is_file() else {}
+            existing.setdefault("dataSchema", "legacy")
+            if existing != config:
                 raise ValueError(f"Existing job has different inputs: {folder}; use a new --attempt-id")
             if (folder / "timing.txt").exists() or (folder / "submitted_job_id.txt").exists():
                 print(f"Skipping completed/submitted job: {folder}")
                 continue
-            if any(folder.glob("*_simData.csv")) or (folder / "sim_errors.txt").exists():
+            if any(any(folder.glob(pattern)) for pattern in ("*_simData.csv", "*_trajectory.csv", "*_data.h5")) or (folder / "sim_errors.txt").exists():
                 raise ValueError(f"Existing partial run: {folder}; use a new --attempt-id")
         jobs.append((name, folder, config))
     if not jobs:
@@ -188,7 +200,7 @@ def prepare_jobs(args, suite, cases, checks):
             with (folder / "sim_output.txt").open("w") as out, (folder / "sim_errors.txt").open("w") as err:
                 subprocess.run([str(folder / "Collider.x"), str(folder) + "/"],
                                cwd=folder, env=environment, stdout=out, stderr=err, check=True)
-            if not (folder / "timing.txt").exists() or not any(folder.glob("*_simData.csv")):
+            if not (folder / "timing.txt").exists() or not any(any(folder.glob(pattern)) for pattern in ("*_simData.csv", "*_trajectory.csv", "*_data.h5")):
                 raise RuntimeError(f"Simulation returned without expected outputs: {folder}")
             print(f"Finished (physics checks pending): {folder}")
 

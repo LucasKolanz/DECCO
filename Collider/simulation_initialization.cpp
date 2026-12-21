@@ -1,6 +1,7 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "simulation_initialization.hpp"
 #include "ball_group.hpp"
+#include "stage_io.hpp"
 #include "../utilities/Utils.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include <iostream>
@@ -51,7 +52,7 @@ void simulation_initialization::initialize_configured(Ball_group& state, const s
 void simulation_initialization::relaxInit(Ball_group& state, const std::string path)
 {
     int restart;
-    restart = state.check_restart(path,/*relax=*/true);
+    restart = state.attrs.v2 ? 0 : state.check_restart(path,/*relax=*/true);
     bool relax;
     int index;
     std::string filename;
@@ -66,7 +67,8 @@ void simulation_initialization::relaxInit(Ball_group& state, const std::string p
     {
         //relax should be false because in this case filename is what we want to load
         //so if this is not a restart, we want to load the final state of the non-relaxed version
-        filename = find_file_name(path,state.attrs.relax_index,/*relax=*/false);
+        filename = stage_io::find(path,state.attrs.relax_index);
+        if (filename.empty()) filename = find_file_name(path,state.attrs.relax_index,/*relax=*/false);
     }
     // If the simulation is complete exit now. Otherwise, the call to
     //find_restart_point will possibly delete one of the data files
@@ -116,7 +118,9 @@ void simulation_initialization::colliderInit(Ball_group& state, const std::strin
 void simulation_initialization::aggregationInit(Ball_group& state, const std::string path,const int index/*=-1*/)
 {
     int restart;
-    if (index < 0)
+    const auto source = index >= 0 ? stage_io::find(path,index) : std::string{};
+    if (index < 0 && state.attrs.v2) restart = 0;
+    else if (index < 0)
     {
         restart = state.check_restart(path);
     }
@@ -133,7 +137,9 @@ void simulation_initialization::aggregationInit(Ball_group& state, const std::st
         MPIsafe_exit(0);
     }
 
-    std::string filename = find_restart_point(path,index/*,relax=false*/);
+    std::string filename;
+    if (!source.empty() && stage_io::is_v2(source)) filename = source;
+    else if (restart) filename = find_restart_point(path,index);
 
     bool just_restart = false;
 
@@ -376,12 +382,22 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
 
     Ball_group projectile;
     projectile.parse_input_file(projectilePath);
+    if (state.attrs.v2) {
+        projectile.attrs.v2 = true;
+        projectile.attrs.JKR = state.attrs.JKR;
+        projectile.attrs.material = state.attrs.material;
+    }
     projectile.loadSim(projectilePath, pName);
     projectile.calc_v_collapse();
     projectile.to_origin();
 
     Ball_group target;
     target.parse_input_file(targetPath);
+    if (state.attrs.v2) {
+        target.attrs.v2 = true;
+        target.attrs.JKR = state.attrs.JKR;
+        target.attrs.material = state.attrs.material;
+    }
     target.loadSim(targetPath, tName);
     target.calc_v_collapse();
     target.to_origin();
@@ -427,7 +443,7 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
     // target.calc_momentum("Target");
 
     state.allocate_group(projectile.attrs.num_particles + target.attrs.num_particles);
-    if (get_JKR(path))
+    if (state.attrs.v2 ? state.attrs.JKR : get_JKR(path))
     {
         state.allocate_group_JKR(projectile.attrs.num_particles + target.attrs.num_particles);
     }
@@ -446,6 +462,10 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
         state.set_num_groups();
     }
 
+    if (state.attrs.v2 && state.attrs.JKR) {
+        state.JKRpropertiesInit(state.attrs.material);
+        state.JKRreducedInit();
+    }
     // attrs.v_collapse = new_v_collapse;
 
 

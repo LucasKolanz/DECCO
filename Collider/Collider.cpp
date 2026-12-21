@@ -14,6 +14,7 @@
 
 
 #include "ball_group.hpp"
+#include "stage_io.hpp"
 #include "../timing/timing.hpp"
 #include "../utilities/Utils.hpp"
 #include "../utilities/MPI_utilities.hpp"
@@ -114,7 +115,7 @@ main(int argc, char* argv[])
     //If anything happens with random before here, it will not have the
     //proper seed. But you cannot call this anywhere in Ball_group because
     //then it can be called multiple times throughout the run. 
-    dummy.attrs.seed = set_seed_from_input(location,dummy.attrs.output_folder+"seedFile.txt");
+    if (!dummy.attrs.v2) dummy.attrs.seed = set_seed_from_input(location,dummy.attrs.output_folder+"seedFile.txt");
     // std::cerr<<"location: "<<location<<std::endl;
     // std::cerr<<"dummy.attrs.output_folder: "<<dummy.attrs.output_folder<<std::endl;
     // std::cerr<<"dummy.attrs.seed: "<<dummy.attrs.seed<<std::endl;
@@ -148,7 +149,25 @@ main(int argc, char* argv[])
         "Using "+radiiDist+" particle radii distribution\n");
     MPIsafe_print(std::cerr,message);
 
-    if (dummy.attrs.typeSim == collider)
+    if (dummy.attrs.v2) {
+#ifndef GPU_ENABLE
+        try {
+            Ball_group job;
+            job.parse_input_file(location);
+            stage_io::run(job,location,safetyChecks);
+        } catch (const std::exception& e) {
+            MPIsafe_print(std::cerr,std::string("Stage failed: ")+e.what()+"\n");
+            MPIsafe_exit(EXIT_FAILURE);
+        } catch (...) {
+            MPIsafe_print(std::cerr,"Stage failed while processing simulation data.\n");
+            MPIsafe_exit(EXIT_FAILURE);
+        }
+#else
+        MPIsafe_print(std::cerr,"v2 requires the CPU build.\n");
+        MPIsafe_exit(EXIT_FAILURE);
+#endif
+    }
+    else if (dummy.attrs.typeSim == collider)
     {
         // MPIsafe_print(std::cerr,"COLLIDER NOT IMPLIMENTED\n");
         // MPIsafe_exit(-1);
@@ -432,7 +451,7 @@ safetyChecks(Ball_group &O) //Should be ready to call sim_looper after running t
         MPIsafe_exit(EXIT_FAILURE);
     }
 
-    if (O.attrs.skip <= 1) {
+    if (!O.attrs.skip || (!O.attrs.v2 && O.attrs.skip == 1)) {
         fprintf(stderr, "\nSKIP NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }

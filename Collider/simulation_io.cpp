@@ -1,6 +1,7 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "simulation_io.hpp"
 #include "ball_group.hpp"
+#include "stage_io.hpp"
 #include "../utilities/Utils.hpp"
 #include <algorithm>
 #include <fstream>
@@ -185,6 +186,10 @@ void simulation_io::loadSim(Ball_group& state, const std::string& path, const st
     int file_index;
 
 
+    if (state.attrs.v2 || stage_io::is_v2(path+file)) {
+        stage_io::load_snapshot(state,path+file);
+        return;
+    }
     if (file.substr(file.size()-4,file.size()) == ".csv")
     {
         state.loadDatafromCSV(path,file);
@@ -600,18 +605,20 @@ int simulation_io::check_restart(std::string folder, bool relax)
 void simulation_io::record_particle(Ball_group& state, int Ball)
 {
     // Send positions and rotations to buffer:
-    const int start = state.data->getWidth("simData")*state.attrs.num_writes+Ball*state.data->getSingleWidth("simData");
-    state.ballBuffer[start] = state.pos[Ball][0];
-    state.ballBuffer[start+1] = state.pos[Ball][1];
-    state.ballBuffer[start+2] = state.pos[Ball][2];
-    state.ballBuffer[start+3] = state.w[Ball][0];
-    state.ballBuffer[start+4] = state.w[Ball][1];
-    state.ballBuffer[start+5] = state.w[Ball][2];
-    state.ballBuffer[start+6] = state.w[Ball].norm();
-    state.ballBuffer[start+7] = state.vel[Ball][0];
-    state.ballBuffer[start+8] = state.vel[Ball][1];
-    state.ballBuffer[start+9] = state.vel[Ball][2];
-    state.ballBuffer[start+10] = state.group[Ball];
+    if (!state.attrs.v2) {
+        const int start = state.data->getWidth("simData")*state.attrs.num_writes+Ball*state.data->getSingleWidth("simData");
+        state.ballBuffer[start] = state.pos[Ball][0];
+        state.ballBuffer[start+1] = state.pos[Ball][1];
+        state.ballBuffer[start+2] = state.pos[Ball][2];
+        state.ballBuffer[start+3] = state.w[Ball][0];
+        state.ballBuffer[start+4] = state.w[Ball][1];
+        state.ballBuffer[start+5] = state.w[Ball][2];
+        state.ballBuffer[start+6] = state.w[Ball].norm();
+        state.ballBuffer[start+7] = state.vel[Ball][0];
+        state.ballBuffer[start+8] = state.vel[Ball][1];
+        state.ballBuffer[start+9] = state.vel[Ball][2];
+        state.ballBuffer[start+10] = state.group[Ball];
+    }
 
     state.KE += .5 * state.m[Ball] * state.vel[Ball].normsquared() +
             .5 * state.moi[Ball] * state.w[Ball].normsquared();  // Now includes rotational kinetic energy.

@@ -95,6 +95,12 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
     }
 
 
+    const auto schema = inputs.value("dataSchema", std::string("legacy"));
+    if (schema != "legacy" && schema != "v2") {
+        MPIsafe_print(std::cerr,"Expected legacy or v2 for dataSchema.\n");
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+    attrs.v2 = schema == "v2";
     std::string temp_dataFormat = "";
     set_attribute(inputs,"dataFormat",temp_dataFormat);
     if (temp_dataFormat == "h5" || temp_dataFormat == "hdf5")
@@ -106,6 +112,10 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
     {
         attrs.data_type = 1;
         attrs.filetype = "csv";
+    }
+    else if (attrs.v2) {
+        MPIsafe_print(std::cerr,"Expected csv, h5 or hdf5 for dataFormat.\n");
+        MPIsafe_exit(EXIT_FAILURE);
     }
 
 

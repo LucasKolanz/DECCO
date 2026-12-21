@@ -1,6 +1,7 @@
 {
     "JKR": "false",
     "relaxIndex": -1,
+    "dataSchema": "legacy",
     "dataFormat": "h5",
     "note": "",
     "OMPthreads": 1,

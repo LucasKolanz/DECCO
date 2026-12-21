@@ -12,7 +12,14 @@ from pathlib import Path
 import json
 # import matplotlib.pyplot as plt
 # from mpl_toolkits.mplot3d import Axes3D
-import h5py 
+if __package__:
+    from . import v2_reader
+else:
+    import v2_reader
+try:
+    import h5py
+except ImportError:
+    h5py = None
 #from treelib import Node, Tree
 import time
 from itertools import combinations
@@ -317,7 +324,8 @@ def get_all_indices(directory,checkpoint=False):
     for file in os.listdir(directory):
         if file.split("_")[0].isnumeric():
             #if this index has checkpointed, or this is the data file and the simulation has finished
-            if file.endswith("checkpoint.txt") or (not checkpoint and ((file.endswith("simData.csv") or (file.endswith("data.h5"))) and is_finished)):
+            trajectory = file.endswith(("simData.csv", "trajectory.csv", "data.h5"))
+            if file.endswith("checkpoint.txt") or (not checkpoint and trajectory and is_finished):
                 index = int(file.split("_")[0])
                 #make sure this index isn't already in indices
                 if index not in indices:
@@ -478,6 +486,9 @@ def plot(verts,center,radius):
 
 #
 def get_data_file(data_folder,data_index=-1,relax=False): #Works with csv or h5
+    stage = v2_reader.find(data_folder, data_index, relax)
+    if stage is not None:
+        return stage.name
     old = False
     file_suffix = ""
     rel = ''
@@ -539,6 +550,9 @@ def get_data_file(data_folder,data_index=-1,relax=False): #Works with csv or h5
         exit(-1)
 
 def get_energy_file(data_folder,data_index=-1,relax=False):
+    stage = v2_reader.find(data_folder, data_index, relax)
+    if stage is not None:
+        return stage.name.replace("trajectory.csv", "energy.csv")
     files = os.listdir(data_folder)
     rel = ""
     if relax:
@@ -588,6 +602,8 @@ def get_energy_file(data_folder,data_index=-1,relax=False):
         exit(-1)
 
 def get_h5data_from_file(file):
+    if v2_reader.is_v2(file):
+        return v2_reader.all_rows(file)
     width = -1
     with h5py.File(file, 'r') as file:
         # data = file['/simData'][:]
@@ -604,6 +620,8 @@ def get_h5data_from_file(file):
     return data
 
 def get_line_h5data_from_file(file,linenum=-1):
+    if v2_reader.is_v2(file):
+        return v2_reader.line(file, linenum)
     width = -1
     with h5py.File(file, 'r') as file:
         # data = file['/simData'][:]
@@ -628,6 +646,8 @@ def get_line_h5data_from_file(file,linenum=-1):
     return data
 
 def get_h5_energy_data_from_file(file):
+    if v2_reader.is_v2(file):
+        return v2_reader.energy(file)
     width = -1
     with h5py.File(file, 'r') as file:
         # data = file['/simData'][:]
@@ -648,6 +668,8 @@ def get_h5_energy_data_from_file(file):
     return data
 
 def get_line_h5_energy_data_from_file(file,linenum=-1):
+    if v2_reader.is_v2(file):
+        return v2_reader.energy(file)[linenum]
     width = -1
     with h5py.File(file, 'r') as file:
         # data = file['/simData'][:]
@@ -690,6 +712,9 @@ def find_files(folder, pattern):
 
 
 def get_all_line_data(data_folder,data_index=-1,linenum=-1,relax=False): #Works with csv and h5
+    stage = v2_reader.find(data_folder, data_index, relax)
+    if stage is not None:
+        return v2_reader.line(stage, linenum)
     csv_data = False
     h5_data = False
     data_file = get_data_file(data_folder,data_index,relax=relax)
@@ -730,6 +755,11 @@ def get_line_data(data_folder,data_index=-1,linenum=-1,relax=False): #Works with
 #returns all pos,vel,w (from all timesteps) for a given folder and data index
 #as arrays of shape: pos[timestep,ball,xyz]
 def get_simData(data_folder,data_index=-1,relax=False): #Works with csv and h5
+    stage = v2_reader.find(data_folder, data_index, relax)
+    if stage is not None:
+        rows = v2_reader.all_rows(stage)
+        data = rows.reshape(len(rows), -1, 11)
+        return tuple(data[:, :, sl] for sl in (slice(0,3), slice(7,10), slice(3,6)))
 
     data_file = get_data_file(data_folder,data_index,relax=relax)
 
@@ -759,6 +789,9 @@ def get_simData(data_folder,data_index=-1,relax=False): #Works with csv and h5
 
 #returns all the energy data as seperat arrays from a given folder for a given index
 def get_energy(data_folder,data_index=-1,relax=False):
+    stage = v2_reader.find(data_folder, data_index, relax)
+    if stage is not None:
+        return tuple(v2_reader.energy(stage).T)
     energy = []
     energy_file = get_energy_file(data_folder,data_index,relax=relax)
     if energy_file.endswith(".csv"):
@@ -779,6 +812,9 @@ def get_energy(data_folder,data_index=-1,relax=False):
     return time,PE,KE,E,p,L
 
 def get_last_line_energy(data_folder,data_index=-1,relax=False):
+    stage = v2_reader.find(data_folder, data_index, relax)
+    if stage is not None:
+        return v2_reader.energy(stage)[-1]
     energy_file = get_energy_file(data_folder,data_index,relax=relax)
     if energy_file.endswith(".csv"):
         try:
@@ -863,6 +899,9 @@ def write_constants(data_file, radii, mass, moi):
         print("Write constants with h5 not implimented yet.")
 
 def get_constants(data_folder,data_index=-1,relax=False):#Works with csv and h5
+    stage = v2_reader.find(data_folder, data_index, relax)
+    if stage is not None:
+        return tuple(v2_reader.constants(stage).T)
     data_file = get_data_file(data_folder,data_index,relax=relax)
     data_file = data_file.replace('simData','constants')    
     if data_file.endswith(".csv"):
@@ -876,6 +915,9 @@ def get_constants(data_folder,data_index=-1,relax=False):#Works with csv and h5
     return data_constants[:,0],data_constants[:,1],data_constants[:,2]
 
 def get_all_constants(data_folder,data_index=-1,relax=False): #Works with csv and h5
+    stage = v2_reader.find(data_folder, data_index, relax)
+    if stage is not None:
+        return v2_reader.constants(stage)
     data_file = get_data_file(data_folder,data_index,relax=relax)
     data_file = data_file.replace('simData','constants')    
     if data_file.endswith(".csv"):
@@ -2111,6 +2153,8 @@ def get_data(data_folder,data_index=-1,linenum=-1,relax=False): #Works with both
     return data,radius,mass,moi
 
 def get_all_pos_data(data_file):
+    if v2_reader.is_v2(data_file):
+        return np.stack([format_pos(row) for row in v2_reader.rows(data_file)])
     csv_data = False
     h5_data = False
     if data_file.endswith(".csv"):
@@ -2142,6 +2186,8 @@ def get_all_pos_data(data_file):
     return None
 
 def get_all_vel_data(data_file):
+    if v2_reader.is_v2(data_file):
+        return np.stack([format_vel(row) for row in v2_reader.rows(data_file)])
     csv_data = False
     h5_data = False
     if data_file.endswith(".csv"):

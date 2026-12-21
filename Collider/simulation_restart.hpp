@@ -14,5 +14,7 @@ void save(Ball_group& state, Step completed, Writer* writer,
 
 // All ranks supply the same trajectory path and original configuration.
 // Restores state and RNG, returning an append writer on rank zero only.
-std::unique_ptr<Writer> resume(Ball_group& state, const std::string& trajectory);
+// For a completed growth target, pass true to verify read-only and return no writer.
+std::unique_ptr<Writer> resume(Ball_group& state, const std::string& trajectory,
+                               bool completed = false);
 }
