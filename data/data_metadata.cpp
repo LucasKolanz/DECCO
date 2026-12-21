@@ -92,96 +92,28 @@ std::string HDF5Handler::genTimingMetaData(int width)
 }
 #endif
 
-std::string DECCOData::genMetaData(int data_index)
+std::string DECCOData::genMetaData(int index)
 {
-	if (data_index == 0)//simData
-	{
-		return genSimDataMetaData();
-	}
-	else if (data_index == 1)//energy
-	{
-		return genEnergyMetaData();
-	}
-	else if (data_index == 2)//constants
-	{
-		return genConstantsMetaData();
-	}
-	else if (data_index == 3)//timing
-	{
-		return genTimingMetaData();
-	}
-	MPIsafe_print(std::cerr,"DECCOData ERROR: data_index '"+std::to_string(data_index)+"' is out of range.\n");
-	return "DECCOData ERROR";
-}
-
-std::string DECCOData::genSimDataMetaData()
-{
-	std::string meta_data = "";
-	if (h5data)
-	{
-		#ifdef HDF5_ENABLE
-			meta_data = H.genSimDataMetaData(widths[getDataIndexFromString("simData")]);
-		#else
-			return "ERROR in genSimDataMetaData";
-		#endif
-	}
-	else if (csvdata)
-	{
-		meta_data = C.genSimDataMetaData(num_particles);
-	}
-	return meta_data;
-}
-
-std::string DECCOData::genConstantsMetaData()
-{
-	std::string meta_data = "";
-	if (h5data)
-	{
-		#ifdef HDF5_ENABLE
-			meta_data = H.genConstantsMetaData(widths[getDataIndexFromString("constants")]);
-		#else
-			return "ERROR in genConstantsMetaData";
-		#endif
-	}
-	else if (csvdata)
-	{
-		meta_data = C.genConstantsMetaData();
-	}
-	return meta_data;
-}
-
-std::string DECCOData::genEnergyMetaData()
-{
-	std::string meta_data = "";
-	if (h5data)
-	{
-		#ifdef HDF5_ENABLE
-			meta_data = H.genEnergyMetaData(widths[getDataIndexFromString("energy")]);
-		#else
-			return "ERROR in genEnergyMetaData";
-		#endif
-	}
-	else if (csvdata)
-	{
-		meta_data = C.genEnergyMetaData();
-	}
-	return meta_data;
-}
-
-std::string DECCOData::genTimingMetaData()
-{
-	std::string meta_data = "";
-	if (h5data)
-	{
-		#ifdef HDF5_ENABLE
-			meta_data = H.genTimingMetaData(widths[getDataIndexFromString("timing")]);
-		#else
-			return "ERROR in genTimingMetaData";
-		#endif
-	}
-	else if (csvdata)
-	{
-		meta_data = C.genTimingMetaData();
-	}
-	return meta_data;
+    if (index < 0 || index >= num_data_types) {
+        MPIsafe_print(std::cerr, "DECCOData ERROR: data_index '"+std::to_string(index)+"' is out of range.\n");
+        return "DECCOData ERROR";
+    }
+#ifdef HDF5_ENABLE
+    if (h5data) {
+        const auto width = widths[index];
+        switch (index) {
+            case 0: return H.genSimDataMetaData(width);
+            case 1: return H.genEnergyMetaData(width);
+            case 2: return H.genConstantsMetaData(width);
+            case 3: return H.genTimingMetaData(width);
+        }
+    }
+#endif
+    switch (index) {
+        case 0: return C.genSimDataMetaData(num_particles);
+        case 1: return C.genEnergyMetaData();
+        case 2: return C.genConstantsMetaData();
+        case 3: return C.genTimingMetaData();
+    }
+    return "DECCOData ERROR";
 }

@@ -1,8 +1,6 @@
 // Convert a single saved DECCO stage using the same backends as Collider.
-#include "legacy_io.hpp"
-#include "v2_csv.hpp"
+#include "data_io.hpp"
 #ifdef HDF5_ENABLE
-#include "v2_hdf5.hpp"
 #include <H5Cpp.h>
 #endif
 #include <charconv>
@@ -28,38 +26,6 @@ bool ends_with(const std::string& name, const std::string& suffix)
 {
     return name.size() >= suffix.size() &&
            name.compare(name.size()-suffix.size(), suffix.size(), suffix) == 0;
-}
-
-std::unique_ptr<Reader> open_input(const fs::path& path)
-{
-    const auto name = path.filename().string();
-    if (ends_with(name,"trajectory.csv")) return open_v2_csv(path.string());
-    if (ends_with(name,"simData.csv")) return open_legacy(path.string());
-    if (path.extension() != ".h5" && path.extension() != ".hdf5")
-        throw std::invalid_argument("Expected simData.csv, trajectory.csv or HDF5 input");
-#ifdef HDF5_ENABLE
-    {
-        H5::H5File file(path.string(),H5F_ACC_RDONLY);
-        if (H5Lexists(file.getId(),"schema_version",H5P_DEFAULT) > 0)
-            return open_v2_hdf5(path.string());
-    }
-    return open_legacy(path.string());
-#else
-    throw std::runtime_error("HDF5 input requires HDF5_TEST=1");
-#endif
-}
-
-std::unique_ptr<Writer> create_output(const fs::path& path, const Layout& layout)
-{
-    if (layout.schema == Schema::legacy)
-        return create_legacy(path.string(),layout.particle_count);
-    if (layout.format == Format::csv)
-        return create_v2_csv(path.string(),layout.particle_count);
-#ifdef HDF5_ENABLE
-    return create_v2_hdf5(path.string(),layout.particle_count);
-#else
-    throw std::runtime_error("HDF5 output requires HDF5_TEST=1");
-#endif
 }
 
 Step number(const std::string& text)
@@ -127,7 +93,7 @@ void convert(int argc, char** argv)
 #ifndef HDF5_ENABLE
     if (format == "h5") throw std::runtime_error("HDF5 output requires HDF5_TEST=1");
 #endif
-    auto reader = open_input(source);
+    auto reader = open_trajectory(source.string());
     const auto from = reader->layout();
     const Layout to{format == "csv" ? Format::csv : Format::hdf5,
                     schema == "v2" ? Schema::v2 : Schema::legacy,from.particle_count};
@@ -147,8 +113,7 @@ void convert(int argc, char** argv)
     const bool relax = ends_with(name,"RELAXsimData.csv") || ends_with(name,"RELAXtrajectory.csv")
                     || ends_with(name,"RELAXdata.h5") || ends_with(name,"RELAXdata.hdf5");
     const auto prefix = std::to_string(from.particle_count)+(relax ? "_RELAX" : "_");
-    const auto filename = prefix+(format == "h5" ? "data.h5" :
-                                  (schema == "v2" ? "trajectory.csv" : "simData.csv"));
+    const auto filename = trajectory_name(to,relax);
     // A sibling directory keeps incomplete stages out of the destination.
     auto temp = dest;
     temp += ".converting";
@@ -160,7 +125,7 @@ void convert(int argc, char** argv)
             clock.output << std::setprecision(std::numeric_limits<double>::max_digits10)
                          << "step,time\n";
         }
-        auto writer = create_output(temp/filename,to);
+        auto writer = create_trajectory((temp/filename).string(),to);
         writer->write_constants(reader->read_constants());
         for (std::size_t i=0; i<reader->frame_count(); ++i) {
             auto frame = reader->read_frame(i);

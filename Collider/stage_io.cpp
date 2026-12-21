@@ -5,12 +5,7 @@
 #include "simulation_restart.hpp"
 #include "../utilities/Utils.hpp"
 #include "../utilities/simple_graph.hpp"
-#include "../data/legacy_io.hpp"
-#include "../data/v2_csv.hpp"
-#ifdef HDF5_ENABLE
-#include "../data/v2_hdf5.hpp"
-#include <H5Cpp.h>
-#endif
+#include "../data/data_io.hpp"
 #include <algorithm>
 #include <limits>
 #include <fstream>
@@ -26,29 +21,17 @@ std::string prefix(const std::string& path)
     return path.substr(0, path.size()-std::string(suffix).size());
 }
 
-std::unique_ptr<Reader> open_snapshot(const std::string& path)
+Layout stage_layout(const Ball_group& state)
 {
-    if (!is_v2(path)) return open_legacy(path);
-    if (fs::path(path).extension() == ".csv") return open_v2_csv(path);
-#ifdef HDF5_ENABLE
-    return open_v2_hdf5(path);
-#else
-    throw std::runtime_error("HDF5 input requires HDF5_TEST=1");
-#endif
+    const auto& a = state.attrs;
+    return {a.data_type == 1 ? Format::csv : Format::hdf5, Schema::v2,
+            static_cast<std::size_t>(a.num_particles)};
 }
 }
 
 bool is_v2(const std::string& path)
 {
-    if (fs::path(path).extension() == ".csv")
-        return path.size() >= 14 && path.compare(path.size()-14,14,"trajectory.csv") == 0;
-#ifdef HDF5_ENABLE
-    if (fs::path(path).extension() != ".h5") return false;
-    H5::H5File file(path, H5F_ACC_RDONLY);
-    return H5Lexists(file.getId(), "schema_version", H5P_DEFAULT) > 0;
-#else
-    return false;
-#endif
+    return detect_schema(path) == Schema::v2;
 }
 
 std::string find(const std::string& folder, int index, bool relaxation)
@@ -73,7 +56,7 @@ std::string find(const std::string& folder, int index, bool relaxation)
 
 void load_snapshot(Ball_group& state, const std::string& path)
 {
-    auto reader = open_snapshot(path);
+    auto reader = open_trajectory(path);
     const auto constants = reader->read_constants();
     const auto frame = reader->read_last_frame();
     const int n = static_cast<int>(constants.size());
@@ -123,9 +106,7 @@ template<class Action> void on_root(Action action)
 std::string output(const Ball_group& state)
 {
     const auto& a = state.attrs;
-    const auto name = std::to_string(a.num_particles) + "_" +
-        (a.typeSim == relax ? "RELAX" : "") +
-        (a.data_type == 1 ? "trajectory.csv" : "data.h5");
+    const auto name = trajectory_name(stage_layout(state), a.typeSim == relax);
     return (fs::path(a.output_folder)/name).string();
 }
 
@@ -154,12 +135,7 @@ bool integrate(Ball_group& s, std::unique_ptr<Writer> writer)
         on_root([&] {
             if (fs::exists(base+"checkpoint.txt") || fs::exists(base+"restart.csv"))
                 throw std::runtime_error("Stage already exists: " + base);
-            if (a.data_type == 1) writer = create_v2_csv(path,a.num_particles);
-#ifdef HDF5_ENABLE
-            else writer = create_v2_hdf5(path,a.num_particles);
-#else
-            else throw std::runtime_error("HDF5 output requires HDF5_TEST=1");
-#endif
+            writer = create_trajectory(path, stage_layout(s));
         });
         record(s, writer.get(), 0);
     }

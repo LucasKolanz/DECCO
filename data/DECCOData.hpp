@@ -25,7 +25,6 @@ const int single_ball_widths[num_data_types] = {11,6,3,2};
 
 std::string getDataStringFromIndex(const int data_index);
 int getDataIndexFromString(std::string data_type);
-void printVec(std::vector<double> v);
 std::string trimFilename(const std::string& filename);
 
 
@@ -202,7 +201,6 @@ public:
 	    int setWrittenSoFar(const std::string path, const std::string file);
     #endif
   	void loadSimData(const std::string path, const std::string file,vec3 *pos,vec3 *w,vec3 *vel,int *group);
-	int getNumTypes();
 	int getWidth(std::string data_type);
 	static int getSingleWidth(std::string data_type);
 	std::string genMetaData(int data_index);
@@ -256,11 +254,6 @@ private:
 	#ifdef HDF5_ENABLE
 		bool writeH5(std::vector<double> &data, std::string data_type);
 	#endif
-
-	std::string genSimDataMetaData();
-	std::string genConstantsMetaData();
-	std::string genEnergyMetaData();
-	std::string genTimingMetaData();
 
 };
 

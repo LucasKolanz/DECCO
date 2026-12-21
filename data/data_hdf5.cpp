@@ -12,6 +12,7 @@
 
 
 #include "DECCOData.hpp"
+#include "legacy_particle.hpp"
 #include "../utilities/vec3.hpp"
 #include "../utilities/Utils.hpp"
 #include "../utilities/MPI_utilities.hpp"
@@ -190,25 +191,7 @@ void HDF5Handler::loadh5SimData(const std::string path, const std::string file,v
 	int single_ball_width = single_ball_widths[getDataIndexFromString("simData")];
 	int width = n_particles*single_ball_width;
 	std::vector<double> out = static_readFile("simData",width,0,true,path+file); // get last line
-	// printVec(out);
-
-	for (int i = 0; i < n_particles; ++i)
-	{
-		int out_ind = i*single_ball_width;
-		pos[i].x = out[out_ind];
-		pos[i].y = out[out_ind+1];
-		pos[i].z = out[out_ind+2];
-
-		w[i].x = out[out_ind+3];
-		w[i].y = out[out_ind+4];
-		w[i].z = out[out_ind+5];
-
-		vel[i].x = out[out_ind+7];
-		vel[i].y = out[out_ind+8];
-		vel[i].z = out[out_ind+9];
-
-		group[i] = out[out_ind+10];
-	}
+    decco::io::unpack_legacy(out, n_particles, pos, w, vel, group);
 }
 
 hsize_t HDF5Handler::get_data_length(std::string readfile,std::string datasetName)
@@ -336,7 +319,6 @@ int HDF5Handler::get_num_groups(std::string path, std::string file)
 	int single_ball_width = single_ball_widths[getDataIndexFromString("simData")];
 	int width = n_particles*single_ball_width;
 	std::vector<double> out = static_readFile("simData",width,0,true,path+file); // get last line
-	// printVec(out);
 
 	for (int i = 0; i < n_particles; ++i)
 	{

@@ -2,10 +2,6 @@
 #include "ball_group.hpp"
 #include "../utilities/Utils.hpp"
 #include "../data/resume.hpp"
-#include "../data/v2_csv.hpp"
-#ifdef HDF5_ENABLE
-#include "../data/v2_hdf5.hpp"
-#endif
 #include <algorithm>
 #include <charconv>
 #include <cstring>
@@ -323,12 +319,9 @@ std::unique_ptr<Writer> resume(Ball_group& s, const std::string& path, bool comp
             const auto rows = constants(restored);
             const auto expected = frame(restored, snap.boundary.step);
             if (completed) {
-                std::unique_ptr<Reader> reader;
-                if (snap.csv) reader = open_v2_csv(path);
-#ifdef HDF5_ENABLE
-                else reader = open_v2_hdf5(path);
-#endif
-                require(reader && reader->frame_count() == snap.boundary.frames &&
+                auto reader = open_trajectory(path);
+                require(reader->layout().schema == Schema::v2 &&
+                        reader->frame_count() == snap.boundary.frames &&
                         restored.attrs.start_step == restored.attrs.steps,
                         "Completed stage has inconsistent output");
                 verify_boundary(*reader,snap.boundary,rows,expected);

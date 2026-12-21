@@ -126,6 +126,8 @@ void csv(const std::string& dir)
 
     const auto rows = lines(dir + file);
     assert(rows.size() == 3);
+    assert(data.genMetaData(0) == rows[0] + "\n");
+    assert(data.genMetaData(1) == "Time,PE,KE,E,p,L\n");
     assert(rows[0] == "x0,y0,z0,wx0,wy0,wz0,wmag0,vx0,vy0,vz0,bound0,"
                       "x1,y1,z1,wx1,wy1,wz1,wmag1,vx1,vy1,vz1,bound1");
     assert(rows[1] == "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0");
@@ -155,6 +157,8 @@ void csv(const std::string& dir)
 
     DECCOData relax(dir + "2_RELAXsimData.csv", 2);
     assert(relax.Write(initial, "simData"));
+    std::ofstream(dir + "notes_simData.csv") << "unrelated file\n";
+    std::ofstream(dir + "999999999999999999999_simData.csv") << "out of range\n";
     assert(find_file_name(dir, 2) == dir + file);
     assert(find_file_name(dir, 2, true) == dir + "2_RELAXsimData.csv");
     assert(data.writeCheckpoint());
@@ -457,10 +461,47 @@ void limits(const std::string& dir)
 } // namespace hdf_v2_tests
 #endif
 
+namespace {
+void check_dispatch(const std::string& dir, decco::io::Format format)
+{
+    using namespace decco::io;
+    for (auto schema : {Schema::legacy, Schema::v2}) {
+        const Layout layout{format, schema, 2};
+        const auto name = trajectory_name(layout, true);
+        assert(name == (format == Format::hdf5 ? "2_RELAXdata.h5" :
+                        schema == Schema::legacy ? "2_RELAXsimData.csv" : "2_RELAXtrajectory.csv"));
+        const auto path = dir + (schema == Schema::v2 ? "new_" : "old_") + name;
+        auto writer = create_trajectory(path,layout);
+        writer->write_constants({{0,1,2,3},{1,4,5,6}});
+        writer->append_frame({7,0.5,{{0,0,{},{},{}},{1,1,{1,2,3},{4,5,6},{7,8,9}}},
+                              Energy{1,2,3,4,5}});
+        writer->flush();
+        writer.reset();
+        assert(detect_schema(path) == schema);
+        auto reader = open_trajectory(path);
+        assert(reader->layout().format == format && reader->layout().schema == schema);
+        assert(reader->read_constants()[1].mass == 5);
+        const auto frame = reader->read_last_frame();
+        assert(frame.step.has_value() == (schema == Schema::v2));
+        if (frame.step) assert(*frame.step == 7);
+        assert(frame.time == 0.5 && frame.energy && frame.energy->total == 3);
+        const auto& p = frame.particles.at(1);
+        assert(p.group_id == 1 && p.position[0] == 1);
+        assert(p.velocity[0] == 4 && p.angular_velocity[0] == 7);
+    }
+}
+}
+
 int main(int argc, char** argv)
 {
     assert(argc == 2);
     const std::string dir = std::string(argv[1]) + "/";
+    using namespace decco::io;
+    check_dispatch(dir, Format::csv);
+    contract::rejects<std::invalid_argument>([&]{ open_trajectory(dir+"2_energy.csv"); });
+    contract::rejects<std::invalid_argument>([&]{
+        create_trajectory(dir+"bad_trajectory.csv",{Format::hdf5,Schema::v2,2});
+    });
     contract::check(decco::io::Format::csv);
     csv(dir);
     legacy_tests::check_csv(dir);
@@ -468,6 +509,7 @@ int main(int argc, char** argv)
     std::cout << "CSV v2 checks passed\n";
     std::cout << "Legacy CSV and discovery checks passed\n";
 #ifdef HDF5_ENABLE
+    check_dispatch(dir, Format::hdf5);
     contract::check(decco::io::Format::hdf5);
     hdf5(dir + "1_data.h5", 2);
     hdf5(dir + "1_RELAXdata.h5", -1);
@@ -478,6 +520,7 @@ int main(int argc, char** argv)
     std::cout << "HDF5 v2 checks passed\n";
     std::cout << "Fixed and extensible HDF5 checks passed\n";
 #else
+    contract::rejects<std::runtime_error>([&]{ open_trajectory(dir+"missing.h5"); });
     contract::rejects<std::runtime_error>([&]{ decco::io::open_legacy(dir + "missing.h5"); });
     contract::rejects<std::runtime_error>([&]{ decco::io::create_legacy(dir + "disabled.h5", 1); });
     std::cout << "HDF5 checks skipped (CSV build)\n";

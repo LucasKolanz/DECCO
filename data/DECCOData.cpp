@@ -10,6 +10,7 @@
 
 
 #include "DECCOData.hpp"
+#include "legacy_particle.hpp"
 #include "../utilities/vec3.hpp"
 #include "../utilities/Utils.hpp"
 #include "../utilities/MPI_utilities.hpp"
@@ -36,19 +37,6 @@ int getDataIndexFromString(std::string data_type)
 	}
 	MPIsafe_print(std::cerr,"DECCOData ERROR: dataType '"+data_type+"' not found in class.\n");
 	return -1;
-}
-
-void printVec(std::vector<double> v)
-{
-	if (getRank() == 0)
-	{
-		int i;
-		for (i = 0; i < v.size()-1; i++)
-		{
-			std::cout<<v[i]<<", ";
-		}
-		std::cout<<v[i]<<std::endl;
-	}
 }
 
 DECCOData::~DECCOData(){};
@@ -344,30 +332,7 @@ bool DECCOData::deleteData()
 void DECCOData::loadSimData(const std::string path, const std::string file,vec3 *pos,vec3 *w,vec3 *vel,int *group)
 {
 	std::vector<double> out = Read("simData",false,-1,path+file);
-	// printVec(out);
-
-	for (int i = 0; i < num_particles; ++i)
-	{
-		int out_ind = i*getSingleWidth("simData");
-		pos[i].x = out[out_ind];
-		pos[i].y = out[out_ind+1];
-		pos[i].z = out[out_ind+2];
-
-		w[i].x = out[out_ind+3];
-		w[i].y = out[out_ind+4];
-		w[i].z = out[out_ind+5];
-
-		vel[i].x = out[out_ind+7];
-		vel[i].y = out[out_ind+8];
-		vel[i].z = out[out_ind+9];
-
-		group[i] = out[out_ind+10];
-	}
-}
-
-int DECCOData::getNumTypes()
-{
-	return num_data_types;
+    decco::io::unpack_legacy(out, num_particles, pos, w, vel, group);
 }
 
 int DECCOData::getWidth(std::string data_type)

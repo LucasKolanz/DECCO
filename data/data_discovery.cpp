@@ -1,5 +1,6 @@
 #include <iostream>
 #include <fstream>
+#include <charconv>
 #include <cmath>
 #include <limits>
 #include <iomanip>
@@ -51,25 +52,10 @@ std::string trimFilename(const std::string& file)
 //		   as a restart point, making it a bit dangerous to edit.
 std::string find_restart_point(std::string path, const int index,bool relax/*=false*/)
 {
-	std::string simDatacsv;
-	std::string datah5;
-	std::string relax_string;
-
-	if (relax)
-    {
-    	simDatacsv = "_RELAXsimData.csv";
-	    datah5 = "_RELAXdata.h5";
-		relax_string = "RELAX";
-    }
-    else
-    {
-	    simDatacsv = "_simData.csv";
-	    datah5 = "_data.h5";
-		relax_string = "";
-    }
+    const std::string relax_string = relax ? "RELAX" : "";
+    const std::string simDatacsv = "_" + relax_string + "simData.csv";
+    const std::string datah5 = "_" + relax_string + "data.h5";
 	std::string largest_file_name;
-	// std::string simDatacsv = "simData.csv";
-    // std::string datah5 = "data.h5";
     int csv = -1;
     std::string dataType = data_type_from_input(path);
     if (dataType == "csv")
@@ -226,54 +212,22 @@ std::string find_restart_point(std::string path, const int index,bool relax/*=fa
 //It differes from find_whole_file_name because it won't delete anything and you give an index of -1.
 std::string find_file_name(std::string path,int index,bool relax/*=false*/)
 {
-    std::string simDatacsv;
-	std::string datah5;
-
-	if (relax)
-    {
-    	simDatacsv = "_RELAXsimData.csv";
-	    datah5 = "_RELAXdata.h5";
-    }
-    else
-    {
-	    simDatacsv = "_simData.csv";
-	    datah5 = "_data.h5";
-    }
-
-    std::string file;
-    int file_index;
-
-
-    for (const auto & entry : fs::directory_iterator(path))
-    {
-
-        file = entry.path();
-        size_t slash_pos = file.find_last_of("/");
-        file = file.erase(0,slash_pos+1);
-        size_t _pos = file.find_first_of("_");
-
-        if (_pos != std::string::npos) // only go in here if we found a data file
-        {
-            //Is the data in csv format? (but first verify the call to substr wont fail)
-            if (file.size() >= simDatacsv.size() && file.substr(file.size()-simDatacsv.size(),file.size()) == simDatacsv)
-            {
-                file_index = stoi(file.substr(0,file.find_first_of("_")));
-
-                if (file_index == index)
-                {
-                    return path+file;
-                }
-
-            }
-            else if (file.size() >= datah5.size() && file.substr(file.size()-datah5.size(),file.size()) == datah5)
-            {
-                file_index = stoi(file.substr(0,file.find_first_of("_")));
-                if (file_index == index)
-                {
-                    return path+file;
-                }
-            }
-        }
+    const std::string prefix = relax ? "_RELAX" : "_";
+    const auto csv = prefix + "simData.csv";
+    const auto h5 = prefix + "data.h5";
+    for (const auto& entry : fs::directory_iterator(path)) {
+        const auto name = entry.path().filename().string();
+        auto matches = [&](const std::string& suffix) {
+            return name.size() >= suffix.size() &&
+                   name.compare(name.size()-suffix.size(), suffix.size(), suffix) == 0;
+        };
+        if (!matches(csv) && !matches(h5)) continue;
+        // Historical names can include additional fields after the index.
+        const auto end = name.data() + name.find('_');
+        int file_index = 0;
+        const auto parsed = std::from_chars(name.data(), end, file_index);
+        if (parsed.ec == std::errc{} && parsed.ptr == end && file_index == index)
+            return entry.path().string();
     }
 
     MPIsafe_print(std::cerr,"ERROR: file at path '"+path+"' with index '"+std::to_string(index)+"' not found. Now exiting . . .\n");

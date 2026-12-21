@@ -1,4 +1,5 @@
 #include "legacy_io.hpp"
+#include "legacy_particle.hpp"
 #include "DECCOData.hpp"
 
 #include <algorithm>
@@ -34,16 +35,12 @@ void fresh(const std::string& path)
 Frame decode(const Row& row, const Row& energy)
 {
     Frame frame;
-    frame.particles.reserve(row.size()/11);
-    for (std::size_t i = 0; i < row.size(); i += 11) {
-        const double group = row[i+10];
-        require(group >= std::numeric_limits<int>::min() && group <= max_int &&
-                std::trunc(group) == group, "Invalid legacy group ID");
-        frame.particles.push_back({i/11, static_cast<int>(group),
-            {row[i], row[i+1], row[i+2]},
-            {row[i+7], row[i+8], row[i+9]},
-            {row[i+3], row[i+4], row[i+5]}});
-    }
+    if (row.size() % legacy_particle_width)
+        throw std::runtime_error("Partial legacy particle record");
+    const auto count = row.size()/legacy_particle_width;
+    frame.particles.reserve(count);
+    for (std::size_t i = 0; i < count; ++i)
+        frame.particles.push_back(legacy_particle(row.data()+i*legacy_particle_width,i));
     if (!energy.empty()) {
         frame.time = energy[0];
         frame.energy = Energy{energy[1], energy[2], energy[3], energy[4], energy[5]};

@@ -1,5 +1,6 @@
 #include <iostream>
 #include <fstream>
+#include <sstream>
 #include <cmath>
 #include <limits>
 #include <iomanip>
@@ -10,6 +11,7 @@
 
 
 #include "DECCOData.hpp"
+#include "legacy_particle.hpp"
 #include "../utilities/vec3.hpp"
 #include "../utilities/Utils.hpp"
 #include "../utilities/MPI_utilities.hpp"
@@ -77,46 +79,13 @@ std::string CSVHandler::get_last_line(const std::string& path, const std::string
 
 void CSVHandler::loadCSVSimData(const std::string& path,const std::string& file,vec3 *pos,vec3 *w,vec3 *vel,int *group)
 {
-	std::string lineElement;
-    // Get number of balls in file
-    int num_particles = get_num_particles(path,file);
-
-    std::string line = get_last_line(path,file);
-
-    std::stringstream chosenLine(line);  // This is the last line of the read file, containing all data
-                                         // for all balls at last time step
-
-    int lineWidth = DECCOData::getSingleWidth("simData");
-    // Get position and angular velocity data:
-    for (int A = 0; A < num_particles; A++)
-    {
-        for (int i = 0; i < 3; i++)  // Position
-        {
-            std::getline(chosenLine, lineElement, ',');
-            pos[A][i] = std::stod(lineElement);
-        }
-        for (int i = 0; i < 3; i++)  // Angular Velocity
-        {
-            std::getline(chosenLine, lineElement, ',');
-            w[A][i] = std::stod(lineElement);
-        }
-        std::getline(chosenLine, lineElement, ',');  // Angular velocity magnitude skipped
-        for (int i = 0; i < 3; i++)                  // velocity
-        {
-            std::getline(chosenLine, lineElement, ',');
-            vel[A][i] = std::stod(lineElement);
-        }
-        std::getline(chosenLine,lineElement,',');
-        group[A] = std::stod(lineElement);
-
-        // for (int i = 0; i < lineWidth - 10; i++)  // We used 11 elements. This skips the rest.
-        // {
-        //     std::getline(chosenLine, lineElement, ',');
-        //     std::cerr<<"TESTTESTTEST"<<std::endl;
-        // }
-
-    }
-    // exit(0);
+    const int count = get_num_particles(path,file);
+    std::istringstream stream(get_last_line(path,file));
+    std::vector<double> row;
+    row.reserve(count * decco::io::legacy_particle_width);
+    std::string field;
+    while (std::getline(stream,field,',')) row.push_back(std::stod(field));
+    decco::io::unpack_legacy(row,count,pos,w,vel,group);
 }
 
 void CSVHandler::loadConsts(const std::string& path,const std::string& file,double *R,double *m,double *moi)

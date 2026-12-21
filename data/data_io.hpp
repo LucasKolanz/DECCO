@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <memory>
 #include <stdexcept>
 #include <vector>
 
@@ -152,5 +153,14 @@ private:
     std::optional<Step> last_step_;
     std::size_t frames_ = 0;
 };
+
+// CSV names identify the schema. HDF5 stores the version in the file.
+Schema detect_schema(const std::string& path);
+std::unique_ptr<Reader> open_trajectory(const std::string& path);
+
+// Standard stage basename and fresh writer with default storage options.
+// Use the backend factories directly for fixed capacity or legacy metadata.
+std::string trajectory_name(Layout layout, bool relaxation = false);
+std::unique_ptr<Writer> create_trajectory(const std::string& path, Layout layout);
 
 } // namespace decco::io
