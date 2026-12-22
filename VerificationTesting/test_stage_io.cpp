@@ -171,11 +171,14 @@ Ball_group collision()
     return state;
 }
 
-void v2_comparison_run(const std::string& folder, Format format, Step boundary)
+void v2_comparison_run(const std::string& folder, Format format, Step boundary, simType mode = collider)
 {
     fs::create_directories(folder);
-    const auto path = folder + trajectory_name({format,Schema::v2,2});
+    const auto path = folder + trajectory_name({format,Schema::v2,2}, mode == relax);
     auto state = collision();
+    state.attrs.typeSim = mode;
+    state.attrs.relax_index = mode == relax ? 2 : 0;
+    state.attrs.N = 2;
     state.attrs.v2 = true;
     state.attrs.data_type = format == Format::csv ? 1 : 0;
     state.attrs.output_folder = folder;
@@ -201,6 +204,79 @@ void v2_comparison_run(const std::string& folder, Format format, Step boundary)
     resumed.attrs.allocated = false;
     simulation_workflow::run_v2(resumed,folder);
     assert(serialize_rng_state() == expected_rng);
+}
+
+// The two-particle fixture represents the last stage of a growth job.
+// Compare the production runner against a checkpoint taken during contact.
+void restart_equivalence(const std::string& root, Format format, simType mode)
+{
+    const auto full = root + "continuous/";
+    const auto split = root + "interrupted/";
+    fs::create_directories(full);
+    auto reference = collision();
+    auto& a = reference.attrs;
+    a.typeSim = mode;
+    a.N = 2;
+    a.relax_index = mode == relax ? 2 : 0;
+    a.v2 = true;
+    a.output_folder = full;
+    a.data_type = format == Format::csv ? 1 : 0;
+    seed_generators(121);
+    random_gaussian();
+    const bool accepted = simulation_io::run_stage(reference, nullptr);
+    assert(accepted);
+    const auto expected_rng = serialize_rng_state();
+    const auto next_draw = random_gaussian();
+    v2_comparison_run(split, format, split_step, mode);
+    assert(serialize_rng_state() == expected_rng);
+    assert(random_gaussian() == next_draw);
+
+    const auto name = trajectory_name({format, Schema::v2, 2}, mode == relax);
+    for (const auto& folder : {full, split}) {
+        assert(simulation_io::find_stage(folder, 2, mode == relax) == folder + name);
+        assert(simulation_io::find_stage(folder, 2, mode != relax).empty());
+        assert(fs::exists(simulation_io::prefix(folder + name) + "checkpoint.txt"));
+    }
+    auto baseline = open_trajectory(full + name);
+    auto resumed = open_trajectory(split + name);
+    assert(baseline->frame_count() == final_step / cadence + 2);
+    assert(resumed->frame_count() == baseline->frame_count());
+    for (std::size_t i = 0; i < baseline->frame_count(); ++i) {
+        const auto lhs = baseline->read_frame(i);
+        const auto rhs = resumed->read_frame(i);
+        const Step step = std::min<Step>(i * cadence, final_step);
+        assert(lhs.step == step && rhs.step == step);
+        compare_frames(lhs, rhs);
+        equivalent(*lhs.time, step * timestep);
+        if (step == split_step) assert(lhs.energy->potential > 0);
+    }
+    baseline.reset();
+    resumed.reset();
+
+    // A completed attempt must be safe to submit again.
+    Ball_group finished;
+    finished.attrs.typeSim = mode;
+    finished.attrs.N = 2;
+    finished.attrs.relax_index = a.relax_index;
+    finished.attrs.output_folder = split;
+    finished.attrs.v2 = true;
+    finished.attrs.data_type = a.data_type;
+    const auto before = serialize_rng_state();
+    simulation_workflow::run_v2(finished, split);
+    assert(serialize_rng_state() == before);
+    assert(open_trajectory(split + name)->frame_count() == final_step / cadence + 2);
+
+    // Validate the final restart itself, including the state used by the next force step.
+    simulation_io::resume_stage(finished, split + name, true);
+    assert(serialize_rng_state() == expected_rng);
+    equivalent(finished.attrs.simTimeElapsed, final_step * timestep);
+    equivalent(finished.distances[0], reference.distances[0]);
+    for (int i = 0; i < 2; ++i) {
+        for (int k = 0; k < 3; ++k) {
+            equivalent(finished.acc[i][k], reference.acc[i][k]);
+            equivalent(finished.aacc[i][k], reference.aacc[i][k]);
+        }
+    }
 }
 
 // Exercise fresh starts directly. The continuation fixture above enters
@@ -239,6 +315,10 @@ void fresh_cadence(const std::string& root, Format format, bool debug, Step step
 
 void compare_schemas(const std::string& folder, Format format)
 {
+    restart_equivalence(folder+"collision/",format,collider);
+    restart_equivalence(folder+"relax/",format,relax);
+    restart_equivalence(folder+"BPCA/",format,BPCA);
+    restart_equivalence(folder+"BCCA/",format,BCCA);
     fresh_cadence(folder,format,false,1);
     fresh_cadence(folder,format,true,6);
     const auto dir = folder + "legacy/";

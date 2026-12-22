@@ -42,7 +42,44 @@ def read_stage(folder, n):
     return constants, states.reshape(-1, n, 11), energy, steps
 
 
-def compare_stage(left, right, n, rtol, atol, time_rtol, allow_final):
+def geometry(constants, states):
+    """Mass-weighted radius of gyration of centers, outer radius and overlap count."""
+    radii, masses = constants[:, 0], constants[:, 1]
+    if np.any(radii <= 0) or np.any(masses <= 0):
+        raise ValueError("Invalid particle radius or mass")
+    pos = states[:, :, :3]
+    center = np.average(pos, axis=1, weights=masses)
+    distances = np.linalg.norm(pos - center[:, None, :], axis=2)
+    gyration = np.sqrt(np.average(distances**2, axis=1, weights=masses))
+    outer = np.max(distances + radii, axis=1)
+    # Count geometric overlaps once per pair. Adhesive forces may persist beyond overlap.
+    overlaps = np.zeros(len(states), dtype=int)
+    for i in range(len(radii) - 1):
+        separation = np.linalg.norm(pos[:, i+1:] - pos[:, i:i+1], axis=2)
+        overlaps += np.count_nonzero(separation < radii[i] + radii[i+1:], axis=1)
+    if not np.isfinite(gyration).all() or not np.isfinite(outer).all():
+        raise ValueError("Nonfinite aggregate geometry")
+    return gyration, outer, overlaps
+
+
+def restart_rng(folder, stage, frames, last_step):
+    """Read the v2 output boundary and serialized engine from a completed stage."""
+    if not (folder / f"{stage}_checkpoint.txt").is_file():
+        raise ValueError(f"Missing completion marker in {folder}")
+    with (folder / f"{stage}_restart.csv").open() as stream:
+        if not stream.readline().startswith("DECCO_RESTART_V1,"):
+            raise ValueError("Unknown restart format")
+        boundary = stream.readline().strip().split(",")
+        if (len(boundary) != 6 or boundary[0] != "output" or
+                int(boundary[1]) != frames or int(boundary[2]) != last_step):
+            raise ValueError(f"Restart boundary differs from trajectory in {folder}")
+        for line in stream:
+            if line.startswith("rng,") and line[4:].strip():
+                return line[4:].strip()
+    raise ValueError(f"Missing random engine state in {folder}")
+
+
+def compare_stage(left, right, n, rtol, atol, time_rtol, allow_final, check_restart=False):
     c, x, e, steps = read_stage(left, n)
     d, y, f, other = read_stage(right, n)
     if c.shape != d.shape:
@@ -54,19 +91,24 @@ def compare_stage(left, right, n, rtol, atol, time_rtol, allow_final):
         raise ValueError(f"Saved frame counts differ ({len(e)} vs {len(f)})")
     if steps[0] is not None and other[0] is not None and steps != other:
         raise ValueError("Saved integration steps differ")
+    if check_restart:
+        if steps[0] is None or other[0] is None:
+            raise ValueError("Expected v2 trajectories for both attempts")
+        if restart_rng(left, n, len(e), steps[-1]) != restart_rng(right, n, len(f), other[-1]):
+            raise ValueError("Saved random engine states differ")
     result = []
     curves = {}
-    for name, a, b in zip(METRICS,
-            [*c.T, x[:,:,:3], x[:,:,7:10], x[:,:,3:6], x[:,:,10], *e[:,1:].T, e[:,0]],
-            [*d.T, y[:,:,:3], y[:,:,7:10], y[:,:,3:6], y[:,:,10], *f[:,1:].T, f[:,0]]):
+    for name, a, b in zip(METRICS + ["gyration_radius", "outer_radius", "overlap_count"],
+            [*c.T, x[:,:,:3], x[:,:,7:10], x[:,:,3:6], x[:,:,10], *e[:,1:].T, e[:,0], *geometry(c, x)],
+            [*d.T, y[:,:,:3], y[:,:,7:10], y[:,:,3:6], y[:,:,10], *f[:,1:].T, f[:,0], *geometry(d, y)]):
         if name in ("radius", "mass", "inertia"):
             a, b = a[None, :], b[None, :]
         a, b = a[:count], b[:count]
         error = np.abs(a-b)
         scale = np.maximum(np.abs(a), np.abs(b))
-        relative = np.divide(error, scale, out=np.zeros_like(error), where=scale > 0)
+        relative = np.divide(error, scale, out=np.zeros_like(error, dtype=float), where=scale > 0)
         limit = atol + rtol*scale
-        if name == "group":
+        if name in ("group", "overlap_count"):
             limit = 0
         if name == "time":
             limit = time_rtol*scale
@@ -140,6 +182,7 @@ def main():
                         if not (folder/"timing.txt").is_file():
                             raise ValueError(f"Missing or incomplete job {folder}")
                     configs = [json.loads((folder/"input.json").read_text()) for folder in folders]
+                    both_v2 = all(config.get("dataSchema") == "v2" for config in configs)
                     for key in ("output_folder","note","dataFormat","dataSchema","project_directory","data_directory"):
                         for config in configs:
                             config.pop(key, None)
@@ -156,7 +199,8 @@ def main():
                 for n in a:
                     try:
                         rows, times, curves, extra = compare_stage(*folders, n, args.rtol, args.atol,
-                                                                  args.time_rtol, args.allow_v2_final)
+                                                                  args.time_rtol, args.allow_v2_final,
+                                                                  check_restart=both_v2)
                         report.writerows([label, n, *row] for row in rows)
                         checked += 1
                         if not args.no_plots:

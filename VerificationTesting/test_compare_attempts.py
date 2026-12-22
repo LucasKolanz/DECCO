@@ -3,6 +3,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
+
 import compare_attempts as comparison
 from compare_attempts import v2_reader as reader
 
@@ -124,3 +126,35 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(run.call_count, 7)
         self.assertTrue(all("jkrCollisionVerification" not in call.args[0][2]
                             for call in run.call_args_list))
+
+    def test_geometry(self):
+        constants = np.array([[1., 1., 1.], [1., 3., 1.]])
+        states = np.zeros((2, 2, 11))
+        states[:, 1, 0] = [4., 1.]
+        states[1, :, 1] = 8.
+        gyration, outer, overlaps = comparison.geometry(constants, states)
+        np.testing.assert_allclose(gyration, [np.sqrt(3), np.sqrt(3)/4])
+        np.testing.assert_allclose(outer, [4., 1.75])
+        np.testing.assert_array_equal(overlaps, [0, 1])
+
+    def test_restart_comparison(self):
+        def check():
+            comparison.compare_stage(self.left, self.right, 1, 1e-10, 0, 1e-8, False,
+                                     check_restart=True)
+
+        rows = "DECCO_RESTART_V1,1\noutput,2,10,0,0,0\nrng,engine A\n"
+        for folder in (self.left, self.right):
+            self.modern(folder)
+            (folder / "1_checkpoint.txt").touch()
+            (folder / "1_restart.csv").write_text(rows)
+        check()
+        path = self.right / "1_restart.csv"
+        path.write_text(rows.replace("engine A", "engine B"))
+        with self.assertRaisesRegex(ValueError, "engine states differ"):
+            check()
+        path.write_text(rows.replace("2,10,", "2,9,"))
+        with self.assertRaisesRegex(ValueError, "boundary"):
+            check()
+        (self.right / "1_checkpoint.txt").unlink()
+        with self.assertRaisesRegex(ValueError, "completion marker"):
+            check()

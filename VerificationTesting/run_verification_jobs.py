@@ -14,14 +14,27 @@ import time
 SCRIPTS = Path(__file__).resolve().parent
 
 
-def physical_cpus(allowed, topology=Path('/sys/devices/system/cpu')):
+def physical_cpus(allowed, topology=Path('/sys/devices/system/cpu'), cpuinfo=Path('/proc/cpuinfo')):
     """One allowed logical CPU per socket/core pair; never use SMT siblings together."""
+    ids = {}
+    try:
+        for cpu in sorted(allowed):
+            folder = topology / f'cpu{cpu}' / 'topology'
+            ids[cpu] = ((folder / 'physical_package_id').read_text().strip(),
+                        (folder / 'core_id').read_text().strip())
+    except FileNotFoundError:
+        # Some containers expose socket/core IDs only through procfs.
+        ids.clear()
+        for block in cpuinfo.read_text().split('\n\n'):
+            fields = dict(line.split(':', 1) for line in block.splitlines() if ':' in line)
+            fields = {key.strip(): value.strip() for key, value in fields.items()}
+            if all(fields.get(key) for key in ('processor', 'physical id', 'core id')):
+                ids[int(fields['processor'])] = (fields['physical id'], fields['core id'])
+        if not set(allowed).issubset(ids):
+            raise RuntimeError('Missing socket/core IDs for allowed CPUs in sysfs and procfs')
     cores = {}
     for cpu in sorted(allowed):
-        folder = topology / f'cpu{cpu}' / 'topology'
-        key = ((folder / 'physical_package_id').read_text().strip(),
-               (folder / 'core_id').read_text().strip())
-        cores.setdefault(key, cpu)
+        cores.setdefault(ids[cpu], cpu)
     return list(cores.values())
 
 

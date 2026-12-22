@@ -21,6 +21,18 @@ class ParallelVerificationTests(unittest.TestCase):
             self.assertEqual(physical_cpus({2,3,6,7}, root), [2,3,7])
             self.assertEqual(physical_cpus({6,7}, root), [6,7])
 
+    def test_procfs_topology(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            info = root / "cpuinfo"
+            info.write_text("\n\n".join(
+                f"processor : {cpu}\nphysical id : {socket}\ncore id : 0"
+                for cpu, socket in [(0, 0), (1, 1), (2, 0)]))
+            self.assertEqual(physical_cpus({0, 1, 2}, root, info), [0, 1])
+            self.assertEqual(physical_cpus({1, 2}, root, info), [1, 2])
+            with self.assertRaises(RuntimeError):
+                physical_cpus({3}, root, info)
+
     @unittest.skipUnless(hasattr(os, 'sched_getaffinity') and shutil.which('taskset'), 'Linux/taskset required')
     def test_global_limit_affinity_and_logs(self):
         cpus = physical_cpus(os.sched_getaffinity(0))[:2]
