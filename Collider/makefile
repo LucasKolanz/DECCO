@@ -128,6 +128,7 @@ $(OBJDIR)/%.o: %.cpp $(HPP) | $(OBJDIR)
 
 # Clean
 clean:
+	rm -f $(OBJDIR)/utilities_test
 	rm -f $(OBJDIR)/decco_convert $(OBJDIR)/stage_io_test $(OBJDIR)/restart_test $(OBJDIR)/rng_state_test $(OBJDIR)/data_io_test $(OBJDIR)/*.o $(EXEC) $(TEST_EXEC) $(OBJDIR)/config_io_test $(OBJDIR)/rigid_motion_test $(OBJDIR)/rigid_state_test $(OBJDIR)/step_recording_test $(OBJDIR)/collision_setup_test $(OBJDIR)/rigid_dynamics_test $(OBJDIR)/timestep_control_test $(OBJDIR)/aggregate_properties_test $(OBJDIR)/particle_initialization_test $(OBJDIR)/jkr_initialization_test $(OBJDIR)/initial_forces_test $(OBJDIR)/motion_integration_test $(OBJDIR)/aggregate_transformations_test $(OBJDIR)/contact_forces_test $(OBJDIR)/simulation_initialization_test $(OBJDIR)/simulation_runner_test $(OBJDIR)/potential_energy_test $(OBJDIR)/cpu_step_test $(OBJDIR)/constructor_dispatch_test $(OBJDIR)/ball_group_storage_test
 # Regression checks that use temporary files rather than simulation job folders.
 .PHONY: check-config-io
@@ -300,12 +301,23 @@ $(OBJDIR)/data_io_test: ../VerificationTesting/test_data_io.cpp ../data/data_io.
 check-data-io: $(OBJDIR)/data_io_test
 	@tmp=$$(mktemp -d) || exit 1; trap 'rm -rf "$$tmp"' EXIT; $(OBJDIR)/data_io_test "$$tmp"
 
-.PHONY: check-rng-state
-$(OBJDIR)/rng_state_test: ../VerificationTesting/test_rng_state.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
+# Standalone utility tests share production objects with Collider.
+UTILITY_OBJECTS = $(addprefix $(OBJDIR)/,Utils.o vec3.o MPI_utilities.o math.o simple_graph.o)
+UTILITY_HEADERS = $(wildcard ../utilities/*.hpp)
+$(UTILITY_OBJECTS): $(UTILITY_HEADERS)
 
+$(OBJDIR)/rng_state_test: ../VerificationTesting/test_rng_state.cpp $(UTILITY_OBJECTS) $(UTILITY_HEADERS) | $(OBJDIR)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(UTILITY_OBJECTS) $(filter-out $(HDF5_LIBS),$(LIBS))
+
+$(OBJDIR)/utilities_test: ../VerificationTesting/test_utilities.cpp $(UTILITY_OBJECTS) $(UTILITY_HEADERS) | $(OBJDIR)
+	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(UTILITY_OBJECTS) $(filter-out $(HDF5_LIBS),$(LIBS))
+
+.PHONY: check-rng-state check-utilities
 check-rng-state: $(OBJDIR)/rng_state_test
 	$(OBJDIR)/rng_state_test
+
+check-utilities: check-rng-state $(OBJDIR)/utilities_test
+	@tmp=$$(mktemp -d) || exit 1; trap 'rm -rf "$$tmp"' EXIT; $(OBJDIR)/utilities_test "$$tmp"
 
 .PHONY: check-restart
 $(OBJDIR)/restart_test: ../VerificationTesting/test_restart.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)

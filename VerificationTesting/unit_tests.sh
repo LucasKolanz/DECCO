@@ -34,7 +34,7 @@ collider_tests=(
 )
 
 usage() {
-    printf 'Usage: bash %s [all|collider|data|python]\n' "${0##*/}"
+    printf 'Usage: bash %s [all|collider|data|utilities|python]\n' "${0##*/}"
 }
 
 if (( $# > 1 )); then
@@ -44,9 +44,10 @@ fi
 
 suite="${1:-all}"
 case "${suite,,}" in
-    all) cpp_tests=("${data_tests[@]}" "${collider_tests[@]}") ;;
+    all) cpp_tests=(check-utilities "${data_tests[@]}" "${collider_tests[@]}") ;;
     collider|collider/) cpp_tests=("${collider_tests[@]}") ;;
     data|data/) cpp_tests=("${data_tests[@]}") ;;
+    utilities|utilities/) cpp_tests=(check-utilities) ;;
     python) cpp_tests=() ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;

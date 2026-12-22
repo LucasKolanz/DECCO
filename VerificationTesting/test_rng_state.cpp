@@ -1,4 +1,6 @@
 #include <cassert>
+#include <cmath>
+#include <random>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -41,8 +43,51 @@ void reject(const std::string& bad)
     }
 }
 
+// Independent engine and analytical acceptance ratios catch changes that
+// replaying the same sampler twice would miss. Use the local standard library
+// for normal variates, since their implementation varies across platforms.
+void sampling_baseline()
+{
+    constexpr unsigned seed = 101;
+    seed_generators(seed);
+    std::mt19937_64 engine(seed);
+    auto uniform = [&] { return std::generate_canonical<double, 53>(engine); };
+    auto normal = [&] { return std::normal_distribution<double>{}(engine); };
+    const double pi = std::acos(-1.0);
+    const double speed_scale = std::sqrt((3*pi-8)/pi);
+    constexpr double sigma = 0.2;
+    for (int i = 0; i < 16; ++i) {
+        const double radius = std::cbrt(8 * uniform());
+        const double x = normal();
+        const double y = normal();
+        const double z = normal();
+        const double length = std::sqrt(x*x + y*y + z*z);
+        const auto position = rand_vec3(2);
+        assert(std::abs(position.x - radius*x/length) < 1e-13);
+        assert(std::abs(position.y - radius*y/length) < 1e-13);
+        assert(std::abs(position.z - radius*z/length) < 1e-13);
+
+        // Maxwell density relative to its peak at sqrt(2), for a = 1.
+        double speed;
+        do {
+            speed = 20 * speed_scale * uniform();
+        } while (uniform() > 0.5 * speed*speed * std::exp(1 - 0.5*speed*speed));
+        assert(std::abs(max_bolt_dist(1.0) - speed) < 1e-13);
+
+        // Lognormal density relative to its mode at radius 1.
+        double size, scaled_log;
+        do {
+            size = 20 * sigma * uniform();
+            scaled_log = std::log(size) / sigma;
+        } while (uniform() > std::exp(-0.5 * scaled_log * scaled_log));
+        assert(std::abs(lognorm_dist(1.0, sigma) - size) < 1e-13);
+        assert(rand_between(0, 1) == uniform());
+    }
+}
+
 void check()
 {
+    sampling_baseline();
     seed_generators(101);
     const auto initial = shared_rng_state();
     const auto uniform = rand_between(0, 1);

@@ -1,0 +1,155 @@
+// Numerical and file-format baselines for the utilities refactor.
+#include "../utilities/Utils.hpp"
+#include "../utilities/math.hpp"
+#include "../utilities/simple_graph.hpp"
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <fstream>
+#include <sstream>
+#ifdef MPI_ENABLE
+#include <mpi.h>
+#endif
+
+namespace {
+void near(double actual, double expected)
+{
+    assert(std::isfinite(actual));
+    assert(std::abs(actual - expected) <= 1e-13 * std::max(1.0, std::abs(expected)));
+}
+
+void near(const vec3& actual, const vec3& expected)
+{
+    for (int i = 0; i < 3; ++i) near(actual[i], expected[i]);
+}
+
+void vectors_and_matrices()
+{
+    const vec3 a{3, 4, 0}, b{1, -2, 3};
+    near(a.normsquared(), 25);
+    near(a.normalized_safe(), {0.6, 0.8, 0});
+    near(a.dot(b), -5);
+    near(a.cross(b), {12, -9, -10});
+    near(a.rot('z', std::acos(-1.0)/2), {-4, 3, 0});
+
+    // A nonsymmetric matrix makes row/column reversals visible.
+    const mat3 matrix{{{1, 2, 3}, {0, 1, 4}, {5, 6, 0}}};
+    const mat3 expected{{{-24, 18, 5}, {20, -15, -4}, {-5, 4, 1}}};
+    const auto inverse = inverse3x3(matrix);
+    for (int i = 0; i < 3; ++i) near(inverse[i], expected[i]);
+    near(matTimesVec(matrix, b), {6, 10, -7});
+    near(matTimesVec(inverse, matTimesVec(matrix, b)), b);
+}
+
+void rotations()
+{
+    const double half_pi = std::acos(-1.0)/2;
+    const vec3 v{2, -3, 5};
+    // 120 degrees about (1,1,1) cycles the coordinate axes.
+    const rotation cyclic(0.5, vec3{0.5, 0.5, 0.5});
+    const vec3 expected{5, 2, -3};
+    near(quatRotate(cyclic, v), expected);
+    near(cyclic.rotate_vector(v), expected);
+    near(cyclic.localToWorld(v), expected);
+    near(cyclic.worldToLocal(expected), v);
+    near((cyclic * cyclic.conj()).localToWorld(v), v);
+
+    rotation orientation;
+    orientation.exponential_integrate({0, 0, 1}, half_pi);
+    near(orientation.localToWorld(v), {3, 2, 5});
+    // A second turn about the body x axis distinguishes multiplication order.
+    orientation.exponential_integrate({1, 0, 0}, half_pi);
+    near(orientation.localToWorld(v), expected);
+    orientation.exponential_integrate({0, 0, 0}, 1.0);
+    near(orientation.rotate_vector(v), expected);
+    near(orientation.w*orientation.w + orientation.get_vec().normsquared(), 1);
+}
+
+void geometry()
+{
+    const vec3 direction{3, 4, 0};
+    const auto basis = local_coordinates(to_double3(direction));
+    near(to_vec3(basis.x), {0.6, 0.8, 0});
+    near(to_vec3(basis.y), {0.8, -0.6, 0});
+    near(to_vec3(basis.z), {0, 0, 1});
+    const auto shift = perpendicular_shift(basis, 5, -2);
+    near(shift, {4, -3, -2});
+    near(shift.dot(direction), 0);
+
+    const vec3 origin{0, 0, 0}, velocity{2, 0, 0};
+    assert(line_sphere_intersect(origin, velocity, {4, 0, 0}, 1));
+    assert(line_sphere_intersect(origin, velocity, {4, 1, 0}, 1));
+    assert(!line_sphere_intersect(origin, velocity, {4, 1.1, 0}, 1));
+    // Existing predicate tests the infinite line in both directions.
+    assert(line_sphere_intersect(origin, velocity, {-4, 0, 0}, 1));
+}
+
+void connectivity()
+{
+    vec3 pos[] = {{0, 0, 0}, {2.01, 0, 0}, {4.02, 0, 0}};
+    double radii[] = {1, 1, 1};
+    assert(isConnected(pos, radii, 1));
+    assert(isConnected(pos, radii, 3)); // Chain within the 1% tolerance.
+    pos[2].x = 4.04;
+    assert(!isConnected(pos, radii, 3));
+    radii[2] = 1.1;
+    assert(isConnected(pos, radii, 3));
+}
+
+void formatting_and_input(const std::string& folder)
+{
+    assert(dToSci(1.25) == "1.250000e+00");
+    assert(vToSci({1, 0, -2}) == "1.000000e+00,0.000000e+00,-2.000000e+00");
+    assert(scientific(1.25) == "1.250000000000000e+00");
+    assert(scientific(vec3{1, 0, -2}) ==
+           "1.000000000000000e+00,0.000000000000000e+00,-2.000000000000000e+00");
+    assert(rounder(12.345, 4) == "12.3"); // Character truncation.
+    if (getRank() == 0) {
+        std::ofstream out(folder + "/input.json");
+        out << R"({"dataFormat":"csv","N":8})";
+        assert(out.good());
+    }
+    MPIsafe_barrier();
+    const auto config = getJsonFromFolder(folder);
+    int count = -1;
+    set_attribute(config, "N", count);
+    assert(count == 8);
+    set_attribute(config, "absent", count);
+    assert(count == 8);
+    assert(data_type_from_input(folder + "/") == "csv");
+}
+
+void communication()
+{
+    const int rank = getRank();
+    assert(rank >= 0 && rank < getSize());
+    std::string text = rank == 0 ? "DECCO" : "";
+    int count = rank == 0 ? 8 : 0;
+    double value = rank == 0 ? 0.125 : 0;
+    MPIsafe_bcast_string(text, 0);
+    MPIsafe_bcast_int(count, 0);
+    MPIsafe_bcast_double(value, 0);
+    assert(text == "DECCO" && count == 8 && value == 0.125);
+    std::ostringstream stream;
+    MPIsafe_print(stream, text);
+    assert(stream.str() == (rank == 0 ? text : ""));
+}
+}
+
+int main(int argc, char** argv)
+{
+#ifdef MPI_ENABLE
+    MPI_Init(&argc, &argv);
+#endif
+    assert(argc == 2);
+    vectors_and_matrices();
+    rotations();
+    geometry();
+    connectivity();
+    formatting_and_input(argv[1]);
+    communication();
+    MPIsafe_print(std::cout, "Utility regression checks passed.\n");
+#ifdef MPI_ENABLE
+    MPI_Finalize();
+#endif
+}
