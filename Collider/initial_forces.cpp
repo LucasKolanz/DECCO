@@ -2,7 +2,7 @@
 #include "initial_forces.hpp"
 #include "ball_group.hpp"
 #include "../utilities/MPI_utilities.hpp"
-#include "../utilities/Utils.hpp"
+#include "../utilities/formatting.hpp"
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -110,10 +110,10 @@ void initial_forces::init_conditions_JKR(Ball_group& state)
                 if ((slidingTorqueA+slidingTorqueB+internalTorqueA+internalTorqueB).norm() > 1e-10)
                 {
                     MPIsafe_print(std::cerr,"ERROR: sliding degrees of freedom not conserved in init_conditions_JKR.");
-                    MPIsafe_print(std::cerr,"(slidingTorqueA) = "+scientific(slidingTorqueA)+"\n");
-                    MPIsafe_print(std::cerr,"(slidingTorqueB) = "+scientific(slidingTorqueB)+"\n");
-                    MPIsafe_print(std::cerr,"(internalTorqueA) = "+scientific(internalTorqueA)+"\n");
-                    MPIsafe_print(std::cerr,"(internalTorqueB) = "+scientific(internalTorqueB)+"\n");
+                    MPIsafe_print(std::cerr,"(slidingTorqueA) = "+formatting::scientific(slidingTorqueA)+"\n");
+                    MPIsafe_print(std::cerr,"(slidingTorqueB) = "+formatting::scientific(slidingTorqueB)+"\n");
+                    MPIsafe_print(std::cerr,"(internalTorqueA) = "+formatting::scientific(internalTorqueA)+"\n");
+                    MPIsafe_print(std::cerr,"(internalTorqueB) = "+formatting::scientific(internalTorqueB)+"\n");
                     MPIsafe_exit(-1);
                 }
                 //////////////////////////////////////////////////////////////////////////////////////////
@@ -149,8 +149,8 @@ void initial_forces::init_conditions_JKR(Ball_group& state)
                 {
                     MPIsafe_print(std::cerr,"ERROR: Rolling forces and torques are not conserved in init_conditions_JKR.\n");
                     MPIsafe_print(std::cerr,"(rollingTorqueA+rollingTorqueB).norm() = "+std::to_string((rollingTorqueA+rollingTorqueB).norm())+'\n');
-                    MPIsafe_print(std::cerr,"rollingTorqueA = "+scientific(rollingTorqueA)+'\n');
-                    MPIsafe_print(std::cerr,"rollingTorqueB = "+scientific(rollingTorqueB)+'\n');
+                    MPIsafe_print(std::cerr,"rollingTorqueA = "+formatting::scientific(rollingTorqueA)+'\n');
+                    MPIsafe_print(std::cerr,"rollingTorqueB = "+formatting::scientific(rollingTorqueB)+'\n');
                     MPIsafe_exit(-1);
                 }
                 //////////////////////////////////////////////////////////////////////////////////////////

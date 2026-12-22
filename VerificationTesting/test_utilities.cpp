@@ -2,6 +2,8 @@
 #include "../utilities/Utils.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include "../utilities/math.hpp"
+#include "../utilities/formatting.hpp"
+#include <iostream>
 #include "../utilities/simple_graph.hpp"
 #include <algorithm>
 #include <cassert>
@@ -99,6 +101,24 @@ void connectivity()
 
 void formatting_and_input(const std::string& folder)
 {
+    const vec3 vector{1, 0, -2};
+    assert(formatting::scientific(vector, 6) == vToSci(vector));
+    assert(formatting::scientific(vector) == scientific(vector));
+    assert(formatting::scientific(1.25, 6) == dToSci(1.25));
+    assert(formatting::scientific(1.25) == scientific(1.25));
+    assert(formatting::scientific(-0.125, 2) == "-1.25e-01");
+    assert(formatting::decimal_prefix(-12.987, 5) == "-12.9");
+    assert(formatting::decimal_prefix(1.0, 0).empty());
+
+    std::ostringstream output;
+    auto* previous = std::cerr.rdbuf(output.rdbuf());
+    formatting::title_bar("ABC");
+    titleBar(std::string(63, 'x'));
+    std::cerr.rdbuf(previous);
+    const std::string edge(29, '=');
+    assert(output.str() == "\n" + edge + " ABC " + edge + "\n\n" +
+                           "\n " + std::string(63, 'x') + " \n\n");
+
     assert(dToSci(1.25) == "1.250000e+00");
     assert(vToSci({1, 0, -2}) == "1.000000e+00,0.000000e+00,-2.000000e+00");
     assert(scientific(1.25) == "1.250000000000000e+00");

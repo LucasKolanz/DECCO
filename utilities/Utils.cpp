@@ -3,7 +3,6 @@
 #include <cctype>
 #include <cmath>
 #include <ctime>
-#include <iomanip>
 #include <random>
 #include <cstdint>
 #include <locale>
@@ -365,22 +364,6 @@ int extractNumberFromString(const std::string& s)
     }
 }
 
-std::string dToSci(double value) {
-    std::ostringstream oss;
-    oss << std::scientific << value;
-    std::string result = oss.str();
-
-    return result;
-}
-
-std::string vToSci(vec3 value) {
-    std::ostringstream oss;
-    oss << std::scientific << value.x << ',' << value.y << ',' << value.z;
-    std::string result = oss.str();
-
-    return result;
-}
-
 // Convert from vec3 to double3
 double3
 to_double3(const vec3& vec)
@@ -455,42 +438,6 @@ std::string
 vec_string(const double3 vec)
 {
     return '(' + std::to_string(vec.x) + ',' + std::to_string(vec.y) + ',' + std::to_string(vec.z) + ')';
-}
-
-// Rounding
-std::string
-rounder(double value, int digits)
-{
-    return std::to_string(value).substr(0, digits);
-}
-
-// Scientific Notation
-std::string
-scientific(const double value)
-{
-    std::stringstream ss;
-    ss << std::setprecision(15) << std::scientific << value;
-    return ss.str();
-}
-
-std::string
-scientific(const vec3 value)
-{
-    std::stringstream ss;
-    ss << std::setprecision(15) << std::scientific << value[0] << ',' << value[1] << ',' << value[2];
-    return ss.str();
-}
-
-
-// Output a nice title bar in terminal:
-void
-titleBar(const std::string title)
-{
-    std::cerr << '\n';
-    for (size_t i = 0; i < ((62 - title.size()) / 2); i++) { std::cerr << '='; }
-    std::cerr << ' ' << title << ' ';
-    for (size_t i = 0; i < ((62 - title.size()) / 2); i++) { std::cerr << '='; }
-    std::cerr << "\n\n";
 }
 
 // // Print anything:

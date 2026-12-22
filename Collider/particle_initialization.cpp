@@ -2,6 +2,7 @@
 #include "particle_initialization.hpp"
 #include "ball_group.hpp"
 #include "../utilities/Utils.hpp"
+#include "../utilities/formatting.hpp"
 #include <cmath>
 #include <iostream>
 #include <string>
@@ -31,9 +32,12 @@ void particle_initialization::generate_ball_field(Ball_group& state, const int n
 
     state.calc_helpfuls();
 
-    state.attrs.output_prefix = std::to_string(nBalls) + "_R" + scientific(state.getRadius(state.getCOM())) + "_v" +
-                    scientific(state.attrs.v_custom) + "_cor" + rounder(sqrtf(state.attrs.cor), 4) + "_mu" + rounder(state.attrs.u_s, 3) +
-                    "_rho" + rounder(state.attrs.density, 4);
+    state.attrs.output_prefix = std::to_string(nBalls)
+        + "_R" + formatting::scientific(state.getRadius(state.getCOM()))
+        + "_v" + formatting::scientific(state.attrs.v_custom)
+        + "_cor" + formatting::decimal_prefix(sqrtf(state.attrs.cor), 4)
+        + "_mu" + formatting::decimal_prefix(state.attrs.u_s, 3)
+        + "_rho" + formatting::decimal_prefix(state.attrs.density, 4);
 
 
 }
@@ -166,9 +170,9 @@ void particle_initialization::placeBalls(Ball_group& state, const int nBalls)
             collisionDetected = 0;
         }
 
-        std::string message("Final spacerange: " + dToSci(state.attrs.spaceRange)+'\n' +
-                            "Initial Radius: "+dToSci(state.getRadius(state.getCOM()))+'\n' +
-                            "Mass: "+dToSci(state.attrs.m_total)+'\n');
+        std::string message("Final spacerange: " + formatting::scientific(state.attrs.spaceRange, 6)+'\n' +
+                            "Initial Radius: "+formatting::scientific(state.getRadius(state.getCOM()), 6)+'\n' +
+                            "Mass: "+formatting::scientific(state.attrs.m_total, 6)+'\n');
         MPIsafe_print(std::cerr,message);
     }
 }

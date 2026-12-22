@@ -1,7 +1,8 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "timestep_control.hpp"
 #include "ball_group.hpp"
-#include "../utilities/Utils.hpp"
+#include "../utilities/formatting.hpp"
+#include <iostream>
 #include <cmath>
 #include <cstdlib>
 #include <sstream>
@@ -28,7 +29,7 @@ void timestep_control::calibrate_dt(Ball_group& state, int Step, const double& c
         message += '\n';
 
         // Take whichever velocity is greatest:
-        message += dToSci(state.attrs.v_collapse) + " = vCollapse | vMax = " + dToSci(state.attrs.v_max);
+        message += formatting::scientific(state.attrs.v_collapse, 6) + " = vCollapse | vMax = " + formatting::scientific(state.attrs.v_max, 6);
         if (state.attrs.v_max < state.attrs.v_collapse) { state.attrs.v_max = state.attrs.v_collapse; }
 
         // if (attrs.v_max < 1.0) { attrs.v_max = 1.0; }
@@ -36,7 +37,7 @@ void timestep_control::calibrate_dt(Ball_group& state, int Step, const double& c
         if (state.attrs.v_max < state.attrs.v_max_prev) {
             updateDTK(state, state.attrs.v_max);
             state.attrs.v_max_prev = state.attrs.v_max;
-            message += "\nk: " + dToSci(state.attrs.kin) + "\tdt: " + dToSci(state.attrs.dt) + '\n';
+            message += "\nk: " + formatting::scientific(state.attrs.kin, 6) + "\tdt: " + formatting::scientific(state.attrs.dt, 6) + '\n';
         }
     }
     MPIsafe_print(std::cerr,message);
@@ -99,7 +100,7 @@ void timestep_control::updateDTK(Ball_group& state, const double& velocity)
     }
     else
     {
-        initMessage = "Setting dt and k based on a velocity of "+dToSci(velocity)+" cm/s\n";
+        initMessage = "Setting dt and k based on a velocity of "+formatting::scientific(velocity, 6)+" cm/s\n";
         state.attrs.kin = state.attrs.kConsts * state.attrs.r_max * velocity * velocity;
         state.attrs.kout = state.attrs.cor * state.attrs.kin;
         const double h2 = state.attrs.h_min * state.attrs.h_min;

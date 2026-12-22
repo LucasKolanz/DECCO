@@ -3,7 +3,8 @@
 #include "simulation_config.hpp"
 #include "simulation_workflow.hpp"
 #include "../timing/timing.hpp"
-#include "../utilities/Utils.hpp"
+#include "../utilities/formatting.hpp"
+#include <iostream>
 #include <omp.h>
 
 int main(int argc, char* argv[])
@@ -29,8 +30,8 @@ int main(int argc, char* argv[])
         simulation_config::parse_input_file(job.attrs, location, true);
         const auto folder = job.attrs.output_folder;
         std::cerr << "Max possible threads on rank 0: " << omp_get_max_threads()
-                  << "\nsimTimeSeconds: " << dToSci(job.attrs.simTimeSeconds)
-                  << "\ntimeResolution: " << dToSci(job.attrs.timeResolution)
+                  << "\nsimTimeSeconds: " << formatting::scientific(job.attrs.simTimeSeconds, 6)
+                  << "\ntimeResolution: " << formatting::scientific(job.attrs.timeResolution, 6)
                   << "\nUsing " << (job.attrs.radiiDistribution == logNorm ? "logNormal" : "constant")
                   << " particle radii distribution\n";
         simulation_workflow::run(job, location);

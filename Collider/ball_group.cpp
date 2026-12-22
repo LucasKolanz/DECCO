@@ -31,6 +31,7 @@
 #include "../utilities/math.hpp"
 #include "../utilities/vec3.hpp"
 #include "../utilities/Utils.hpp"
+#include "../utilities/formatting.hpp"
 #include "../utilities/simple_graph.hpp"
 
 
@@ -897,10 +898,10 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
 
                 MPIsafe_print(std::cerr,"ERROR: sliding degrees of freedom not conserved.\n");
                 MPIsafe_print(std::cerr,"Step: "+std::to_string(step)+'\n');
-                MPIsafe_print(std::cerr,"(slidingTorqueA) = "+scientific(slidingTorqueA)+"\n");
-                MPIsafe_print(std::cerr,"(slidingTorqueB) = "+scientific(slidingTorqueB)+"\n");
-                MPIsafe_print(std::cerr,"(internalTorqueA) = "+scientific(internalTorqueA)+"\n");
-                MPIsafe_print(std::cerr,"(internalTorqueB) = "+scientific(internalTorqueB)+"\n");
+                MPIsafe_print(std::cerr,"(slidingTorqueA) = "+formatting::scientific(slidingTorqueA)+"\n");
+                MPIsafe_print(std::cerr,"(slidingTorqueB) = "+formatting::scientific(slidingTorqueB)+"\n");
+                MPIsafe_print(std::cerr,"(internalTorqueA) = "+formatting::scientific(internalTorqueA)+"\n");
+                MPIsafe_print(std::cerr,"(internalTorqueB) = "+formatting::scientific(internalTorqueB)+"\n");
                 MPIsafe_exit(-1);
             }
 
@@ -945,8 +946,8 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
             {
                 MPIsafe_print(std::cerr,"ERROR: Rolling forces and torques are not conserved in step "+std::to_string(step)+".\n");
                 MPIsafe_print(std::cerr,"(rollingTorqueA+rollingTorqueB).norm() = "+std::to_string((rollingTorqueA+rollingTorqueB).norm())+'\n');
-                MPIsafe_print(std::cerr,"rollingTorqueA = "+scientific(rollingTorqueA)+'\n');
-                MPIsafe_print(std::cerr,"rollingTorqueB = "+scientific(rollingTorqueB)+'\n');
+                MPIsafe_print(std::cerr,"rollingTorqueA = "+formatting::scientific(rollingTorqueA)+'\n');
+                MPIsafe_print(std::cerr,"rollingTorqueB = "+formatting::scientific(rollingTorqueB)+'\n');
                 MPIsafe_exit(-1);
             }
             ////////////////////////////////////////////////////////////////////////////////////////
@@ -1461,9 +1462,9 @@ Ball_group::sim_looper(unsigned long long start_step=1)
         "Beginning simulation...\nstart step:" +
         std::to_string(start_step)+'\n' +
         "Stepping through "+std::to_string(attrs.steps)+" steps.\n" + 
-        "Simulating "+dToSci(attrs.simTimeSeconds)+" seconds per sim.\n" + 
-        "Writing out every "+dToSci(attrs.timeResolution)+" seconds.\n" +
-        "For a total of "+dToSci(attrs.simTimeSeconds/attrs.timeResolution)+" timesteps saved per sim.\n");
+        "Simulating "+formatting::scientific(attrs.simTimeSeconds, 6)+" seconds per sim.\n" +
+        "Writing out every "+formatting::scientific(attrs.timeResolution, 6)+" seconds.\n" +
+        "For a total of "+formatting::scientific(attrs.simTimeSeconds/attrs.timeResolution, 6)+" timesteps saved per sim.\n");
     MPIsafe_print(std::cerr,message);
 
     //Set the number of threads to be appropriate

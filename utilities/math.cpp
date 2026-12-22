@@ -1,6 +1,6 @@
 #include "math.hpp"
 #include "MPI_utilities.hpp"
-#include "Utils.hpp"
+#include "formatting.hpp"
 #include <iostream>
 
 //THIS ONLY WORKS FOR UNIT VEC QUATERNIONS
@@ -27,7 +27,7 @@ mat3 inverse3x3(const mat3& A)
 
     if (A_det <= 1e-100)
     {
-        MPIsafe_print(std::cerr,"ERROR: matrix determinent is "+dToSci(A_det)+". Exiting to avoid divide by zero. Now exiting. . .\n");
+        MPIsafe_print(std::cerr,"ERROR: matrix determinent is "+formatting::scientific(A_det, 6)+". Exiting to avoid divide by zero. Now exiting. . .\n");
         MPIsafe_exit(-1);
     }
 

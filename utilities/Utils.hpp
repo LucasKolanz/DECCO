@@ -6,6 +6,7 @@
 #include "../external/json/single_include/nlohmann/json.hpp"
 #include "linalg.hpp"
 #include "vec3.hpp"
+#include "formatting.hpp"
 #include <cassert>
 #include <cstddef>
 #include <cstdlib>
@@ -119,8 +120,6 @@ std::string get_rand_projectile_folder(std::string folder);
 nlohmann::json getJsonFromFolder(std::string location);
 std::string data_type_from_input(const std::string location);
 int extractNumberFromString(const std::string& s);
-std::string dToSci(double value);
-std::string vToSci(vec3 value);
 // Convert from vec3 to linalg::aliases::double3
 linalg::aliases::double3 to_double3(const vec3& vec);
 // Convert from linalg::aliases::double3 to vec3
@@ -133,13 +132,14 @@ linalg::aliases::double3x3 local_coordinates(const linalg::aliases::double3& x);
 vec3 perpendicular_shift(const linalg::aliases::double3x3 local_basis, const double y, const double z);
 void print_m33(linalg::aliases::double3x3& m33);
 std::string vec_string(const linalg::aliases::double3 vec);
-// Rounding
-std::string rounder(double value, int digits);
-// Scientific Notation
-std::string scientific(const double value);
-std::string scientific(const vec3 value);
-// Output a nice title bar in terminal:
-void titleBar(const std::string title);
+// Compatibility for callers still using the original Utils API.
+inline std::string dToSci(double value) { return formatting::scientific(value, 6); }
+inline std::string vToSci(vec3 value) { return formatting::scientific(value, 6); }
+inline std::string scientific(double value) { return formatting::scientific(value); }
+inline std::string scientific(vec3 value) { return formatting::scientific(value); }
+inline std::string rounder(double value, int digits) { return formatting::decimal_prefix(value, digits); }
+inline void titleBar(std::string title) { formatting::title_bar(title); }
+
 // Ask a yes or no question:
 bool input(const std::string& question);
 double rand_between(const double min, const double max);

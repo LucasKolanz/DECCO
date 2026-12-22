@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include "contact_forces.hpp"
 #include "../utilities/Utils.hpp"
+#include "../utilities/formatting.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include "../utilities/simple_graph.hpp"
 #include <cstdio>
@@ -131,9 +132,9 @@ bool simulation_runner::run(Ball_group& state, unsigned long long start_step)
         "Beginning simulation...\nstart step:" +
         std::to_string(start_step)+'\n' +
         "Stepping through "+std::to_string(state.attrs.steps)+" steps.\n" +
-        "Simulating "+dToSci(state.attrs.simTimeSeconds)+" seconds per sim.\n" +
-        "Writing out every "+dToSci(state.attrs.timeResolution)+" seconds.\n" +
-        "For a total of "+dToSci(state.attrs.simTimeSeconds/state.attrs.timeResolution)+" timesteps saved per sim.\n");
+        "Simulating "+formatting::scientific(state.attrs.simTimeSeconds, 6)+" seconds per sim.\n" +
+        "Writing out every "+formatting::scientific(state.attrs.timeResolution, 6)+" seconds.\n" +
+        "For a total of "+formatting::scientific(state.attrs.simTimeSeconds/state.attrs.timeResolution, 6)+" timesteps saved per sim.\n");
     MPIsafe_print(std::cerr,message);
 
 

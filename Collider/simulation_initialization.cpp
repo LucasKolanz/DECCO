@@ -3,6 +3,7 @@
 #include "ball_group.hpp"
 #include "simulation_io.hpp"
 #include "../utilities/Utils.hpp"
+#include "../utilities/formatting.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include <iostream>
 #include <string>
@@ -323,8 +324,8 @@ void simulation_initialization::customInit(Ball_group& state)
 void simulation_initialization::simInit_cond_and_center(Ball_group& state, bool add_prefix)
 {
     std::string message("==================\ndt: "
-                        + dToSci(state.attrs.dt) + '\n'
-                        + "k : " + dToSci(state.attrs.kin) + '\n'
+                        + formatting::scientific(state.attrs.dt, 6) + '\n'
+                        + "k : " + formatting::scientific(state.attrs.kin, 6) + '\n'
                         + "Skip: " + std::to_string(state.attrs.skip) + '\n'
                         + "Steps: " + std::to_string(state.attrs.steps) + '\n'
                         + "==================\n");
@@ -355,7 +356,9 @@ void simulation_initialization::simInit_cond_and_center(Ball_group& state, bool 
     // Name the file based on info above:
     if (add_prefix)
     {
-        state.attrs.output_prefix += "_k" + scientific(state.attrs.kin) + "_Ha" + scientific(state.attrs.Ha) + "_dt" + scientific(state.attrs.dt) + "_";
+        state.attrs.output_prefix += "_k" + formatting::scientific(state.attrs.kin)
+            + "_Ha" + formatting::scientific(state.attrs.Ha)
+            + "_dt" + formatting::scientific(state.attrs.dt) + "_";
     }
 
 }

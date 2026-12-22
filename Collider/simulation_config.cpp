@@ -2,6 +2,7 @@
 #include "simulation_config.hpp"
 #include "ball_group.hpp"
 #include "../utilities/Utils.hpp"
+#include "../utilities/formatting.hpp"
 #include <algorithm>
 #include <cmath>
 #include <sstream>
@@ -329,7 +330,7 @@ void simulation_config::validate_state(Ball_group& O)
     #endif
     if (getRank() == 0)
     {
-        titleBar("SAFETY CHECKS");
+        formatting::title_bar("SAFETY CHECKS");
         std::cerr<<std::flush;
     }
     #ifdef MPI_ENABLE

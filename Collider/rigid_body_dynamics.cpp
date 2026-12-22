@@ -2,7 +2,7 @@
 #include "rigid_body_dynamics.hpp"
 #include "ball_group.hpp"
 #include "../utilities/math.hpp"
-#include "../utilities/Utils.hpp"
+#include "../utilities/formatting.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <iostream>
@@ -23,7 +23,7 @@ void rigid_body_dynamics::set_group_masses(Ball_group& state)
     {
         if (state.rigid.mass[g] <= 1e-50)
         {
-            MPIsafe_print(std::cerr,"ERROR: group mass is "+dToSci(state.rigid.mass[g])+" g. exiting to avoid divide by zero. Now exiting. . .\n");
+            MPIsafe_print(std::cerr,"ERROR: group mass is "+formatting::scientific(state.rigid.mass[g], 6)+" g. exiting to avoid divide by zero. Now exiting. . .\n");
             MPIsafe_exit(-1);
         }
     }

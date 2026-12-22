@@ -3,6 +3,7 @@
 #include "potential_energy.hpp"
 #include "ball_group.hpp"
 #include "../utilities/Utils.hpp"
+#include "../utilities/formatting.hpp"
 #include <cmath>
 #include <cstdlib>
 #include <string>
@@ -106,7 +107,7 @@ void collision_setup::pos_and_vel_for_collision(const Ball_group_attributes& att
         projectile_direction = vec3(-1,0,0);
     }
 
-    MPIsafe_print(std::cerr,"Projectile direction: ("+dToSci(projectile_direction.x)+','+dToSci(projectile_direction.y)+','+dToSci(projectile_direction.z)+")\n");
+    MPIsafe_print(std::cerr,"Projectile direction: ("+formatting::scientific(projectile_direction, 6)+")\n");
 
     projectile.kick(vSmall*projectile_direction);
     target.kick(vBig*(-projectile_direction));
@@ -119,7 +120,7 @@ void collision_setup::pos_and_vel_for_collision(const Ball_group_attributes& att
 
         //give the projectile a random offset such that they still collide
         const auto offset = random_offset(projectile, target);
-        MPIsafe_print(std::cerr,"Applying random offset of "+vToSci(offset)+" cm.\n");
+        MPIsafe_print(std::cerr,"Applying random offset of "+formatting::scientific(offset, 6)+" cm.\n");
 
     }
     else
@@ -159,8 +160,8 @@ void collision_setup::overwrite_v_custom(Ball_group_attributes& attrs, Ball_grou
     else if (attrs.temp > 0)
     {
         attrs.v_custom = calc_max_bolt_velocity(attrs.temp,projectile.getMass());
-        std::string message("v_custom set to "+dToSci(attrs.v_custom)+ "cm/s based on a temp of "+
-            dToSci(attrs.temp)+" degrees K and a mass of "+dToSci(projectile.getMass())+" grams.\n");
+        std::string message("v_custom set to "+formatting::scientific(attrs.v_custom, 6)+ "cm/s based on a temp of "+
+            formatting::scientific(attrs.temp, 6)+" degrees K and a mass of "+formatting::scientific(projectile.getMass(), 6)+" grams.\n");
         MPIsafe_print(std::cerr,message);
     }
     else if (attrs.v_custom < 0)

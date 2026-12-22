@@ -8,6 +8,7 @@
 #include <ctime>
 #include <stdexcept>
 #include "../utilities/Utils.hpp"
+#include "../utilities/formatting.hpp"
 #include <algorithm>
 #include <fstream>
 #include <iomanip>
@@ -231,9 +232,9 @@ void simulation_io::loadSim(Ball_group& state, const std::string& path, const st
     if (verbose)
     {
         std::string message("Balls: " + std::to_string(state.attrs.num_particles) + '\n' +
-                            "Mass: " + dToSci(state.attrs.m_total) + '\n' +
-                            "Approximate radius: " + dToSci(state.attrs.initial_radius) + " cm.\n" +
-                            "SOC: " + dToSci(state.attrs.soc) + '\n');
+                            "Mass: " + formatting::scientific(state.attrs.m_total, 6) + '\n' +
+                            "Approximate radius: " + formatting::scientific(state.attrs.initial_radius, 6) + " cm.\n" +
+                            "SOC: " + formatting::scientific(state.attrs.soc, 6) + '\n');
         MPIsafe_print(std::cerr,message);
     }
 
