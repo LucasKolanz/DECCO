@@ -83,6 +83,8 @@ if __name__ == '__main__':
 	parser.add_argument("--executable", type=Path)
 	parser.add_argument("--data-dir", type=Path)
 	parser.add_argument("--job-list", type=Path)
+	parser.add_argument("--data-schema", choices=("legacy", "v2"), default="legacy")
+	parser.add_argument("--data-format", choices=("csv", "h5"), default="csv")
 	args = parser.parse_args()
 	if args.compute == "slurm":
 		import utils as u
@@ -123,6 +125,9 @@ if __name__ == '__main__':
 
 
 	if os.path.exists(job+"timing.txt"):
+		previous = json.loads(Path(job, "input.json").read_text())
+		if (previous.get("dataSchema", "legacy"), previous["dataFormat"]) != (args.data_schema, args.data_format):
+			raise ValueError("Existing output uses a different format. Choose a new --attempt-id")
 		print(f"Sim already complete: {job}")
 
 	elif args.compute == "slurm" and u.on_queue(job_name):
@@ -149,7 +154,8 @@ if __name__ == '__main__':
 
 		input_json['v_custom'] = '5'
 		# input_json['h_min'] = 0.5
-		input_json['dataFormat'] = "csv"
+		input_json["dataFormat"] = args.data_format
+		input_json["dataSchema"] = args.data_schema
 		# input_json['simType'] = "BPCA"
 		input_json['simType'] = "collider"
 		input_json['impactParameter'] = 0.5
@@ -163,7 +169,7 @@ if __name__ == '__main__':
 			missing = missing_inputs(input_json)
 			if missing:
 				raise ValueError("Missing collision inputs: " + ", ".join(missing))
-			if any(Path(job).glob("*_simData.csv")) or Path(job, "sim_errors.txt").exists():
+			if any(any(Path(job).glob(p)) for p in ("*_simData.csv", "*_trajectory.csv", "*_data.h5")) or Path(job, "sim_errors.txt").exists():
 				raise ValueError("Existing partial run; use a new --attempt-id: " + job)
 		with open(job + "input.json",'w') as fp:
 			json.dump(input_json,fp,indent=4)

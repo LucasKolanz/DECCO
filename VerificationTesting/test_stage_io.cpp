@@ -1,12 +1,15 @@
 #include "../Collider/ball_group.hpp"
 #include "../Collider/simulation_restart.hpp"
 #include "../Collider/stage_io.hpp"
+#include "../Collider/simulation_runner.hpp"
 #include "../data/v2_csv.hpp"
 #include "../utilities/Utils.hpp"
 #ifdef HDF5_ENABLE
 #include "../data/v2_hdf5.hpp"
 #endif
+#include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <fstream>
 
 #ifndef GPU_ENABLE
@@ -86,6 +89,169 @@ void continuation(const std::string& folder, bool h5)
     assert(snapshot.pos[0].x == restored.pos[0].x);
     assert(snapshot.m[1] == initial.m[1]);
 }
+
+constexpr Step cadence = 2;
+// Legacy writes full batches of ten saves. Step 41 exercises the extra v2 save.
+constexpr Step final_step = 41;
+constexpr Step split_step = 24;
+constexpr double timestep = 1.0/128;
+
+void equivalent(double lhs, double rhs)
+{
+    assert(std::isfinite(lhs) && std::isfinite(rhs));
+    assert(std::abs(lhs-rhs) <= 1e-13 * std::max({1.0,std::abs(lhs),std::abs(rhs)}));
+}
+
+void compare_frames(const Frame& lhs, const Frame& rhs)
+{
+    assert(lhs.time && rhs.time && lhs.energy && rhs.energy);
+    equivalent(*lhs.time,*rhs.time);
+    const auto& a = *lhs.energy;
+    const auto& b = *rhs.energy;
+    equivalent(a.potential,b.potential);
+    equivalent(a.kinetic,b.kinetic);
+    equivalent(a.total,b.total);
+    equivalent(a.momentum_magnitude,b.momentum_magnitude);
+    equivalent(a.angular_momentum_magnitude,b.angular_momentum_magnitude);
+    assert(lhs.particles.size() == rhs.particles.size());
+    for (std::size_t i=0; i<lhs.particles.size(); ++i) {
+        const auto& p = lhs.particles[i];
+        const auto& q = rhs.particles[i];
+        assert(p.particle_id == q.particle_id && p.group_id == q.group_id);
+        for (int k=0; k<3; ++k) {
+            equivalent(p.position[k],q.position[k]);
+            equivalent(p.velocity[k],q.velocity[k]);
+            equivalent(p.angular_velocity[k],q.angular_velocity[k]);
+        }
+    }
+}
+
+Energy diagnostics(const Ball_group& s)
+{
+    return {s.PE,s.KE,s.PE+s.KE,s.mom.norm(),s.ang_mom.norm()};
+}
+
+void clear_diagnostics(Ball_group& s)
+{
+    s.PE = s.KE = 0;
+    s.mom = s.ang_mom = vec3{};
+    s.attrs.num_writes = 0;
+}
+
+// Use exactly the same initialized contact and motion state for each path.
+Ball_group collision()
+{
+    Ball_group state(2,false);
+    auto& a = state.attrs;
+    a.typeSim = collider;
+    a.dt = timestep;
+    a.skip = cadence;
+    a.steps = final_step+1;
+    a.simTimeSeconds = final_step*timestep;
+    a.timeResolution = cadence*timestep;
+    a.simTimeElapsed = 0;
+    a.MAXOMPthreads = a.OMPthreads = 1;
+    a.num_particles_added = 2;
+    a.Ha = a.u_r = a.u_s = a.G = 0;
+    a.kin = 8;
+    a.kout = 4;
+    a.h_min = 0.01;
+    state.R[0] = state.R[1] = 1;
+    state.m[0] = state.m[1] = 1;
+    state.moi[0] = state.moi[1] = 0.4;
+    state.pos[1].x = state.distances[0] = 2.125;
+    state.vel[0].x = 0.5;
+    state.vel[1].x = -0.5;
+    state.w[0].z = 0.25;
+    state.group[0] = 0;
+    state.group[1] = 1;
+    state.KE = 0.25 + 0.5*state.moi[0]*0.25*0.25;
+    state.ang_mom.z = state.moi[0]*0.25;
+    return state;
+}
+
+void v2_comparison_run(const std::string& folder, Format format, Step boundary)
+{
+    fs::create_directories(folder);
+    const auto path = folder + trajectory_name({format,Schema::v2,2});
+    auto state = collision();
+    state.attrs.v2 = true;
+    state.attrs.data_type = format == Format::csv ? 1 : 0;
+    state.attrs.output_folder = folder;
+    seed_generators(121);
+    random_gaussian(); // Check restoration after advancing the generator.
+    auto writer = create_trajectory(path,{format,Schema::v2,2});
+    simulation_restart::save(state,0,writer.get(),diagnostics(state));
+    clear_diagnostics(state);
+    for (Step step=1; step<=boundary; ++step) {
+        const bool save = step % cadence == 0;
+        simulation_runner::step(state,static_cast<int>(step),save);
+        state.attrs.simTimeElapsed += timestep;
+        if (save) {
+            simulation_restart::save(state,step,writer.get(),diagnostics(state));
+            clear_diagnostics(state);
+        }
+    }
+    writer.reset();
+    const auto expected_rng = serialize_rng_state();
+    seed_generators(999);
+    Ball_group resumed;
+    resumed.attrs = state.attrs;
+    resumed.attrs.allocated = false;
+    stage_io::run(resumed,folder);
+    assert(serialize_rng_state() == expected_rng);
+}
+
+void compare_schemas(const std::string& folder, Format format)
+{
+    const auto dir = folder + "legacy/";
+    fs::create_directories(dir);
+    auto state = collision();
+    state.attrs.output_folder = dir;
+    state.attrs.data_type = format == Format::csv ? 1 : 0;
+    state.attrs.filetype = format == Format::csv ? "csv" : "h5";
+    state.sim_init_write(2);
+    const bool completed = simulation_runner::run(state,1);
+    assert(completed);
+    state.freeMemory();
+    v2_comparison_run(folder+"from_zero/",format,0);
+    v2_comparison_run(folder+"resumed/",format,split_step);
+
+    auto legacy = open_trajectory(dir+trajectory_name({format,Schema::legacy,2}));
+    const auto name = trajectory_name({format,Schema::v2,2});
+    auto baseline = open_trajectory(folder+"from_zero/"+name);
+    auto resumed = open_trajectory(folder+"resumed/"+name);
+    const auto regular_saves = final_step/cadence+1;
+    assert(legacy->frame_count() == regular_saves);
+    assert(baseline->frame_count() == regular_saves+1);
+    assert(resumed->frame_count() == baseline->frame_count());
+    const auto constants = baseline->read_constants();
+    for (auto* reader : {legacy.get(),resumed.get()}) {
+        const auto actual = reader->read_constants();
+        assert(actual.size() == constants.size());
+        for (std::size_t i=0; i<constants.size(); ++i) {
+            assert(actual[i].particle_id == constants[i].particle_id);
+            equivalent(actual[i].radius,constants[i].radius);
+            equivalent(actual[i].mass,constants[i].mass);
+            equivalent(actual[i].moment_of_inertia,constants[i].moment_of_inertia);
+        }
+    }
+    bool saw_contact = false;
+    for (std::size_t i=0; i<baseline->frame_count(); ++i) {
+        const auto fresh = baseline->read_frame(i);
+        const auto again = resumed->read_frame(i);
+        const auto step = i<regular_saves ? i*cadence : final_step;
+        assert(fresh.step == step && again.step == step);
+        compare_frames(fresh,again);
+        if (step == split_step) assert(fresh.energy->potential > 0);
+        if (i<regular_saves) {
+            const auto old = legacy->read_frame(i);
+            compare_frames(old,fresh);
+            saw_contact |= fresh.energy->potential > 0;
+        }
+    }
+    assert(saw_contact);
+}
 }
 #endif
 
@@ -97,8 +263,10 @@ int main(int argc, char** argv)
     assert(argc == 2);
 #ifndef GPU_ENABLE
     continuation(std::string(argv[1])+"/csv/",false);
+    if (getSize() == 1) compare_schemas(std::string(argv[1])+"/csv/",Format::csv);
 #ifdef HDF5_ENABLE
     continuation(std::string(argv[1])+"/h5/",true);
+    if (getSize() == 1) compare_schemas(std::string(argv[1])+"/h5/",Format::hdf5);
 #endif
 #endif
 #ifdef MPI_ENABLE

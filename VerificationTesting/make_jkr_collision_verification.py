@@ -6,11 +6,14 @@ from verification_jobs import collision_arguments, collision_input, main, parser
 def prepare():
     cli = parser(__doc__)
     collision_arguments(cli)
+    cli.add_argument('--particles-only', action='store_true')
     args = cli.parse_args()
     base = collision_input(args)
     cases = {}
     for material in ("quartz", "amorphousCarbon"):
         for mode, weld in (("particles", "false"), ("welded", "true")):
+            if args.particles_only and mode == "welded":
+                continue
             cases[f"{material}_{mode}"] = dict(base, JKR="true", material=material, weld=weld)
     prepare_jobs(args, "jkrCollisionVerification", cases, [
         "Check finite positions, velocities and energies and unchanged particle masses/count.",

@@ -84,8 +84,16 @@ def main():
     cli.add_argument('--attempt-id', type=int, default=1)
     cli.add_argument('--data-dir', type=Path)
     cli.add_argument('--executable', type=Path, help='Use an already-built Collider.x')
+    cli.add_argument('--data-schema', choices=('legacy', 'v2'), default='legacy')
+    cli.add_argument('--data-format', choices=('csv', 'h5'), default='csv')
+    cli.add_argument('--include-jkr', action='store_true', help='Add both non-welded JKR materials in v2')
     cli.add_argument('--prepare-only', action='store_true', help='Prepare and validate jobs without running them')
+    cli.add_argument('--compare-to', type=int, metavar='ID', help='Compare completed jobs with a baseline attempt')
     args = cli.parse_args()
+    if args.compare_to is not None and (args.prepare_only or args.compare_to == args.attempt_id):
+        cli.error('--compare-to requires a distinct attempt and cannot be combined with --prepare-only')
+    if args.data_schema == 'legacy' and (args.include_jkr or args.data_format == 'h5'):
+        cli.error('Use --data-schema v2 with --include-jkr or --data-format h5')
     if args.n is not None and args.jobs is not None:
         cli.error('Use either positional n or --jobs, not both')
     count = args.jobs if args.jobs is not None else (args.n if args.n is not None else 1)
@@ -109,14 +117,17 @@ def main():
     suites = [
         ('make_weld_verification.py', ['--N-collide', '15', '--tot-time', '0.00008']),
         ('make_collision_verification.py', ['--N-collide', '15', '--tot-time', '0.00008']),
-        # ('make_jkr_collision_verification.py', ['--N-collide', '15', '--tot-time', '0.00008']),
         ('make_growth_verification.py', ['--num-particles', '8', '--tot-time', '0.00025']),
         ('make_recording_verification.py', ['--N-collide', '15', '--tot-time', '0.00008', '--sparse-writes', '10']),
     ]
+    if args.include_jkr:
+        suites.append(('make_jkr_collision_verification.py',
+                       ['--N-collide', '15', '--tot-time', '0.00008', '--particles-only']))
     with tempfile.TemporaryDirectory(prefix='decco-verification-queue-') as temporary:
         queue = Path(temporary) / 'jobs.jsonl'
         queue.touch()
         common = ['--run', '--compute', 'local', '--num-threads', '1', '--num-writes', '50',
+                  '--data-schema', args.data_schema, '--data-format', args.data_format,
                   '--attempt-id', str(args.attempt_id), '--executable', str(executable), '--job-list', str(queue)]
         if args.data_dir:
             common += ['--data-dir', str(args.data_dir.expanduser().resolve())]
@@ -128,6 +139,12 @@ def main():
         print(f'{len(folders)} jobs ready; completed jobs were skipped.', flush=True)
         if not args.prepare_only:
             run_jobs(folders, cpus)
+    if args.compare_to is not None:
+        command = [sys.executable, str(SCRIPTS / 'compare_attempts.py'),
+                   str(args.compare_to), str(args.attempt_id)]
+        if args.data_dir:
+            command.extend(['--data-dir', str(args.data_dir)])
+        raise SystemExit(subprocess.run(command).returncode)
 
 
 if __name__ == '__main__':

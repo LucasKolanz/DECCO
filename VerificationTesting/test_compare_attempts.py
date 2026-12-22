@@ -1,0 +1,88 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import compare_attempts as comparison
+from compare_attempts import v2_reader as reader
+
+try:
+    import h5py
+except ImportError:
+    h5py = None
+
+
+class ComparisonTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.left, self.right = [self.root / "testJobs" / f"case_{i}" for i in (1, 2)]
+        for directory in (self.left, self.right):
+            directory.mkdir(parents=True)
+            (directory / "timing.txt").touch()
+            (directory / "input.json").write_text('{"seed":101}')
+
+    def modern(self, folder, steps=(0, 10), velocity=1):
+        (folder / "1_particles.csv").write_text(reader.PARTICLES + "\n0,1,2,3\n")
+        (folder / "1_trajectory.csv").write_text(reader.TRAJECTORY + "\n" + "".join(
+            f"{s},{i},0,0,0,0,0,{velocity if i else 1},0,0,0,0,0\n" for i, s in enumerate(steps)))
+        (folder / "1_energy.csv").write_text(reader.ENERGY + "\n" + "".join(
+            f"{s},{i},1,2,3,4,5\n" for i, s in enumerate(steps)))
+
+    def compare(self, allow=False):
+        return comparison.compare_stage(self.left, self.right, 1, 1e-10, 0, 1e-8, allow)
+
+    def test_velocity(self):
+        self.modern(self.left)
+        self.modern(self.right, velocity=2)
+        rows = self.compare()[0]
+        self.assertEqual([r for r in rows if r[3] is not None],
+                         [["velocity", 1., .5, 1, 10, 1.]])
+
+    def test_invalid(self):
+        self.modern(self.left)
+        self.modern(self.right, steps=(0, 11))
+        with self.assertRaisesRegex(ValueError, "steps differ"):
+            self.compare()
+        self.modern(self.right, velocity="nan")
+        with self.assertRaisesRegex(ValueError, "Nonfinite"):
+            self.compare()
+
+    def test_extra_save(self):
+        (self.left / "1_constants.csv").write_text("1,2,3\n")
+        (self.left / "1_energy.csv").write_text("header\n0,1,2,3,4,5\n1,1,2,3,4,5\n")
+        (self.left / "1_simData.csv").write_text("header\n" + "0,0,0,0,0,0,0,1,0,0,0\n"*2)
+        self.modern(self.right, steps=(0, 10, 20))
+        with self.assertRaisesRegex(ValueError, "counts differ"):
+            self.compare()
+        rows, _, _, extra = self.compare(True)
+        self.assertEqual(extra, 1)
+        self.assertTrue(all(row[1] == 0 for row in rows))
+
+    @unittest.skipUnless(h5py, "h5py unavailable")
+    def test_hdf5(self):
+        self.modern(self.left)
+        with h5py.File(self.right / "1_data.h5", "w") as f:
+            f["schema_version"], f["particle_count"], f["frame_count"] = 2, 1, 2
+            for i, name in enumerate(reader.PARTICLES.split(",")):
+                f["particles/" + name] = [i]
+            f["trajectory/step"], f["trajectory/time"] = [0, 10], [0., 1.]
+            for name in ("velocity", "position", "angular_velocity"):
+                f["trajectory/" + name] = [[[int(name == "velocity"), 0, 0]]]*2
+            f["trajectory/group_id"] = [[0], [0]]
+            f["energy/present"] = [1, 1]
+            for i, name in enumerate(reader.ENERGY.split(",")[2:], 1):
+                f["energy/" + name] = [i, i]
+        self.assertTrue(all(row[1] == 0 for row in self.compare()[0]))
+
+    def test_reports(self):
+        self.modern(self.left)
+        self.modern(self.right)
+        argv = ["compare", "1", "2", "--data-dir", str(self.root),
+                "--output", str(self.root), "--no-plots"]
+        with patch("sys.argv", argv), patch.object(comparison, "SUITES", {"case": [""]}):
+            self.assertEqual(comparison.main(), 0)
+            (self.right / "timing.txt").unlink()
+            self.assertEqual(comparison.main(), 1)
+            self.assertIn("incomplete", (self.root / "failures.txt").read_text())
