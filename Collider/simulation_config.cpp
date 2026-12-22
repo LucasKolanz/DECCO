@@ -1,10 +1,11 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "simulation_config.hpp"
 #include "ball_group.hpp"
-#include "../utilities/Utils.hpp"
+#include "../utilities/json_io.hpp"
 #include "../utilities/formatting.hpp"
 #include <algorithm>
 #include <cmath>
+#include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <limits>
@@ -12,7 +13,8 @@
 void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::string location, bool job)
 {
     MPIsafe_print(std::cerr,std::string("Parsing input file: "+location+"input.json\n"));
-    json inputs = getJsonFromFolder(location);
+    using json_io::set_attribute;
+    auto inputs = json_io::read_input(location);
     if (job) {
         if (inputs.value("output_folder", std::string{}).empty())
             throw std::invalid_argument("Missing output_folder");
@@ -307,7 +309,8 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
 
 bool simulation_config::get_JKR(const std::string folder)
 {
-    json inputs = getJsonFromFolder(folder);
+    using json_io::set_attribute;
+    auto inputs = json_io::read_input(folder);
     bool JKR = false;
     std::string temp_JKR = "";
     set_attribute(inputs,"JKR", temp_JKR);

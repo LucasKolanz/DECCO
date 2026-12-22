@@ -6,6 +6,9 @@ class Ball_group;
 namespace simulation_workflow {
 using StateCheck = void (*)(Ball_group&);
 
+// Initialize all ranks from input.json and append the seed on rank zero.
+int set_seed_from_input(const std::string& directory, const std::string& seed_file);
+
 // Dispatch an already parsed job using the original input location.
 void run(Ball_group& job, const std::string& location);
 #ifndef GPU_ENABLE

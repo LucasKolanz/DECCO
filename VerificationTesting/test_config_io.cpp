@@ -1,10 +1,56 @@
 // Regression coverage for the public Ball_group configuration and IO interface.
 #include "../Collider/ball_group.hpp"
+#include "../Collider/aggregate_growth.hpp"
+#include "../Collider/simulation_workflow.hpp"
+#include "../utilities/Utils.hpp"
+#include "../utilities/json_io.hpp"
 #include "../Collider/simulation_config.hpp"
 #include <stdexcept>
 #include <cassert>
 #include <fstream>
 #include <iostream>
+
+using nlohmann::json;
+
+namespace {
+void check_job_files(const std::string& folder)
+{
+    std::ofstream(folder + "input.json") << R"({"seed":101})";
+    const auto log = folder + "seedFile.txt";
+    std::ofstream(log) << "42\n";
+    seed_generators(101);
+    const auto expected = serialize_rng_state();
+    seed_generators(999);
+    assert(simulation_workflow::set_seed_from_input(folder, log) == 101);
+    assert(serialize_rng_state() == expected);
+    std::ifstream seeds(log);
+    int first, second;
+    assert(seeds >> first >> second);
+    assert(first == 42 && second == 101);
+    assert(!(seeds >> first));
+
+    using aggregate_growth::get_rand_projectile_folder;
+    fs::create_directories(folder + "job12/N_3");
+    fs::create_directory(folder + "job12other");
+    std::ofstream(folder + "job13") << "ignore regular files";
+    assert(get_rand_projectile_folder(folder) == folder);
+    assert(serialize_rng_state() == expected);
+    rand_int_between(0, 0);
+    const auto after_one = serialize_rng_state();
+    restore_rng_state(expected);
+    assert(get_rand_projectile_folder(folder + "job{id}/") == folder + "job12/");
+    assert(serialize_rng_state() == after_one);
+    assert(get_rand_projectile_folder(folder + "job{id}/N_{n}/") == folder + "job12/N_3/");
+    try {
+        get_rand_projectile_folder(folder + "missing{id}");
+        assert(false);
+    } catch (const std::runtime_error&) {}
+    try {
+        get_rand_projectile_folder(folder + "job{id");
+        assert(false);
+    } catch (const std::invalid_argument&) {}
+}
+} // namespace
 
 int main(int argc, char** argv)
 {
@@ -133,6 +179,7 @@ int main(int argc, char** argv)
     assert(source.check_restart(folder) == 2);
     source.freeMemory();
     loaded.freeMemory();
+    check_job_files(folder);
     std::cout << "Configuration, metadata, CSV round-trip, welded loading, and restart checks passed.\n";
     std::cout << "==============END CONFIGURATION AND IO TESTS==============\n"<<std::endl;
 

@@ -1,10 +1,73 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "aggregate_growth.hpp"
 #include "../utilities/Utils.hpp"
+#include <cctype>
+#include <stdexcept>
 #include <chrono>
 #include <cmath>
 #include <fstream>
 #include <thread>
+
+namespace {
+bool isAllDigits(const std::string& s) {
+    if (s.empty()) return false;
+    for (char c : s) {
+        if (!std::isdigit(static_cast<unsigned char>(c))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Retain the filesystem iteration order used by seeded single-level jobs.
+std::vector<std::string> numeric_suffixes(const std::string& path)
+{
+    const fs::path base(path);
+    const auto directory = base.has_parent_path() ? base.parent_path() : fs::path(".");
+    const auto prefix = path.empty() || path.back() == '/' ? std::string{} : base.filename().string();
+    std::vector<std::string> matches;
+    if (!fs::is_directory(directory)) return matches;
+    for (const auto& entry : fs::directory_iterator(directory)) {
+        if (!fs::is_directory(entry)) continue;
+        const auto name = entry.path().filename().string();
+        if (name.compare(0, prefix.size(), prefix) != 0) continue;
+        const auto suffix = name.substr(prefix.size());
+        if (isAllDigits(suffix)) matches.push_back(suffix);
+    }
+    return matches;
+}
+} // namespace
+
+std::string aggregate_growth::get_rand_projectile_folder(const std::string& folder)
+{
+    constexpr int max_tries = 10000;
+    for (int attempt = 0; attempt < max_tries; ++attempt) {
+        std::string result;
+        for (std::size_t i = 0; i < folder.size(); ++i) {
+            if (folder[i] != '{') {
+                result += folder[i];
+                continue;
+            }
+
+            const auto close = folder.find('}', i + 1);
+            if (close == std::string::npos)
+                throw std::invalid_argument("Unclosed projectile placeholder in " + folder);
+
+            const auto suffixes = numeric_suffixes(result);
+            if (suffixes.empty()) {
+                if (i == folder.find('{'))
+                    throw std::runtime_error("No matching projectile directories for " + result);
+                result.clear();
+                break;
+            }
+            result += suffixes[rand_int_between(0, static_cast<int>(suffixes.size()) - 1)];
+            i = close;
+        }
+        if (!result.empty() && fs::exists(result)) return result;
+        if (folder.find('{') == std::string::npos) break;
+    }
+    throw std::runtime_error("No existing projectile path for " + folder);
+}
 
 void aggregate_growth::wait_for_projectile(const std::string projectile_folder, const int index, const double max_wait_time)
 {

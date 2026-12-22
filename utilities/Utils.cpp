@@ -2,7 +2,6 @@
 
 #include <cctype>
 #include <cmath>
-#include <ctime>
 #include <random>
 #include <cstdint>
 #include <locale>
@@ -11,21 +10,11 @@
 #ifdef MPI_ENABLE
 #include <mpi.h>
 #endif
-#include <fstream>
 
 #include "Utils.hpp"
 #include "MPI_utilities.hpp"
 #include "linalg.hpp"
 #include "vec3.hpp"
-
-
-#ifdef EXPERIMENTAL_FILESYSTEM
-    #include <experimental/filesystem>
-    namespace fs = std::experimental::filesystem;
-#else
-    #include <filesystem>
-    namespace fs = std::filesystem;
-#endif
 
 
 
@@ -52,19 +41,6 @@ std::uint64_t state_checksum(const std::string& payload)
 }
 } // namespace
 
-// //if the attribute_key exists in input, set variable based on input[attribute_key]
-// template <typename T>
-// void set_attribute(const json& input, const std::string &attribute_key, T &variable)
-// {
-//     if (input.contains(attribute_key))
-//     {
-//         variable = input[attribute_key];
-//     }
-//     else
-//     {
-//         std::string message("WARNING: attribute '"+attribute_key+"' does not exist.\n");
-//     }
-// }
 
 // template <typename T>
 // void checked_copy(
@@ -95,44 +71,6 @@ std::uint64_t state_checksum(const std::string& payload)
 //     std::memcpy(&dst[dst_start], src, sizeof(T) * count);
 // }
 
-//Reads seed from input.json, writes seed to seed_file_full_path, and seeds generators with it
-int set_seed_from_input(const std::string input_file_location,const std::string seed_file_full_path)
-{
-    int seed;
-    json inputs = getJsonFromFolder(input_file_location);
-    if (inputs.contains("seed"))
-    {
-        if (inputs["seed"] == std::string("default"))
-        {
-            seed = static_cast<unsigned int>(time(nullptr));
-        }
-        else
-        {
-            seed = static_cast<unsigned int>(inputs["seed"]);
-        }
-    }
-    else
-    {
-        MPIsafe_print(std::cerr,std::string("ERROR: no 'seed' in input file. Now exiting . . .\n"));
-        MPIsafe_exit(-1);
-    }
-
-    // Time-based seeds can straddle a second boundary on different ranks.
-    MPIsafe_bcast_int(seed, 0);
-    if (getRank() == 0)
-    {
-        std::ofstream seedFile;
-        seedFile.open(seed_file_full_path,std::ios::app);
-        seedFile<<seed<<std::endl;
-        seedFile.close();
-    }
-    
-    
-    MPIsafe_print(std::cerr,std::string("Writing seed '"+std::to_string(seed)+"' to "+seed_file_full_path+'\n'));
-    
-    seed_generators(seed);
-    return seed;
-}
 
 void seed_generators(std::size_t seed)
 {
@@ -187,158 +125,6 @@ std::string shared_rng_state()
     return local;
 }
 
-bool isAllDigits(const std::string& s) {
-    if (s.empty()) return false; // Optional: Handle empty string as false
-    for (char c : s) {
-        if (!std::isdigit(static_cast<unsigned char>(c))) {
-            return false;
-        }
-    }
-    return true;
-}
-
-//Returns all the folders in a particular directory
-std::vector<std::string> get_folders_in_directory(const std::string directory) 
-{
-    std::vector<std::string> folders;
-    
-    if (fs::exists(directory) && fs::is_directory(directory)) {
-        for (const auto& entry : fs::directory_iterator(directory)) {
-            if (fs::is_directory(entry)) {
-                folders.push_back(entry.path().string());
-            }
-        }
-    }
-    else
-    {
-        MPIsafe_print(std::cerr,"ERROR: directory not found: "+directory+'\n');
-    }
-    
-    return folders;
-}
-
-//@brief: Given a folder base in the form:
-//          /*Global path to Spacelab_data folder*/SpaceLab_data/jobs/jobsetname{a}/N_{n}/eta_{e}/T_{t}/
-//      This function finds all possible values of {a}, {n}, {e}, and/or {t}
-//      and returns a random folder with this scheme. If there isn't a specified 
-//      value for one of these options, then it is ignored as a possible random value.
-//The order of folders after the job folder shouldn't matter to this function
-//This function does not check if the job in the random folder is complete or not
-std::string get_rand_projectile_folder(std::string folder)
-{
-    std::string rand_folder;
-    bool exists = false;
-
-    int max_tries = 10000;
-    int tries = 0;
-
-    while (!exists && tries < max_tries) //Make sure the random folder exists
-    {
-        int i = 0;
-        rand_folder = "";
-        while (i < folder.length())
-        {
-            if (folder[i] == '{')
-            {
-                std::string dir = folder.substr(0,folder.substr(0,i).find_last_of('/'));
-
-                std::vector<std::string> all_folders = get_folders_in_directory(dir);
-                std::vector<std::string> app_folders;
-
-                for (const auto& possible : all_folders)
-                {
-                    //If the first i letters are the same, and the remaining characters are numbers
-                    if (folder.substr(0,i) == possible.substr(0,i) && isAllDigits(possible.substr(i,std::string::npos)))
-                    {
-                        app_folders.push_back(possible);
-                    }
-                }
-
-                rand_folder = app_folders[rand_int_between(0,app_folders.size()-1)];
-
-                while (folder[i] != '}' && i < folder.length())
-                {
-                    i++;
-                }
-            }
-            else
-            {
-                rand_folder += folder[i];
-            }
-            i++;
-        }
-        if (fs::exists(rand_folder))
-        {
-            exists = true;
-        }
-        else
-        {
-            MPIsafe_print(std::cerr,"Random folder '"+rand_folder+"' does not exist. Trying again. . .\n");
-        }
-        tries++;
-    }
-
-    if (tries >= max_tries)
-    {
-        MPIsafe_print(std::cerr,"ERROR: max_tries reached in get_rand_projectile_folder.\n");
-        MPIsafe_exit(-1);
-
-    }
-
-    return rand_folder;
-}
-
-
-
-nlohmann::json getJsonFromFolder(std::string location)
-{
-    if (location == "")
-    {
-        try {
-            fs::path currentPath = fs::current_path();
-            location = currentPath.string() + "/";
-        } catch (const fs::filesystem_error& e) {
-            MPIsafe_print(std::cerr,std::string("Error getting current directory: " + std::string(e.what()) + '\n'));
-            MPIsafe_exit(-1);
-        }
-    }
-
-    if (location.back() != '/')
-        location += "/";
-
-    std::string json_file = location + "input.json";
-
-    std::ifstream ifs(json_file);
-    if (!ifs.is_open())
-    {
-        std::cerr << "ERROR: could not open input JSON file:\n"
-                  << json_file << std::endl;
-        std::exit(-1);
-    }
-
-    try {
-        return nlohmann::json::parse(ifs);
-    } catch (const nlohmann::json::parse_error& e) {
-        std::cerr << "JSON parse error in " << json_file << ":\n"
-                  << e.what() << std::endl;
-        std::exit(-1);
-    }
-}
-
-
-std::string data_type_from_input(const std::string location)
-{
-    json inputs = getJsonFromFolder(location);
-    if (inputs.contains("dataFormat"))
-    {
-        return inputs["dataFormat"];
-    }
-    else
-    {
-        std::cerr<<"WARNING: dataFormat input does not exist."<<std::endl;
-        return "WARNING: dataFormat input does not exist.";
-    }
-}
 
 int extractNumberFromString(const std::string& s) 
 {

@@ -10,7 +10,8 @@
 
 #include <openacc.h>
 #include "simulation_io.hpp"
-#include "../external/json/single_include/nlohmann/json.hpp"
+#include <string>
+#include <cmath>
 #include "../utilities/vec3.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include "../data/DECCOData.hpp"
@@ -33,7 +34,6 @@
 #endif
 
 // using std::numbers::pi;
-using json = nlohmann::json;
 extern const int bufferlines;
 enum distributions {constant, logNorm};
 enum simType {BPCA, BCCA, BAPA, collider, relax, custom};

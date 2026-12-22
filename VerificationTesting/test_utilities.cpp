@@ -1,5 +1,6 @@
 // Numerical and file-format baselines for the utilities refactor.
 #include "../utilities/Utils.hpp"
+#include "../utilities/json_io.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include "../utilities/math.hpp"
 #include "../utilities/formatting.hpp"
@@ -131,13 +132,13 @@ void formatting_and_input(const std::string& folder)
         assert(out.good());
     }
     MPIsafe_barrier();
-    const auto config = getJsonFromFolder(folder);
+    const auto config = json_io::read_input(folder);
     int count = -1;
-    set_attribute(config, "N", count);
+    json_io::set_attribute(config, "N", count);
     assert(count == 8);
-    set_attribute(config, "absent", count);
+    json_io::set_attribute(config, "absent", count);
     assert(count == 8);
-    assert(data_type_from_input(folder + "/") == "csv");
+    assert(json_io::read_input(folder + "/") == config);
 }
 
 void communication()

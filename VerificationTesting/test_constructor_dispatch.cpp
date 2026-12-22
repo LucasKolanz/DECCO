@@ -1,5 +1,6 @@
 // Real configuration/CSV initialization fixtures; no simulation timesteps.
 #include "../Collider/ball_group.hpp"
+#include "../utilities/json_io.hpp"
 #include "../Collider/simulation_initialization.hpp"
 #include <algorithm>
 #include <cassert>
@@ -7,6 +8,8 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
+
+using nlohmann::json;
 
 namespace {
 void near(double actual, double expected)

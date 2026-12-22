@@ -5,9 +5,36 @@
 #include "../data/data_io.hpp"
 #include "simulation_io.hpp"
 #include "../utilities/Utils.hpp"
+#include "../utilities/json_io.hpp"
+#include "../utilities/MPI_utilities.hpp"
+#include <ctime>
+#include <fstream>
 #include <stdexcept>
 
 namespace simulation_workflow {
+
+int set_seed_from_input(const std::string& directory, const std::string& seed_file)
+{
+    const auto inputs = json_io::read_input(directory);
+    if (!inputs.contains("seed")) {
+        MPIsafe_print(std::cerr, "ERROR: no 'seed' in input file. Now exiting . . .\n");
+        MPIsafe_exit(-1);
+    }
+
+    const auto& requested = inputs.at("seed");
+    int seed = requested == "default" ? static_cast<unsigned int>(std::time(nullptr))
+                                      : requested.get<unsigned int>();
+    // Time-based seeds can straddle a second boundary on different ranks.
+    MPIsafe_bcast_int(seed, 0);
+    if (getRank() == 0) {
+        std::ofstream output(seed_file, std::ios::app);
+        output << seed << '\n';
+    }
+    MPIsafe_print(std::cerr, "Writing seed '" + std::to_string(seed) + "' to " + seed_file + '\n');
+    seed_generators(seed);
+    return seed;
+}
+
 namespace {
 void runCustom(std::string path)
 {

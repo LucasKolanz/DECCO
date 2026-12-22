@@ -13,7 +13,7 @@
 #include "DECCOData.hpp"
 #include "../Collider/ball_group.hpp"
 #include "../utilities/vec3.hpp"
-#include "../utilities/Utils.hpp"
+#include "../utilities/json_io.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include "../utilities/simple_graph.hpp"
 
@@ -24,6 +24,22 @@
 	#include <filesystem>
 	namespace fs = std::filesystem;
 #endif
+
+namespace {
+std::string data_type_from_input(const std::string& location)
+{
+    auto inputs = json_io::read_input(location);
+    if (inputs.contains("dataFormat"))
+    {
+        return inputs["dataFormat"];
+    }
+    else
+    {
+        std::cerr<<"WARNING: dataFormat input does not exist."<<std::endl;
+        return "WARNING: dataFormat input does not exist.";
+    }
+}
+} // namespace
 
 std::string trimFilename(const std::string& file)
 {

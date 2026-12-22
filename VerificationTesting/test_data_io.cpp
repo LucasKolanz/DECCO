@@ -1,4 +1,5 @@
 #include <cassert>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -497,6 +498,16 @@ int main(int argc, char** argv)
     assert(argc == 2);
     const std::string dir = std::string(argv[1]) + "/";
     using namespace decco::io;
+    std::ofstream(dir + "input.json") << R"({"dataFormat":"csv"})";
+    assert(find_restart_point(dir, 42) == dir + "42_simData.csv");
+    assert(find_restart_point(dir, 42, true) == dir + "42_RELAXsimData.csv");
+#ifdef HDF5_ENABLE
+    std::ofstream(dir + "input.json") << R"({"dataFormat":"h5"})";
+    assert(find_restart_point(dir, 42) == dir + "42_data.h5");
+    std::ofstream(dir + "input.json") << R"({"dataFormat":"hdf5"})";
+    assert(find_restart_point(dir, 42, true) == dir + "42_RELAXdata.h5");
+#endif
+    std::remove((dir + "input.json").c_str());
     check_dispatch(dir, Format::csv);
     contract::rejects<std::invalid_argument>([&]{ open_trajectory(dir+"2_energy.csv"); });
     contract::rejects<std::invalid_argument>([&]{

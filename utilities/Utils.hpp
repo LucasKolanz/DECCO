@@ -3,7 +3,6 @@
 #ifndef UTILS_HPP
 #define UTILS_HPP
 
-#include "../external/json/single_include/nlohmann/json.hpp"
 #include "linalg.hpp"
 #include "vec3.hpp"
 #include "formatting.hpp"
@@ -14,22 +13,6 @@
 #include <iostream>
 #include <string>
 #include <vector>
-
-using json = nlohmann::json;
-
-//if the attribute_key exists in input, set variable based on input[attribute_key]
-template <typename T>
-void set_attribute(const json& input, const std::string &attribute_key, T &variable)
-{
-    if (input.contains(attribute_key))
-    {
-        variable = input[attribute_key];
-    }
-    else
-    {
-        std::string message("WARNING: attribute '"+attribute_key+"' does not exist.\n");
-    }
-}
 
 template <typename T>
 void checked_copy(
@@ -103,22 +86,6 @@ void restore_rng_state(const std::string& state);
 /// Throws on every rank if a single shared state cannot represent all ranks.
 std::string shared_rng_state();
 
-//Reads seed from input.json, writes seed to seed_file_full_path, and seeds generators with it
-int set_seed_from_input(const std::string input_file_location,const std::string seed_file_full_path);
-
-bool isAllDigits(const std::string& s);
-//Returns all the folders in a particular directory
-std::vector<std::string> get_folders_in_directory(const std::string directory);
-//@brief: Given a folder base in the form:
-//          /*Global path to Spacelab_data folder*/SpaceLab_data/jobs/jobsetname{a}/N_{n}/eta_{e}/T_{t}/
-//      This function finds all possible values of {a}, {n}, {e}, and/or {t}
-//      and returns a random folder with this scheme. If there isn't a specified 
-//      value for one of these options, then it is ignored as a possible random value.
-//The order of folders after the job folder shouldn't matter to this function
-//This function does not check if the job in the random folder is complete or not
-std::string get_rand_projectile_folder(std::string folder);
-nlohmann::json getJsonFromFolder(std::string location);
-std::string data_type_from_input(const std::string location);
 int extractNumberFromString(const std::string& s);
 // Convert from vec3 to linalg::aliases::double3
 linalg::aliases::double3 to_double3(const vec3& vec);
