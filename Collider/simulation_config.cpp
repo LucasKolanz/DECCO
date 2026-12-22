@@ -5,11 +5,22 @@
 #include <algorithm>
 #include <cmath>
 #include <sstream>
+#include <stdexcept>
+#include <limits>
 
-void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::string location)
+void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::string location, bool job)
 {
     MPIsafe_print(std::cerr,std::string("Parsing input file: "+location+"input.json\n"));
     json inputs = getJsonFromFolder(location);
+    if (job) {
+        if (inputs.value("output_folder", std::string{}).empty())
+            throw std::invalid_argument("Missing output_folder");
+        if (!inputs.contains("simType"))
+            throw std::invalid_argument("Missing simType");
+        if (!inputs.contains("OMPthreads") || !inputs["OMPthreads"].is_number_integer() ||
+            inputs["OMPthreads"] <= 0 || inputs["OMPthreads"] > std::numeric_limits<int>::max())
+            throw std::invalid_argument("OMPthreads must be a positive integer");
+    }
     set_attribute(inputs,"output_folder",attrs.output_folder);
     if (attrs.output_folder == "")
     {
@@ -17,6 +28,7 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
         MPIsafe_exit(-1);
     }
 
+    if (job && attrs.output_folder.back() != '/') attrs.output_folder += '/';
     set_attribute(inputs,"data_directory",attrs.data_directory);
     set_attribute(inputs,"random_folder_template",attrs.random_folder_template);
     std::string temp_sim_type = "";
@@ -61,6 +73,9 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
     else if (temp_sim_type == "custom")
     {
         attrs.typeSim = custom;
+    }
+    else if (job) {
+        throw std::invalid_argument("Unknown simType: " + temp_sim_type);
     }
 
     attrs.JKR = get_JKR(location);
@@ -139,6 +154,11 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
     }
 
     set_attribute(inputs,"N",attrs.N);
+    if (job && (attrs.typeSim == BPCA || attrs.typeSim == BCCA || attrs.typeSim == BAPA)
+            && (attrs.N < 0 || (attrs.v2 && attrs.N == 0)))
+        throw std::invalid_argument("Invalid growth target N");
+    if (job && attrs.typeSim == relax && attrs.relax_index <= 0)
+        throw std::invalid_argument("Expected positive relaxIndex");
     set_attribute(inputs,"M",attrs.M);
     if (attrs.M < 0)
     {
@@ -292,4 +312,211 @@ bool simulation_config::get_JKR(const std::string folder)
         JKR = false;
     }
     return JKR;
+}
+
+void simulation_config::validate_state(Ball_group& O)
+{
+    #ifdef MPI_ENABLE
+        std::cerr<<std::flush;
+        MPI_Barrier(MPI_COMM_WORLD);
+    #endif
+    if (getRank() == 0)
+    {
+        titleBar("SAFETY CHECKS");
+        std::cerr<<std::flush;
+    }
+    #ifdef MPI_ENABLE
+        MPI_Barrier(MPI_COMM_WORLD);
+    #endif
+
+    if (O.attrs.output_folder == "")
+    {
+        fprintf(stderr, "\noutput_folder NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.data_directory == "")
+    {
+        fprintf(stderr, "\ndata_directory NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.soc <= 0) {
+        fprintf(stderr, "\nSOC NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.v_collapse <= 0) {
+        fprintf(stderr, "\nv_collapse NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (!O.attrs.skip || (!O.attrs.v2 && O.attrs.skip == 1)) {
+        fprintf(stderr, "\nSKIP NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.radiiDistribution != constant && O.attrs.radiiDistribution != logNorm) {
+        fprintf(stderr, "\nradiiDistribution NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.typeSim != BPCA && O.attrs.typeSim != BCCA && O.attrs.typeSim != collider && O.attrs.typeSim != relax && O.attrs.typeSim != BAPA) {
+        fprintf(stderr, "\ntypeSim NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (!O.attrs.JKR && O.attrs.kin < 0) {
+        fprintf(stderr, "\nSPRING CONSTANT IN NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (!O.attrs.JKR && O.attrs.kout < 0) {
+        fprintf(stderr, "\nSPRING CONSTANT OUT NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.density < 0) {
+        fprintf(stderr, "\ndensity NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.u_s < 0) {
+        fprintf(stderr, "\nu_s NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.u_r < 0) {
+        fprintf(stderr, "\nu_r NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.cor < 0) {
+        fprintf(stderr, "\ncor NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.simTimeSeconds < 0) {
+        fprintf(stderr, "\nsimTimeSeconds NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.timeResolution < 0) {
+        fprintf(stderr, "\ntimeResolution NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.fourThirdsPiRho < 0) {
+        fprintf(stderr, "\nfourThirdsPiRho NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.scaleBalls < 0) {
+        fprintf(stderr, "\nscaleBalls NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.maxOverlap < 0) {
+        fprintf(stderr, "\nmaxOverlap NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.kConsts < 0) {
+        fprintf(stderr, "\nkConsts NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.Ha < 0) {
+        fprintf(stderr, "\nHa NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.genBalls < 0) {
+        fprintf(stderr, "\ngenBalls NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if ((O.attrs.typeSim == BPCA) && O.attrs.N < 0) {
+        fprintf(stderr, "\nN NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.typeSim == relax && O.attrs.relax_index < 0) {
+        fprintf(stderr, "\nrestart_index NOT SET and in relax mode\n");
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.attempts < 0) {
+        fprintf(stderr, "\nattempts NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.spaceRange < 0) {
+        fprintf(stderr, "\nspaceRange NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.spaceRangeIncrement < 0) {
+        fprintf(stderr, "\nspaceRangeIncrement NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.h_min < 0) {
+        fprintf(stderr, "\nh_min NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.properties < 0) {
+        fprintf(stderr, "\nproperties NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.dt <= 0) {
+        fprintf(stderr, "\nDT NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.steps == 0) {
+        fprintf(stderr, "\nSTEPS NOT SET for rank %1d\n",getRank());
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    if (O.attrs.initial_radius <= 0) {
+        fprintf(stderr, "\nCluster initialRadius not set\n");
+        MPIsafe_exit(EXIT_FAILURE);
+    }
+
+    for (int Ball = 0; Ball < O.attrs.num_particles; Ball++) {
+        if (O.pos[Ball].norm() < vec3(1e-10, 1e-10, 1e-10).norm()) {
+            fprintf(stderr, "\nA ball position is [0,0,0]. Possibly didn't initialize positions properly for rank %1d\n",getRank());
+            MPIsafe_exit(EXIT_FAILURE);
+        }
+
+        if (O.acc[Ball].norm() < vec3(1e-10, 1e-10, 1e-10).norm() && !O.attrs.weld)//In the case of weld, if there is only one group there will be no forces.
+        {
+            fprintf(stderr, "\nA balls acc is [0,0,0]. Possibly didn't initialize acceleration properly for rank %1d\n",getRank());
+        }
+
+        if (O.R[Ball] <= 0) {
+            fprintf(stderr, "\nA balls radius <= 0 for rank %1d\n",getRank());
+            MPIsafe_exit(EXIT_FAILURE);
+        }
+
+        if (O.m[Ball] <= 0) {
+            fprintf(stderr, "\nA balls mass <= 0 for rank %1d\n",getRank());
+            MPIsafe_exit(EXIT_FAILURE);
+        }
+
+        if (O.moi[Ball] <= 0) {
+            fprintf(stderr, "\nA balls moi <= 0 for rank %1d\n",getRank());
+            MPIsafe_exit(EXIT_FAILURE);
+        }
+    }
+
+    fprintf(stderr, "SAFETY PASSED rank %1d\n",getRank());
+    fflush(stderr);
+
+    #ifdef MPI_ENABLE
+        MPI_Barrier(MPI_COMM_WORLD);
+    #endif
 }

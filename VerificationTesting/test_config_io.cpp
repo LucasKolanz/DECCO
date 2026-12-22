@@ -1,5 +1,7 @@
 // Regression coverage for the public Ball_group configuration and IO interface.
 #include "../Collider/ball_group.hpp"
+#include "../Collider/simulation_config.hpp"
+#include <stdexcept>
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -22,6 +24,40 @@ int main(int argc, char** argv)
     input["steps"] = 20;
     input["skip"] = 2;
     input["dt"] = 0.001;
+    auto parse_job = [&](const json& options) {
+        std::ofstream(folder + "input.json") << options;
+        Ball_group job;
+        simulation_config::parse_input_file(job.attrs, folder, true);
+        return job;
+    };
+    auto rejected = [&](const json& options) {
+        try { parse_job(options); }
+        catch (const std::invalid_argument&) { return true; }
+        return false;
+    };
+    auto options = input;
+    options["N"] = 8;
+    options["OMPthreads"] = 2;
+    options["output_folder"] = std::string(argv[1]);
+    auto job = parse_job(options);
+    assert(job.attrs.output_folder == folder && job.attrs.typeSim == BCCA);
+    assert(job.attrs.MAXOMPthreads == 2 && job.attrs.OMPthreads == 2);
+    options["simType"] = "collider";
+    assert(parse_job(options).attrs.typeSim == collider);
+    options["simType"] = "invalid";
+    assert(rejected(options));
+    options.erase("simType");
+    assert(rejected(options));
+    options["simType"] = "BPCA";
+    options["N"] = -1;
+    assert(rejected(options));
+    options["N"] = 8;
+    options["OMPthreads"] = 0;
+    assert(rejected(options));
+    options["OMPthreads"] = 1;
+    options.erase("output_folder");
+    assert(rejected(options));
+
     std::ofstream(folder + "input.json") << input;
 
     Ball_group source(2, false);

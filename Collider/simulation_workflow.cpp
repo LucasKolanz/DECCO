@@ -1,7 +1,8 @@
 #include "simulation_workflow.hpp"
 #include "ball_group.hpp"
 #include "simulation_initialization.hpp"
-#include "simulation_restart.hpp"
+#include "simulation_config.hpp"
+#include "../data/data_io.hpp"
 #include "simulation_io.hpp"
 #include "../utilities/Utils.hpp"
 #include <stdexcept>
@@ -176,65 +177,35 @@ void run_v2(Ball_group& s, const std::string& input, StateCheck check)
 }
 #endif
 
-void run(const Ball_group& config, const std::string& location, StateCheck check)
+void run(Ball_group& job, const std::string& location)
 {
-    if (config.attrs.v2) {
+    auto& a = job.attrs;
+    if (a.v2) {
 #ifndef GPU_ENABLE
-        try {
-            Ball_group job;
-            job.parse_input_file(location);
-            run_v2(job, location, check);
-        } catch (const std::exception& e) {
-            MPIsafe_print(std::cerr,std::string("Stage failed: ")+e.what()+"\n");
-            MPIsafe_exit(EXIT_FAILURE);
-        } catch (...) {
-            MPIsafe_print(std::cerr,"Stage failed while processing simulation data.\n");
-            MPIsafe_exit(EXIT_FAILURE);
-        }
+        run_v2(job, location, simulation_config::validate_state);
+        return;
 #else
-        MPIsafe_print(std::cerr,"v2 requires the CPU build.\n");
-        MPIsafe_exit(EXIT_FAILURE);
+        throw std::runtime_error("v2 requires the CPU build");
 #endif
     }
-    else if (config.attrs.typeSim == collider)
-    {
-        #ifdef MPI_ENABLE
-            MPI_Barrier(MPI_COMM_WORLD);
-        #endif
-        runCollider(config.attrs.output_folder, check);
+    a.seed = set_seed_from_input(location, a.output_folder + "seedFile.txt");
+    switch (a.typeSim) {
+    case collider:
+        runCollider(a.output_folder, simulation_config::validate_state);
+        break;
+    case BPCA:
+    case BCCA:
+    case BAPA:
+        runAggregation(a.output_folder, a.N, simulation_config::validate_state);
+        break;
+    case relax:
+        runRelax(a.output_folder, simulation_config::validate_state);
+        break;
+    case custom:
+        runCustom(a.output_folder);
+        break;
+    default:
+        throw std::invalid_argument("Unknown simulation type");
     }
-    else if (config.attrs.typeSim == BPCA || config.attrs.typeSim == BCCA || config.attrs.typeSim == BAPA)
-    {
-        if (config.attrs.N >=  0)
-        {
-            #ifdef MPI_ENABLE
-                MPI_Barrier(MPI_COMM_WORLD);
-            #endif
-            runAggregation(config.attrs.output_folder, config.attrs.N, check);
-        }
-        else
-        {
-            MPIsafe_print(std::cerr,"ERROR: if simType is BPCA, N >= 0 must be true.\n");
-        }
-    }
-    else if (config.attrs.typeSim == relax)
-    {
-        #ifdef MPI_ENABLE
-            MPI_Barrier(MPI_COMM_WORLD);
-        #endif
-        runRelax(config.attrs.output_folder, check);
-    }
-    else if (config.attrs.typeSim == custom)
-    {
-        #ifdef MPI_ENABLE
-            MPI_Barrier(MPI_COMM_WORLD);
-        #endif
-        runCustom(config.attrs.output_folder);
-    }
-    else
-    {
-        MPIsafe_print(std::cerr,"ERROR: input file needs to specify a simulation type (simType).\n");
-    }
-
 }
 } // namespace simulation_workflow
