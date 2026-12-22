@@ -138,6 +138,9 @@ def prepare_jobs(args, suite, cases, checks):
             input_path = folder / "input.json"
             existing = json.loads(input_path.read_text()) if input_path.is_file() else {}
             existing.setdefault("dataSchema", "legacy")
+            # Older jobs used immediate v2 saves. Their completed output remains usable.
+            if "outputBufferFrames" in config:
+                existing.setdefault("outputBufferFrames", config["outputBufferFrames"])
             if existing != config:
                 raise ValueError(f"Existing job has different inputs: {folder}; use a new --attempt-id")
             if (folder / "timing.txt").exists() or (folder / "submitted_job_id.txt").exists():

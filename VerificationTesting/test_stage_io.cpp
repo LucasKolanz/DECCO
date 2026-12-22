@@ -185,23 +185,34 @@ void v2_comparison_run(const std::string& folder, Format format, Step boundary, 
     seed_generators(121);
     random_gaussian(); // Check restoration after advancing the generator.
     auto writer = create_trajectory(path,{format,Schema::v2,2});
-    simulation_restart::save(state,0,writer.get(),diagnostics(state));
-    clear_diagnostics(state);
-    for (Step step=1; step<=boundary; ++step) {
-        const bool save = step % cadence == 0;
-        simulation_runner::step(state,static_cast<int>(step),save);
-        state.attrs.simTimeElapsed += timestep;
-        if (save) {
-            simulation_restart::save(state,step,writer.get(),diagnostics(state));
-            clear_diagnostics(state);
+    const auto expected_rng = serialize_rng_state();
+    state.attrs.output_buffer_frames = 4;
+    {
+        simulation_restart::FrameBuffer buffer(writer.get());
+        buffer.record(state, 0, diagnostics(state));
+        clear_diagnostics(state);
+        assert(writer->frames_written() == 1);
+        // Interrupt with a frame in memory beyond the last committed save.
+        for (Step step=1; step<=boundary+cadence; ++step) {
+            const bool save = step % cadence == 0;
+            simulation_runner::step(state,static_cast<int>(step),save);
+            state.attrs.simTimeElapsed += timestep;
+            if (save) {
+                if (step > boundary) random_gaussian();
+                buffer.record(state,step,diagnostics(state));
+                clear_diagnostics(state);
+                const auto committed = (step / cadence / 4) * 4;
+                assert(writer->frames_written() == 1 + committed);
+            }
         }
     }
     writer.reset();
-    const auto expected_rng = serialize_rng_state();
+    assert(open_trajectory(path)->read_last_frame().step == boundary);
     seed_generators(999);
     Ball_group resumed;
     resumed.attrs = state.attrs;
     resumed.attrs.allocated = false;
+    resumed.attrs.output_buffer_frames = 10;
     simulation_workflow::run_v2(resumed,folder);
     assert(serialize_rng_state() == expected_rng);
 }
@@ -219,6 +230,7 @@ void restart_equivalence(const std::string& root, Format format, simType mode)
     a.N = 2;
     a.relax_index = mode == relax ? 2 : 0;
     a.v2 = true;
+    a.output_buffer_frames = 1;
     a.output_folder = full;
     a.data_type = format == Format::csv ? 1 : 0;
     seed_generators(121);
@@ -292,6 +304,7 @@ void fresh_cadence(const std::string& root, Format format, bool debug, Step step
     a.v2 = true;
     a.data_type = format == Format::csv ? 1 : 0;
     a.output_folder = folder;
+    a.output_buffer_frames = 3;
     a.debug = debug;
     a.steps = steps;
     a.skip = 3;

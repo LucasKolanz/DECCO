@@ -42,6 +42,22 @@ int main(int argc, char** argv)
     auto job = parse_job(options);
     assert(job.attrs.output_folder == folder && job.attrs.typeSim == BCCA);
     assert(job.attrs.MAXOMPthreads == 2 && job.attrs.OMPthreads == 2);
+    options["dataSchema"] = "v2";
+    assert(parse_job(options).attrs.output_buffer_frames == 10);
+    options.erase("outputBufferFrames");
+    assert(parse_job(options).attrs.output_buffer_frames == 10);
+    for (const auto& invalid : json::array({0, -1, 1.5, true, "10", nullptr, 2147483648LL})) {
+        options["outputBufferFrames"] = invalid;
+        assert(rejected(options));
+    }
+    options["outputBufferFrames"] = 3;
+    auto buffered = parse_job(options);
+    Ball_group_attributes copied;
+    copied = buffered.attrs;
+    assert(copied.output_buffer_frames == 3);
+    options["dataSchema"] = "legacy";
+    options["outputBufferFrames"] = 0;
+    assert(!parse_job(options).attrs.v2);
     options["simType"] = "collider";
     assert(parse_job(options).attrs.typeSim == collider);
     options["simType"] = "invalid";

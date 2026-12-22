@@ -771,11 +771,12 @@ void record_legacy(Ball_group& s, unsigned long long current)
 
 } // namespace
 
-void record_frame(Ball_group& s, unsigned long long current, Output output, decco::io::Writer* writer)
+void record_frame(Ball_group& s, unsigned long long current, Output output,
+                  simulation_restart::FrameBuffer& buffer)
 {
     if (output == Output::v2) {
         const decco::io::Energy energy{s.PE, s.KE, s.PE+s.KE, s.mom.norm(), s.ang_mom.norm()};
-        simulation_restart::save(s, current, writer, energy);
+        buffer.record(s, current, energy);
         s.attrs.num_writes = 0;
     } else {
         record_legacy(s, current);

@@ -183,7 +183,7 @@ def main():
                             raise ValueError(f"Missing or incomplete job {folder}")
                     configs = [json.loads((folder/"input.json").read_text()) for folder in folders]
                     both_v2 = all(config.get("dataSchema") == "v2" for config in configs)
-                    for key in ("output_folder","note","dataFormat","dataSchema","project_directory","data_directory"):
+                    for key in ("output_folder","note","dataFormat","dataSchema","outputBufferFrames","project_directory","data_directory"):
                         for config in configs:
                             config.pop(key, None)
                     keys = sorted(k for k in configs[0].keys() | configs[1].keys()

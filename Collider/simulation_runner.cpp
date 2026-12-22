@@ -3,6 +3,7 @@
 #ifndef GPU_ENABLE
 #include "ball_group.hpp"
 #include "simulation_io.hpp"
+#include "simulation_restart.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -79,11 +80,12 @@ Counter integrate(Ball_group& s, Counter first, Output output, decco::io::Writer
 {
     auto& a = s.attrs;
     const bool v2 = output == Output::v2;
+    simulation_restart::FrameBuffer buffer(writer);
     a.world_rank = getRank();
     a.world_size = getSize();
     a.OMPthreads = s.get_num_threads();
     if (!a.world_rank) a.startProgress = time(nullptr);
-    if (v2 && !a.mid_sim_restart) simulation_io::record_frame(s, 0, output, writer);
+    if (v2 && !a.mid_sim_restart) simulation_io::record_frame(s, 0, output, buffer);
 
     Counter current = first;
     for (; current < a.steps; ++current) {
@@ -100,7 +102,7 @@ Counter integrate(Ball_group& s, Counter first, Output output, decco::io::Writer
 
         if (v2) a.simTimeElapsed += dt;
         if (interval && !a.world_rank) progress(s, current);
-        if (save) simulation_io::record_frame(s, current, output, writer);
+        if (save) simulation_io::record_frame(s, current, output, buffer);
     }
     return current;
 }

@@ -78,6 +78,8 @@ struct Ball_group_attributes
 
     double radiiFraction = -1;
     bool v2 = false;
+    static constexpr int default_output_buffer_frames = 10;
+    int output_buffer_frames = default_output_buffer_frames;
     bool debug = false;
     bool write_all = false;
     bool mid_sim_restart = false;
@@ -220,6 +222,7 @@ struct Ball_group_attributes
             radiiFraction = other.radiiFraction;
             debug = other.debug;
             v2 = other.v2;
+            output_buffer_frames = other.output_buffer_frames;
             write_all = other.write_all;
             mid_sim_restart = other.mid_sim_restart;
             allocated = other.allocated;

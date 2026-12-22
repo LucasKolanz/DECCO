@@ -193,6 +193,7 @@ Constants constants(const Ball_group& s)
 Frame frame(const Ball_group& s, Step step, std::optional<Energy> energy = {})
 {
     Frame result{step, s.attrs.simTimeElapsed, {}, energy};
+    result.particles.reserve(s.attrs.num_particles);
     auto xyz = [](const vec3& v) { return Vector3{v.x,v.y,v.z}; };
     for (int i=0; i<s.attrs.num_particles; ++i)
         result.particles.push_back({std::size_t(i), s.group[i], xyz(s.pos[i]),
@@ -245,9 +246,9 @@ template<class F> void root_only(F action)
     MPIsafe_bcast_string(error, 0);
     require(error.empty(), error);
 }
-} // namespace
 
-void save(Ball_group& s, Step step, Writer* writer, std::optional<Energy> energy)
+void commit(Ball_group& s, Step step, Writer* writer, std::optional<Energy> energy,
+            const std::vector<Frame>& pending)
 {
     Snapshot snap;
     require(s.attrs.allocated && s.attrs.num_particles > 0 &&
@@ -269,6 +270,7 @@ void save(Ball_group& s, Step step, Writer* writer, std::optional<Energy> energy
             require(!fs::exists(files.restart()), "Existing restart file");
             writer->write_constants(constants(s));
         }
+        for (const auto& saved : pending) writer->append_frame(saved);
         writer->append_frame(frame(s, step, energy));
         writer->flush();
         b.frames = writer->frames_written();
@@ -285,6 +287,28 @@ void save(Ball_group& s, Step step, Writer* writer, std::optional<Energy> energy
         out.close();
         fs::rename(tmp, files.restart());
     });
+}
+
+} // namespace
+
+void save(Ball_group& s, Step step, Writer* writer, std::optional<Energy> energy)
+{
+    commit(s, step, writer, energy, {});
+}
+
+void FrameBuffer::record(Ball_group& s, Step step, const Energy& energy)
+{
+    const auto& a = s.attrs;
+    require(a.output_buffer_frames > 0, "Invalid output buffer size");
+    // Only the current step has live RNG, particle and contact history for restart.
+    if (step == 0 || step == a.steps - 1 || queued_ + 1 >= a.output_buffer_frames) {
+        commit(s, step, writer_, energy, pending_);
+        pending_.clear();
+        queued_ = 0;
+        return;
+    }
+    root_only([&] { pending_.push_back(frame(s, step, energy)); });
+    ++queued_;
 }
 
 std::unique_ptr<Writer> resume(Ball_group& s, const std::string& path, bool completed)

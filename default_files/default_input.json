@@ -2,6 +2,7 @@
     "JKR": "false",
     "relaxIndex": -1,
     "dataSchema": "legacy",
+    "outputBufferFrames": 10,
     "dataFormat": "h5",
     "note": "",
     "OMPthreads": 1,

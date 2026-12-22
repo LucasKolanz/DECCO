@@ -5,6 +5,7 @@
 namespace decco::io { class Writer; }
 
 class Ball_group;
+namespace simulation_restart { class FrameBuffer; }
 
 namespace simulation_io {
 struct LegacyBuffers {
@@ -42,7 +43,8 @@ void load_snapshot(Ball_group& state, const std::string& path);
 
 #ifndef GPU_ENABLE
 enum class Output { legacy, v2 };
-void record_frame(Ball_group& state, unsigned long long step, Output output, decco::io::Writer* writer);
+void record_frame(Ball_group& state, unsigned long long step, Output output,
+                  simulation_restart::FrameBuffer& buffer);
 std::unique_ptr<decco::io::Writer> resume_stage(Ball_group& state, const std::string& path, bool completed);
 
 std::string output(const Ball_group& state);

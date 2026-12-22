@@ -30,18 +30,35 @@ indices. Use the trajectory step field to obtain the integration step.
 
 Legacy files alone cannot reconstruct RNG and contact history.
 
+## Output buffering
+
+For v2 CSV and HDF5, `"outputBufferFrames": 10` sets the number of saved
+frames per batch. Missing values default to 10. Choose a positive integer
+up to 2147483647. Set 1 for a checkpoint on every save. Legacy ignores it.
+
+Step zero is written immediately. Subsequent saves capture particle and
+energy values in memory on rank zero. The last step always commits any
+partial batch. A commit appends frames in order, flushes the writer and
+then publishes one restart file for the last frame. Only the current
+step needs a copy of the pair history and RNG state. Memory for buffered
+frames scales with particle count times batch size.
+
+After an interruption, steps since the last published restart are
+recomputed. The buffer size can change on resume. Each stage starts a new
+batch. Keep the recording interval and other simulation inputs fixed.
+
 ## Writing
 
 Use one v2 writer per stage on rank zero. Pass e.g. 300_trajectory.csv or
-300_data.h5. Every rank calls simulation_restart::save(state, step,
-writer.get(), energy) at the same completed step, outside parallel regions.
+300_data.h5. The immediate API is simulation_restart::save(state, step,
+writer.get(), energy). Call it on all ranks at the same completed step, outside parallel regions.
 Other ranks pass a null writer. Supply the initial state as step 0. This API
 owns the constants and frame writes. Do not also append the frame separately.
 Pass the actual elapsed time in attrs.simTimeElapsed, the next integration
 dt in attrs.dt, and optional energy diagnostics before clearing them. The
 resumed state starts with zeroed diagnostic accumulators.
 
-Each save checks RNG agreement and gathers distributed pair history. Rank
+Each commit checks RNG agreement and gathers distributed pair history. Rank
 zero flushes the trajectory and energy, streams a tagged CSV file to
 300_restart.csv.tmp, then renames it to 300_restart.csv in the same directory.
 The checksum covers every record preceding the trailer. Floating point

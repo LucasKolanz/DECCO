@@ -116,6 +116,13 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
         MPIsafe_exit(EXIT_FAILURE);
     }
     attrs.v2 = schema == "v2";
+    attrs.output_buffer_frames = Ball_group_attributes::default_output_buffer_frames;
+    if (attrs.v2 && inputs.contains("outputBufferFrames")) {
+        const auto& frames = inputs.at("outputBufferFrames");
+        if (!frames.is_number_integer() || frames <= 0 || frames > std::numeric_limits<int>::max())
+            throw std::invalid_argument("outputBufferFrames must be a positive integer");
+        attrs.output_buffer_frames = frames.get<int>();
+    }
     std::string temp_dataFormat = "";
     set_attribute(inputs,"dataFormat",temp_dataFormat);
     if (temp_dataFormat == "h5" || temp_dataFormat == "hdf5")
