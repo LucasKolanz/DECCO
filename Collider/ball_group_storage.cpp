@@ -143,15 +143,13 @@ Ball_group& Ball_group::operator=(Ball_group&& rhs)
     take_arrays(*this, rhs, host_arrays);
     rigid = std::move(rhs.rigid);
     data = std::exchange(rhs.data, nullptr);
-    energyBuffer = std::move(rhs.energyBuffer);
-    ballBuffer = std::move(rhs.ballBuffer);
+    buffers = std::move(rhs.buffers);
     mom = std::exchange(rhs.mom, vec3{});
     ang_mom = std::exchange(rhs.ang_mom, vec3{});
     PE = std::exchange(rhs.PE, 0.0);
     KE = std::exchange(rhs.KE, 0.0);
     rhs.rigid.release();
-    rhs.energyBuffer.clear();
-    rhs.ballBuffer.clear();
+    rhs.buffers = {};
     rhs.reset_storage_counts();
     return *this;
 }
@@ -165,8 +163,7 @@ void Ball_group::release_host_storage() noexcept
     rigid.release();
     delete data;
     data = nullptr;
-    std::vector<double>().swap(energyBuffer);
-    std::vector<double>().swap(ballBuffer);
+    buffers = {};
     // Device allocations/mappings belong to the existing GPU execution path.
     // They must not be copied, moved, or released as host new[] allocations.
 }

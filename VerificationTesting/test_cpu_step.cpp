@@ -53,8 +53,8 @@ void run_case(const std::string& folder, bool welded, bool contact,
     b.init_data(0);
     const int width=b.data->getWidth("simData");
     const int single_width=b.data->getSingleWidth("simData");
-    b.ballBuffer.assign(3*width,-99);
-    b.energyBuffer.assign(3*b.data->getWidth("energy"),-88);
+    b.buffers.particles.assign(3*width,-99);
+    b.buffers.energy.assign(3*b.data->getWidth("energy"),-88);
     b.attrs.num_writes=1;
     b.attrs.simTimeElapsed=0.125;
     b.PE=5; b.KE=10;
@@ -83,7 +83,7 @@ void run_case(const std::string& folder, bool welded, bool contact,
         if (record) {
             const int start=width+i*single_width;
             const double row[]={x,0,0,0,0,0.5,0.5,sign*speed,0,0,double(i)};
-            for (int k=0; k<11; ++k) near(b.ballBuffer[start+k],row[k]);
+            for (int k=0; k<11; ++k) near(b.buffers.particles[start+k],row[k]);
         }
     }
     near(b.distances[0],initial_separation-0.75);
@@ -94,8 +94,8 @@ void run_case(const std::string& folder, bool welded, bool contact,
     near(b.ang_mom,{4,5,record ? 6.4 : 6});
     assert(b.attrs.num_writes==(record ? 2 : 1));
     for (int i=0; i<3*width; ++i)
-        if (!record || i<width || i>=2*width) near(b.ballBuffer[i],-99);
-    for (double v : b.energyBuffer) near(v,-88);
+        if (!record || i<width || i>=2*width) near(b.buffers.particles[i],-99);
+    for (double v : b.buffers.energy) near(v,-88);
     near(b.attrs.simTimeElapsed,0.125);
     near(b.attrs.dt,0.5);
     assert(b.attrs.steps==3 && b.attrs.skip==1);

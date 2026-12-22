@@ -2,7 +2,7 @@
 #include "ball_group.hpp"
 #include "simulation_initialization.hpp"
 #include "simulation_restart.hpp"
-#include "stage_io.hpp"
+#include "simulation_io.hpp"
 #include "../utilities/Utils.hpp"
 #include <stdexcept>
 
@@ -117,28 +117,28 @@ void run_v2(Ball_group& s, const std::string& input, StateCheck check)
 #ifndef HDF5_ENABLE
     if (!a.data_type) throw std::runtime_error("Rebuild with HDF5 or choose CSV");
 #endif
-    const auto path = stage_io::find(folder, relaxing ? a.relax_index : -1, relaxing);
+    const auto path = simulation_io::find_stage(folder, relaxing ? a.relax_index : -1, relaxing);
     if (path.empty()) {
         a.seed = set_seed_from_input(input,folder+"seedFile.txt");
         simulation_initialization::initialize_configured(s,folder,-1);
         if (check && a.typeSim != custom) check(s);
         if (!growth || a.num_particles == a.N) {
-            stage_io::run_stage(s,nullptr);
+            simulation_io::run_stage(s,nullptr);
             return;
         }
     } else {
-        if (!stage_io::is_v2(path))
+        if (!simulation_io::is_v2(path))
             throw std::runtime_error("Use a fresh v2 output folder or resume this job in legacy mode");
         if ((fs::path(path).extension() == ".csv") != (a.data_type == 1))
             throw std::runtime_error("Cannot switch formats during restart");
-        const bool done = fs::exists(stage_io::prefix(path)+"checkpoint.txt");
+        const bool done = fs::exists(simulation_io::prefix(path)+"checkpoint.txt");
         const auto n = std::stoi(fs::path(path).filename().string());
         if (done && (!growth || n >= a.N)) return;
         const auto config = a;
-        auto writer = simulation_restart::resume(s,path,done);
-        if (a.num_particles != n || stage_io::output(s) != path)
+        auto writer = simulation_io::resume_stage(s,path,done);
+        if (a.num_particles != n)
             throw std::runtime_error("Restart does not match stage name");
-        if (!done && !stage_io::run_stage(s,std::move(writer))) {
+        if (!done && !simulation_io::run_stage(s,std::move(writer))) {
             // Rebuild the target but keep the draws consumed by the failed attempt.
             const auto rng = serialize_rng_state();
             const int failures = a.isConnectedFails + 1;
@@ -146,13 +146,13 @@ void run_v2(Ball_group& s, const std::string& input, StateCheck check)
                 throw std::runtime_error("Too many disconnected aggregates");
             Ball_group previous;
             previous.attrs = config;
-            const auto prior = stage_io::find(folder,-1);
+            const auto prior = simulation_io::find_stage(folder,-1);
             if (prior.empty()) {
                 previous.attrs.seed = a.seed;
                 seed_generators(a.seed);
                 simulation_initialization::initialize_configured(previous,folder,-1);
             } else {
-                simulation_restart::resume(previous,prior,true);
+                simulation_io::resume_stage(previous,prior,true);
             }
             restore_rng_state(rng);
             s = std::move(previous);
@@ -169,7 +169,7 @@ void run_v2(Ball_group& s, const std::string& input, StateCheck check)
         if (candidate.attrs.num_particles <= a.num_particles)
             throw std::runtime_error("Growth stage did not add particles");
         candidate.attrs.simTimeElapsed = 0;
-        if (stage_io::run_stage(candidate,nullptr)) s = std::move(candidate);
+        if (simulation_io::run_stage(candidate,nullptr)) s = std::move(candidate);
         else if (++a.isConnectedFails >= a.maxConnectedFails)
             throw std::runtime_error("Too many disconnected aggregates");
     }

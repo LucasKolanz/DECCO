@@ -1,7 +1,12 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "simulation_io.hpp"
 #include "ball_group.hpp"
-#include "stage_io.hpp"
+#include "simulation_runner.hpp"
+#include "simulation_restart.hpp"
+#include "../utilities/simple_graph.hpp"
+#include <regex>
+#include <ctime>
+#include <stdexcept>
 #include "../utilities/Utils.hpp"
 #include <algorithm>
 #include <fstream>
@@ -64,6 +69,33 @@ std::string simulation_io::get_data_info(Ball_group& state)
     return out_stream.str();
 }
 
+namespace {
+void pack_particle(const Ball_group& state, int i, double* row)
+{
+    row[0] = state.pos[i].x;
+    row[1] = state.pos[i].y;
+    row[2] = state.pos[i].z;
+    row[3] = state.w[i].x;
+    row[4] = state.w[i].y;
+    row[5] = state.w[i].z;
+    row[6] = state.w[i].norm();
+    row[7] = state.vel[i].x;
+    row[8] = state.vel[i].y;
+    row[9] = state.vel[i].z;
+    row[10] = state.group[i];
+}
+
+void pack_energy(const Ball_group& state, double* row)
+{
+    row[0] = state.attrs.simTimeElapsed;
+    row[1] = state.PE;
+    row[2] = state.KE;
+    row[3] = state.PE+state.KE;
+    row[4] = state.mom.norm();
+    row[5] = state.ang_mom.norm();
+}
+} // namespace
+
 void simulation_io::sim_init_write(Ball_group& state, int counter)
 {
     MPIsafe_print(std::cerr,"Sim init write for index: " + std::to_string(counter) + '\n');
@@ -90,14 +122,9 @@ void simulation_io::sim_init_write(Ball_group& state, int counter)
     }
 
 
-    state.energyBuffer = std::vector<double> (state.data->getWidth("energy"));
-    state.energyBuffer[0] = state.attrs.simTimeElapsed;
-    state.energyBuffer[1] = state.PE;
-    state.energyBuffer[2] = state.KE;
-    state.energyBuffer[3] = state.PE+state.KE;
-    state.energyBuffer[4] = state.mom.norm();
-    state.energyBuffer[5] = state.ang_mom.norm();
-    state.data->Write(state.energyBuffer,"energy");
+    state.buffers.energy = std::vector<double> (state.data->getWidth("energy"));
+    pack_energy(state, state.buffers.energy.data());
+    state.data->Write(state.buffers.energy,"energy");
 
     // Reinitialize energies for next step:
     state.KE = 0;
@@ -106,32 +133,22 @@ void simulation_io::sim_init_write(Ball_group& state, int counter)
     state.ang_mom = {0, 0, 0};
 
     // Send position and rotation to buffer:
-    state.ballBuffer = std::vector<double> (state.data->getWidth("simData"));
+    state.buffers.particles = std::vector<double> (state.data->getWidth("simData"));
     pt = 0;
     jump = state.data->getSingleWidth("simData");
     for (int i = 0; i < state.attrs.num_particles; i++)
     {
-        state.ballBuffer[pt] = state.pos[i].x;
-        state.ballBuffer[pt+1] = state.pos[i].y;
-        state.ballBuffer[pt+2] = state.pos[i].z;
-        state.ballBuffer[pt+3] = state.w[i].x;
-        state.ballBuffer[pt+4] = state.w[i].y;
-        state.ballBuffer[pt+5] = state.w[i].z;
-        state.ballBuffer[pt+6] = state.w[i].norm();
-        state.ballBuffer[pt+7] = state.vel[i].x;
-        state.ballBuffer[pt+8] = state.vel[i].y;
-        state.ballBuffer[pt+9] = state.vel[i].z;
-        state.ballBuffer[pt+10] = state.group[i];
+        pack_particle(state, i, state.buffers.particles.data()+pt);
         pt += jump;
     }
-    state.data->Write(state.ballBuffer,"simData",1);
+    state.data->Write(state.buffers.particles,"simData",1);
 
-    //Initialize ballBuffer and energyBuffer to the size they should be for actual sim
-    state.energyBuffer.clear();
-    state.ballBuffer.clear();
+    //Initialize buffers.particles and buffers.energy to the size they should be for actual sim
+    state.buffers.energy.clear();
+    state.buffers.particles.clear();
 
-    state.energyBuffer = std::vector<double> (state.data->getWidth("energy")*bufferlines);
-    state.ballBuffer = std::vector<double> (state.data->getWidth("simData")*bufferlines);
+    state.buffers.energy = std::vector<double> (state.data->getWidth("energy")*bufferlines);
+    state.buffers.particles = std::vector<double> (state.data->getWidth("simData")*bufferlines);
 
     //initialize num_writes
     state.attrs.num_writes = 0;
@@ -186,8 +203,8 @@ void simulation_io::loadSim(Ball_group& state, const std::string& path, const st
     int file_index;
 
 
-    if (state.attrs.v2 || stage_io::is_v2(path+file)) {
-        stage_io::load_snapshot(state,path+file);
+    if (state.attrs.v2 || simulation_io::is_v2(path+file)) {
+        simulation_io::load_snapshot(state,path+file);
         return;
     }
     if (file.substr(file.size()-4,file.size()) == ".csv")
@@ -415,8 +432,8 @@ void simulation_io::loadDatafromCSV(Ball_group& state, std::string path, std::st
 
 
         // //initiate buffers since we won't call sim_init_write on a restart
-        // energyBuffer = std::vector<double> (data->getWidth("energy")*bufferlines);
-        // ballBuffer = std::vector<double> (data->getWidth("simData")*bufferlines);
+        // buffers.energy = std::vector<double> (data->getWidth("energy")*bufferlines);
+        // buffers.particles = std::vector<double> (data->getWidth("simData")*bufferlines);
 
         // MPIsafe_print(std::cerr,"mid_sim_restart\n");
         // attrs.mid_sim_restart = true;
@@ -502,8 +519,8 @@ void simulation_io::loadDatafromH5(Ball_group& state, std::string path, std::str
 
 
         //initiate buffers since we won't call sim_init_write on a restart
-        state.energyBuffer = std::vector<double> (state.data->getWidth("energy")*bufferlines);
-        state.ballBuffer = std::vector<double> (state.data->getWidth("simData")*bufferlines);
+        state.buffers.energy = std::vector<double> (state.data->getWidth("energy")*bufferlines);
+        state.buffers.particles = std::vector<double> (state.data->getWidth("simData")*bufferlines);
 
         MPIsafe_print(std::cerr,"mid_sim_restart\n");
         state.attrs.mid_sim_restart = true;
@@ -607,17 +624,7 @@ void simulation_io::record_particle(Ball_group& state, int Ball)
     // Send positions and rotations to buffer:
     if (!state.attrs.v2) {
         const int start = state.data->getWidth("simData")*state.attrs.num_writes+Ball*state.data->getSingleWidth("simData");
-        state.ballBuffer[start] = state.pos[Ball][0];
-        state.ballBuffer[start+1] = state.pos[Ball][1];
-        state.ballBuffer[start+2] = state.pos[Ball][2];
-        state.ballBuffer[start+3] = state.w[Ball][0];
-        state.ballBuffer[start+4] = state.w[Ball][1];
-        state.ballBuffer[start+5] = state.w[Ball][2];
-        state.ballBuffer[start+6] = state.w[Ball].norm();
-        state.ballBuffer[start+7] = state.vel[Ball][0];
-        state.ballBuffer[start+8] = state.vel[Ball][1];
-        state.ballBuffer[start+9] = state.vel[Ball][2];
-        state.ballBuffer[start+10] = state.group[Ball];
+        pack_particle(state, Ball, state.buffers.particles.data()+start);
     }
 
     state.KE += .5 * state.m[Ball] * state.vel[Ball].normsquared() +
@@ -637,10 +644,218 @@ void simulation_io::record_particles(Ball_group& state)
 void simulation_io::record_energy(Ball_group& state)
 {
     const int start = state.data->getWidth("energy") * (state.attrs.num_writes - 1);
-    state.energyBuffer[start] = state.attrs.simTimeElapsed;
-    state.energyBuffer[start+1] = state.PE;
-    state.energyBuffer[start+2] = state.KE;
-    state.energyBuffer[start+3] = state.PE + state.KE;
-    state.energyBuffer[start+4] = state.mom.norm();
-    state.energyBuffer[start+5] = state.ang_mom.norm();
+    pack_energy(state, state.buffers.energy.data()+start);
 }
+
+namespace simulation_io {
+using namespace decco::io;
+std::string prefix(const std::string& path)
+{
+    auto suffix = fs::path(path).extension() == ".csv" ? "trajectory.csv" : "data.h5";
+    return path.substr(0, path.size()-std::string(suffix).size());
+}
+
+namespace {
+Layout stage_layout(const Ball_group& state)
+{
+    const auto& a = state.attrs;
+    return {a.data_type == 1 ? Format::csv : Format::hdf5, Schema::v2,
+            static_cast<std::size_t>(a.num_particles)};
+}
+}
+
+bool is_v2(const std::string& path)
+{
+    return detect_schema(path) == Schema::v2;
+}
+
+std::string find_stage(const std::string& folder, int index, bool relaxation)
+{
+    static const std::regex pattern(R"(^(\d+)_(RELAX)?(trajectory\.csv|simData\.csv|data\.h5)$)");
+    int best = -1;
+    std::string result;
+    bool ambiguous = false;
+    for (const auto& entry : fs::directory_iterator(folder)) {
+        const auto name = entry.path().filename().string();
+        std::smatch match;
+        if (!std::regex_match(name, match, pattern) || match[2].matched != relaxation) continue;
+        const int n = std::stoi(match[1].str());
+        if ((index >= 0 && n != index) || n < best) continue;
+        ambiguous = n == best;
+        best = n;
+        result = entry.path().string();
+    }
+    if (ambiguous) throw std::runtime_error("Multiple trajectories for stage " + std::to_string(best));
+    return result;
+}
+
+void load_snapshot(Ball_group& state, const std::string& path)
+{
+    auto reader = open_trajectory(path);
+    const auto constants = reader->read_constants();
+    const auto frame = reader->read_last_frame();
+    const int n = static_cast<int>(constants.size());
+    state.allocate_group(n);
+    int groups = 1;
+    for (int i = 0; i < n; ++i) {
+        const auto& c = constants[i];
+        const auto& p = frame.particles[i];
+        state.R[i] = c.radius;
+        state.m[i] = c.mass;
+        state.moi[i] = c.moment_of_inertia;
+        state.group[i] = p.group_id;
+        if (state.attrs.weld && (p.group_id < 0 || p.group_id >= n))
+            throw std::runtime_error("Invalid welded group index");
+        if (p.group_id >= 0 && p.group_id < n) groups = std::max(groups,p.group_id+1);
+        auto vector = [](const Vector3& v) { return vec3(v[0],v[1],v[2]); };
+        state.pos[i] = vector(p.position);
+        state.vel[i] = vector(p.velocity);
+        state.w[i] = vector(p.angular_velocity);
+    }
+    state.attrs.num_groups = groups;
+    state.attrs.num_particles_added = n;
+    state.attrs.start_index = n;
+    if (state.attrs.JKR) {
+        state.allocate_group_JKR(n);
+        state.JKRpropertiesInit(state.attrs.material);
+        state.JKRreducedInit();
+    }
+    if (state.attrs.weld) state.allocate_weld_group(groups);
+    state.calc_helpfuls();
+}
+
+#ifndef GPU_ENABLE
+namespace {
+template<class Action> void on_root(Action action)
+{
+    std::string message;
+    if (!getRank()) {
+        try { action(); }
+        catch (const std::exception& ex) { message = ex.what(); }
+        catch (...) { message = "Stage I/O failed"; }
+    }
+    MPIsafe_bcast_string(message,0);
+    if (!message.empty()) throw std::runtime_error(message);
+}
+
+} // namespace
+
+std::string output(const Ball_group& state)
+{
+    const auto& a = state.attrs;
+    const auto name = trajectory_name(stage_layout(state), a.typeSim == relax);
+    return (fs::path(a.output_folder)/name).string();
+}
+
+namespace {
+void flush(Ball_group& s)
+{
+    s.data->Write(s.buffers.particles,"simData",bufferlines);
+    s.buffers.particles.assign(s.data->getWidth("simData")*bufferlines, 0.);
+    s.data->Write(s.buffers.energy,"energy");
+    s.buffers.energy.assign(s.data->getWidth("energy")*bufferlines, 0.);
+    s.attrs.num_writes = 0;
+}
+
+void record_legacy(Ball_group& s, unsigned long long current)
+{
+    if (s.attrs.world_rank != 0) return;
+    simulation_io::record_energy(s);
+    if (current / s.attrs.skip % 10 == 0) {
+        std::cerr << "vMax = " << s.getVelMax() << "\nSteps recorded: " << current/s.attrs.skip
+                  << "\nData Write to " << s.data->getFileName() << "\n";
+        flush(s);
+    }
+    s.attrs.lastWrite = time(nullptr);
+}
+
+} // namespace
+
+void record_frame(Ball_group& s, unsigned long long current, Output output, decco::io::Writer* writer)
+{
+    if (output == Output::v2) {
+        const decco::io::Energy energy{s.PE, s.KE, s.PE+s.KE, s.mom.norm(), s.ang_mom.norm()};
+        simulation_restart::save(s, current, writer, energy);
+        s.attrs.num_writes = 0;
+    } else {
+        record_legacy(s, current);
+    }
+    s.KE = s.PE = 0;
+    s.mom = s.ang_mom = vec3{};
+}
+
+std::unique_ptr<Writer> resume_stage(Ball_group& s, const std::string& path, bool completed)
+{
+    auto writer = simulation_restart::resume(s, path, completed);
+    if (output(s) != path)
+        throw std::runtime_error("Restart does not match stage name");
+    return writer;
+}
+
+namespace {
+std::unique_ptr<Writer> open_stage(Ball_group& s, const std::string& path)
+{
+    const auto base = prefix(path);
+    std::unique_ptr<Writer> writer;
+    on_root([&] {
+        if (fs::exists(base+"checkpoint.txt") || fs::exists(base+"restart.csv"))
+            throw std::runtime_error("Stage already exists: " + base);
+        writer = create_trajectory(path, stage_layout(s));
+    });
+    return writer;
+}
+
+void reject_stage(const std::string& path, bool csv)
+{
+    const auto base = prefix(path);
+    // Keep rejected results outside discovery and make the stage name reusable.
+    on_root([&] {
+        int attempt = 1;
+        std::string dest;
+        do { dest = base+"rejected_"+std::to_string(attempt++); } while (fs::exists(dest));
+        fs::create_directory(dest);
+        auto move = [&](const std::string& src) {
+            fs::rename(src,fs::path(dest)/fs::path(src).filename());
+        };
+        move(path);
+        if (csv) { move(base+"particles.csv"); move(base+"energy.csv"); }
+        move(base+"restart.csv");
+    });
+}
+
+void complete_stage(const std::string& base)
+{
+    on_root([&] {
+        std::ofstream marker;
+        marker.exceptions(std::ios::badbit | std::ios::failbit);
+        marker.open(base+"checkpoint.txt");
+        marker.close();
+    });
+}
+} // namespace
+
+bool run_stage(Ball_group& s, std::unique_ptr<Writer> writer)
+{
+    auto& a = s.attrs;
+    const auto path = output(s);
+    const auto base = prefix(path);
+    if (!a.steps || !a.skip || a.skip == std::numeric_limits<Step>::max() ||
+        !(a.dt > 0) || !std::isfinite(a.dt))
+        throw std::runtime_error("Invalid integration schedule");
+    if (!a.mid_sim_restart) {
+        a.start_step = 1;
+        writer = open_stage(s, path);
+    }
+    simulation_runner::run_v2(s, writer.get());
+    writer.reset();
+    a.mid_sim_restart = false;
+    if (s.isAggregation() && !isConnected(s.pos,s.R,a.num_particles)) {
+        reject_stage(path, a.data_type == 1);
+        return false;
+    }
+    complete_stage(base);
+    a.isConnectedFails = 0;
+    return true;
+}
+#endif
+} // namespace simulation_io

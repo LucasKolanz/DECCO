@@ -9,6 +9,7 @@
 #define BALL_GROUP_HPP
 
 #include <openacc.h>
+#include "simulation_io.hpp"
 #include "../external/json/single_include/nlohmann/json.hpp"
 #include "../utilities/vec3.hpp"
 #include "../utilities/MPI_utilities.hpp"
@@ -425,9 +426,7 @@ public:
     //The DECCOData class takes care of reading and writing data in whatever format is specified in the input file 
     DECCOData* data = nullptr;
     
-    //Buffers for energy and ball (pos,vel,etc.) data to avoid writing to disk too much
-    std::vector<double> energyBuffer;
-    std::vector<double> ballBuffer;
+    simulation_io::LegacyBuffers buffers;
 
     //Constructors
     Ball_group() = default;

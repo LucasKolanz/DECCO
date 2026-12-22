@@ -33,7 +33,7 @@ void setup(Ball_group& b)
     b.mom = {1,2,3};
     b.ang_mom = {4,5,6};
     b.attrs.num_writes = 7;
-    b.ballBuffer.assign(12, -99);
+    b.buffers.particles.assign(12, -99);
     for (int i = 0; i < b.attrs.num_particles; ++i) {
         b.R[i] = b.m[i] = 1;
         b.moi[i] = 0.4;
@@ -50,7 +50,7 @@ void recording_unchanged(const Ball_group& b)
     near(b.mom, {1,2,3});
     near(b.ang_mom, {4,5,6});
     assert(b.attrs.num_writes == 7);
-    assert(std::all_of(b.ballBuffer.begin(), b.ballBuffer.end(), [](double v){return v == -99;}));
+    assert(std::all_of(b.buffers.particles.begin(), b.buffers.particles.end(), [](double v){return v == -99;}));
 }
 
 void loading_and_unloading()

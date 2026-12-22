@@ -64,8 +64,8 @@ void attach_writer(Ball_group& b, const std::string& folder, int index)
     b.attrs.skip = 1;
     b.attrs.steps = 2;
     b.init_data(index);
-    b.energyBuffer = {11, 12};
-    b.ballBuffer = {21, 22, 23};
+    b.buffers.energy = {11, 12};
+    b.buffers.particles = {21, 22, 23};
     b.attrs.num_writes = 1;
 }
 
@@ -92,7 +92,7 @@ void copy_and_move(const std::string& folder, bool jkr)
     assert(copy.attrs.num_pairs == 3 && copy.attrs.num_particles == 3);
     assert(copy.attrs.world_rank == 2 && copy.attrs.world_size == 4);
     assert(copy.data == nullptr && copy.attrs.num_writes == 0);
-    assert(copy.ballBuffer.empty() && copy.energyBuffer.empty());
+    assert(copy.buffers.particles.empty() && copy.buffers.energy.empty());
     assert(copy.pos != source.pos && copy.distances != source.distances);
     assert(copy.R != source.R && copy.group != source.group);
     near(copy.pos[2].x, 6);
@@ -145,7 +145,7 @@ void copy_and_move(const std::string& folder, bool jkr)
     auto* moved_writer = assigned.data;
     Ball_group moved(std::move(assigned));
     assert(moved.pos == positions && moved.data == moved_writer);
-    assert(moved.attrs.num_writes == 1 && moved.ballBuffer.size() == 3);
+    assert(moved.attrs.num_writes == 1 && moved.buffers.particles.size() == 3);
     assert(assigned.pos == nullptr && assigned.data == nullptr);
     assert(!assigned.attrs.allocated && assigned.attrs.num_pairs == 0);
     assigned.freeMemory();
@@ -154,7 +154,7 @@ void copy_and_move(const std::string& folder, bool jkr)
     replacement = std::move(moved);
     assert(replacement.pos == positions && replacement.data == moved_writer);
     assert(moved.pos == nullptr && moved.attrs.num_particles == 0);
-    near(replacement.energyBuffer[1], 12);
+    near(replacement.buffers.energy[1], 12);
     // Test assignment from an empty group, then reuse after explicit cleanup.
     replacement = Ball_group{};
     assert(replacement.pos == nullptr && replacement.data == nullptr);

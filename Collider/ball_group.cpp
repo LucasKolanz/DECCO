@@ -1401,17 +1401,17 @@ void Ball_group::sim_one_step(int step,bool write_step)
         {
             // Send positions and rotations to buffer:
             int start = data->getWidth("simData")*attrs.num_writes+Ball*data->getSingleWidth("simData");
-            ballBuffer[start] = pos[Ball][0];
-            ballBuffer[start+1] = pos[Ball][1];
-            ballBuffer[start+2] = pos[Ball][2];
-            ballBuffer[start+3] = w[Ball][0];
-            ballBuffer[start+4] = w[Ball][1];
-            ballBuffer[start+5] = w[Ball][2];
-            ballBuffer[start+6] = w[Ball].norm();
-            ballBuffer[start+7] = vel[Ball][0];
-            ballBuffer[start+8] = vel[Ball][1];
-            ballBuffer[start+9] = vel[Ball][2];
-            ballBuffer[start+10] = 0;
+            buffers.particles[start] = pos[Ball][0];
+            buffers.particles[start+1] = pos[Ball][1];
+            buffers.particles[start+2] = pos[Ball][2];
+            buffers.particles[start+3] = w[Ball][0];
+            buffers.particles[start+4] = w[Ball][1];
+            buffers.particles[start+5] = w[Ball][2];
+            buffers.particles[start+6] = w[Ball].norm();
+            buffers.particles[start+7] = vel[Ball][0];
+            buffers.particles[start+8] = vel[Ball][1];
+            buffers.particles[start+9] = vel[Ball][2];
+            buffers.particles[start+10] = 0;
 
             KE += .5 * m[Ball] * vel[Ball].normsquared() +
                     .5 * moi[Ball] * w[Ball].normsquared();  // Now includes rotational kinetic energy.
@@ -1598,13 +1598,13 @@ Ball_group::sim_looper(unsigned long long start_step=1)
                         std::cerr << "vMax = " << getVelMax() << "\nSteps recorded: " << Step / attrs.skip << '\n';
                         std::cerr << "Data Write to "<<data->getFileName()<<"\n";
                         
-                        data->Write(ballBuffer,"simData",bufferlines);
+                        data->Write(buffers.particles,"simData",bufferlines);
 
-                        ballBuffer.clear();
-                        ballBuffer = std::vector<double>(data->getWidth("simData")*bufferlines);
-                        data->Write(energyBuffer,"energy");
-                        energyBuffer.clear();
-                        energyBuffer = std::vector<double>(data->getWidth("energy")*bufferlines);
+                        buffers.particles.clear();
+                        buffers.particles = std::vector<double>(data->getWidth("simData")*bufferlines);
+                        data->Write(buffers.energy,"energy");
+                        buffers.energy.clear();
+                        buffers.energy = std::vector<double>(data->getWidth("energy")*bufferlines);
 
                         attrs.num_writes = 0;
 

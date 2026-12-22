@@ -20,8 +20,8 @@ void near(const vec3& actual, const vec3& expected)
 
 void seed_recording(Ball_group& b)
 {
-    b.ballBuffer.assign(12, -99);
-    b.energyBuffer.assign(6, -88);
+    b.buffers.particles.assign(12, -99);
+    b.buffers.energy.assign(6, -88);
     b.KE = 10;
     b.PE = 5;
     b.mom = {1,2,3};
@@ -32,8 +32,8 @@ void seed_recording(Ball_group& b)
 
 void recording_unchanged(const Ball_group& b)
 {
-    assert(std::all_of(b.ballBuffer.begin(), b.ballBuffer.end(), [](double v){return v == -99;}));
-    assert(std::all_of(b.energyBuffer.begin(), b.energyBuffer.end(), [](double v){return v == -88;}));
+    assert(std::all_of(b.buffers.particles.begin(), b.buffers.particles.end(), [](double v){return v == -99;}));
+    assert(std::all_of(b.buffers.energy.begin(), b.buffers.energy.end(), [](double v){return v == -88;}));
     near(b.KE, 10);
     near(b.PE, 5);
     near(b.mom, {1,2,3});

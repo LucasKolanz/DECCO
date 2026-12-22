@@ -47,8 +47,8 @@ void setup(Ball_group& b, const std::string& folder, int steps, int skip)
         b.w[i]=b.wh[i]=b.acc[i]=b.aacc[i]={0,0,0};
     }
     b.init_data(0);
-    b.ballBuffer.assign(bufferlines*b.data->getWidth("simData"),-99);
-    b.energyBuffer.assign(bufferlines*b.data->getWidth("energy"),-88);
+    b.buffers.particles.assign(bufferlines*b.data->getWidth("simData"),-99);
+    b.buffers.energy.assign(bufferlines*b.data->getWidth("energy"),-88);
 }
 bool checkpoint_exists(const std::string& folder)
 {
@@ -72,18 +72,18 @@ void cadence(const std::string& folder, unsigned long long start, int stop,
     const int width=b.data->getWidth("simData"), ew=b.data->getWidth("energy");
     for (std::size_t row=0; row<recorded.size(); ++row) {
         const int p=row*width, e=row*ew;
-        near(b.ballBuffer[p],0.2*(recorded[row]-start+1));
-        near(b.ballBuffer[p+1],1);
-        near(b.ballBuffer[p+7],2); // vx
-        near(b.energyBuffer[e],times[row]);
-        near(b.energyBuffer[e+1],0); // PE
-        near(b.energyBuffer[e+2],2); // KE
-        near(b.energyBuffer[e+3],2); // Total energy
-        near(b.energyBuffer[e+4],2); // |P|
-        near(b.energyBuffer[e+5],2); // |L| about origin
+        near(b.buffers.particles[p],0.2*(recorded[row]-start+1));
+        near(b.buffers.particles[p+1],1);
+        near(b.buffers.particles[p+7],2); // vx
+        near(b.buffers.energy[e],times[row]);
+        near(b.buffers.energy[e+1],0); // PE
+        near(b.buffers.energy[e+2],2); // KE
+        near(b.buffers.energy[e+3],2); // Total energy
+        near(b.buffers.energy[e+4],2); // |P|
+        near(b.buffers.energy[e+5],2); // |L| about origin
     }
-    for (std::size_t i=recorded.size()*width; i<b.ballBuffer.size(); ++i) near(b.ballBuffer[i],-99);
-    for (std::size_t i=recorded.size()*ew; i<b.energyBuffer.size(); ++i) near(b.energyBuffer[i],-88);
+    for (std::size_t i=recorded.size()*width; i<b.buffers.particles.size(); ++i) near(b.buffers.particles[i],-99);
+    for (std::size_t i=recorded.size()*ew; i<b.buffers.energy.size(); ++i) near(b.buffers.energy[i],-88);
     near(b.pos[0].x,0.2*(stop>start ? stop-start : 0));
     near(b.attrs.simTimeElapsed,times.empty() ? elapsed : times.back());
     near(b.KE,0); near(b.PE,0); near(b.mom.norm(),0); near(b.ang_mom.norm(),0);
@@ -98,8 +98,8 @@ void flush(const std::string& folder)
     near(b.pos[0].x,2);
     near(b.attrs.simTimeElapsed,1);
     assert(b.attrs.num_writes==0);
-    assert(std::all_of(b.ballBuffer.begin(),b.ballBuffer.end(),[](double v){return v==0;}));
-    assert(std::all_of(b.energyBuffer.begin(),b.energyBuffer.end(),[](double v){return v==0;}));
+    assert(std::all_of(b.buffers.particles.begin(),b.buffers.particles.end(),[](double v){return v==0;}));
+    assert(std::all_of(b.buffers.energy.begin(),b.buffers.energy.end(),[](double v){return v==0;}));
     std::ifstream data(folder+"/0_simData.csv");
     assert(data.good());
     std::string line;

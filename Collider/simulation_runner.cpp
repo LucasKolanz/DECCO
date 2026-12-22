@@ -3,7 +3,7 @@
 #ifndef GPU_ENABLE
 #include "ball_group.hpp"
 #include "simulation_io.hpp"
-#include "simulation_restart.hpp"
+
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
@@ -73,36 +73,7 @@ void progress(Ball_group& s, Counter current)
     a.startProgress = now;
 }
 
-void record_legacy(Ball_group& s, Counter current)
-{
-    if (s.attrs.world_rank != 0) return;
-    simulation_io::record_energy(s);
-    if (current / s.attrs.skip % 10 == 0) {
-        std::cerr << "vMax = " << s.getVelMax() << "\nSteps recorded: " << current/s.attrs.skip
-                  << "\nData Write to " << s.data->getFileName() << "\n";
-        s.data->Write(s.ballBuffer,"simData",bufferlines);
-        s.ballBuffer.assign(s.data->getWidth("simData")*bufferlines, 0.);
-        s.data->Write(s.energyBuffer,"energy");
-        s.energyBuffer.assign(s.data->getWidth("energy")*bufferlines, 0.);
-        s.attrs.num_writes = 0;
-    }
-    s.attrs.lastWrite = time(nullptr);
-}
-
-enum class Output { legacy, v2 };
-
-void record(Ball_group& s, Counter current, Output output, decco::io::Writer* writer)
-{
-    if (output == Output::v2) {
-        const decco::io::Energy energy{s.PE, s.KE, s.PE+s.KE, s.mom.norm(), s.ang_mom.norm()};
-        simulation_restart::save(s, current, writer, energy);
-        s.attrs.num_writes = 0;
-    } else {
-        record_legacy(s, current);
-    }
-    s.KE = s.PE = 0;
-    s.mom = s.ang_mom = vec3{};
-}
+using simulation_io::Output;
 
 Counter integrate(Ball_group& s, Counter first, Output output, decco::io::Writer* writer)
 {
@@ -112,7 +83,7 @@ Counter integrate(Ball_group& s, Counter first, Output output, decco::io::Writer
     a.world_size = getSize();
     a.OMPthreads = s.get_num_threads();
     if (!a.world_rank) a.startProgress = time(nullptr);
-    if (v2 && !a.mid_sim_restart) record(s, 0, output, writer);
+    if (v2 && !a.mid_sim_restart) simulation_io::record_frame(s, 0, output, writer);
 
     Counter current = first;
     for (; current < a.steps; ++current) {
@@ -129,7 +100,7 @@ Counter integrate(Ball_group& s, Counter first, Output output, decco::io::Writer
 
         if (v2) a.simTimeElapsed += dt;
         if (interval && !a.world_rank) progress(s, current);
-        if (save) record(s, current, output, writer);
+        if (save) simulation_io::record_frame(s, current, output, writer);
     }
     return current;
 }

@@ -1,6 +1,6 @@
 #include "../Collider/ball_group.hpp"
 #include "../Collider/simulation_restart.hpp"
-#include "../Collider/stage_io.hpp"
+#include "../Collider/simulation_io.hpp"
 #include "../Collider/simulation_workflow.hpp"
 #include "../Collider/simulation_runner.hpp"
 #include "../data/v2_csv.hpp"
@@ -61,8 +61,8 @@ void continuation(const std::string& folder, bool h5)
     job.attrs.v2 = true;
     job.attrs.output_folder = folder;
     job.attrs.data_type = a.data_type;
-    assert(stage_io::find(folder,-1) == path);
-    assert(stage_io::find(folder,2,true).empty());
+    assert(simulation_io::find_stage(folder,-1) == path);
+    assert(simulation_io::find_stage(folder,2,true).empty());
     simulation_workflow::run_v2(job,folder);
     assert(fs::exists(folder+"2_checkpoint.txt"));
     assert(job.attrs.simTimeElapsed == 0.625);
@@ -85,7 +85,7 @@ void continuation(const std::string& folder, bool h5)
     auto closed = simulation_restart::resume(restored,path,true);
     assert(!closed && !restored.attrs.mid_sim_restart);
     Ball_group snapshot;
-    stage_io::load_snapshot(snapshot,path);
+    simulation_io::load_snapshot(snapshot,path);
     assert(snapshot.attrs.num_particles == 2 && snapshot.group[1] == 1);
     assert(snapshot.pos[0].x == restored.pos[0].x);
     assert(snapshot.m[1] == initial.m[1]);

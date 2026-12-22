@@ -32,8 +32,8 @@ void setup(Ball_group& b, bool jkr, bool welded)
     b.attrs.simTimeElapsed=0.25;
     b.KE=10; b.PE=5;
     b.mom={1,0,0}; b.ang_mom={0,1,0};
-    b.ballBuffer.assign(12,-99);
-    b.energyBuffer.assign(6,-88);
+    b.buffers.particles.assign(12,-99);
+    b.buffers.energy.assign(6,-88);
     for (int i=0; i<b.attrs.num_particles; ++i) {
         b.R[i]=b.m[i]=1;
         b.moi[i]=0.4;
@@ -51,8 +51,8 @@ void unchanged_output(const Ball_group& b)
     near(b.attrs.simTimeElapsed,0.25);
     near(b.attrs.dt,0.125);
     assert(b.attrs.skip==2 && b.attrs.steps==10);
-    assert(std::all_of(b.ballBuffer.begin(),b.ballBuffer.end(),[](double v){return v==-99;}));
-    assert(std::all_of(b.energyBuffer.begin(),b.energyBuffer.end(),[](double v){return v==-88;}));
+    assert(std::all_of(b.buffers.particles.begin(),b.buffers.particles.end(),[](double v){return v==-99;}));
+    assert(std::all_of(b.buffers.energy.begin(),b.buffers.energy.end(),[](double v){return v==-88;}));
     for (int i=0; i<b.attrs.num_particles; ++i) {
         near(b.velh[i],{10,20,30});
         near(b.wh[i],{40,50,60});

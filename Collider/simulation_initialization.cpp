@@ -1,7 +1,7 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "simulation_initialization.hpp"
 #include "ball_group.hpp"
-#include "stage_io.hpp"
+#include "simulation_io.hpp"
 #include "../utilities/Utils.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include <iostream>
@@ -67,7 +67,7 @@ void simulation_initialization::relaxInit(Ball_group& state, const std::string p
     {
         //relax should be false because in this case filename is what we want to load
         //so if this is not a restart, we want to load the final state of the non-relaxed version
-        filename = stage_io::find(path,state.attrs.relax_index);
+        filename = simulation_io::find_stage(path,state.attrs.relax_index);
         if (filename.empty()) filename = find_file_name(path,state.attrs.relax_index,/*relax=*/false);
     }
     // If the simulation is complete exit now. Otherwise, the call to
@@ -118,7 +118,7 @@ void simulation_initialization::colliderInit(Ball_group& state, const std::strin
 void simulation_initialization::aggregationInit(Ball_group& state, const std::string path,const int index/*=-1*/)
 {
     int restart;
-    const auto source = index >= 0 ? stage_io::find(path,index) : std::string{};
+    const auto source = index >= 0 ? simulation_io::find_stage(path,index) : std::string{};
     if (index < 0 && state.attrs.v2) restart = 0;
     else if (index < 0)
     {
@@ -138,7 +138,7 @@ void simulation_initialization::aggregationInit(Ball_group& state, const std::st
     }
 
     std::string filename;
-    if (!source.empty() && stage_io::is_v2(source)) filename = source;
+    if (!source.empty() && simulation_io::is_v2(source)) filename = source;
     else if (restart) filename = find_restart_point(path,index);
 
     bool just_restart = false;

@@ -25,8 +25,8 @@ static void check(const std::string& folder, bool welded)
     balls.init_data(0);
     const int width = balls.data->getWidth("simData");
     const int energy_width = balls.data->getWidth("energy");
-    balls.ballBuffer.assign(3 * width, -99);
-    balls.energyBuffer.assign(3 * energy_width, -99);
+    balls.buffers.particles.assign(3 * width, -99);
+    balls.buffers.energy.assign(3 * energy_width, -99);
     balls.attrs.num_writes = 1;
     balls.pos[0] = {1,0,0};
     balls.vel[0] = balls.velh[0] = {0,2,0};
@@ -44,38 +44,38 @@ static void check(const std::string& folder, bool welded)
     balls.ang_mom = {0,1,0};
     balls.full_step_updates(false, 0);
     balls.full_step_updates(true, 1);
-    assert(std::all_of(balls.ballBuffer.begin(), balls.ballBuffer.end(), [](double v){return v == -99;}));
+    assert(std::all_of(balls.buffers.particles.begin(), balls.buffers.particles.end(), [](double v){return v == -99;}));
     assert(balls.KE == 10 && balls.attrs.num_writes == 1);
     assert(balls.mom.x == 1 && balls.mom.y == 0 && balls.ang_mom.z == 0);
     balls.full_step_updates(true, 0);
     const double row[] = {1,0,0,0,0,3,3,0,2,0,0};
-    for (int i = 0; i < 11; ++i) near(balls.ballBuffer[width+i], row[i]);
+    for (int i = 0; i < 11; ++i) near(balls.buffers.particles[width+i], row[i]);
     for (int i = 0; i < width; ++i) {
-        assert(balls.ballBuffer[i] == -99);
-        assert(balls.ballBuffer[2*width+i] == -99);
+        assert(balls.buffers.particles[i] == -99);
+        assert(balls.buffers.particles[2*width+i] == -99);
     }
     near(balls.KE, 13.8);
     near(balls.mom.x, 1); near(balls.mom.y, 2); near(balls.mom.z, 0);
     near(balls.ang_mom.x, 0); near(balls.ang_mom.y, 1); near(balls.ang_mom.z, 3.2);
     assert(balls.PE == 5 && balls.attrs.num_writes == 1);
-    for (double v : balls.ballBuffer) std::cout << v << '\n';
+    for (double v : balls.buffers.particles) std::cout << v << '\n';
     std::cout << balls.KE << ' ' << balls.mom << ' ' << balls.ang_mom << '\n';
 
 
-    const auto saved_buffer = balls.ballBuffer;
+    const auto saved_buffer = balls.buffers.particles;
     if (!welded) balls.velh[0] = {0,4,0};
     balls.advance_velocities();
     if (!welded) near(balls.vel[0].y, 4);
-    assert(balls.ballBuffer == saved_buffer);
+    assert(balls.buffers.particles == saved_buffer);
     near(balls.KE, 13.8);
     balls.attrs.num_writes++;
     balls.attrs.simTimeElapsed = 0.25;
     simulation_io::record_energy(balls);
     const double energy[] = {0.25,5,13.8,18.8,std::sqrt(5.0),std::sqrt(11.24)};
-    for (int i = 0; i < 6; ++i) near(balls.energyBuffer[energy_width+i], energy[i]);
+    for (int i = 0; i < 6; ++i) near(balls.buffers.energy[energy_width+i], energy[i]);
     for (int i = 0; i < energy_width; ++i) {
-        assert(balls.energyBuffer[i] == -99);
-        assert(balls.energyBuffer[2*energy_width+i] == -99);
+        assert(balls.buffers.energy[i] == -99);
+        assert(balls.buffers.energy[2*energy_width+i] == -99);
     }
     assert(balls.attrs.num_writes == 2);
     near(balls.KE, 13.8);
