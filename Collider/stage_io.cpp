@@ -110,16 +110,7 @@ std::string output(const Ball_group& state)
     return (fs::path(a.output_folder)/name).string();
 }
 
-void record(Ball_group& s, Writer* writer, Step step)
-{
-    Energy energy{s.PE, s.KE, s.PE+s.KE, s.mom.norm(), s.ang_mom.norm()};
-    simulation_restart::save(s, step, writer, energy);
-    s.KE = s.PE = 0;
-    s.mom = s.ang_mom = vec3{};
-    s.attrs.num_writes = 0;
-}
-
-bool integrate(Ball_group& s, std::unique_ptr<Writer> writer)
+bool run_stage(Ball_group& s, std::unique_ptr<Writer> writer)
 {
     auto& a = s.attrs;
     const auto path = output(s);
@@ -127,9 +118,6 @@ bool integrate(Ball_group& s, std::unique_ptr<Writer> writer)
     if (!a.steps || !a.skip || a.skip == std::numeric_limits<Step>::max() ||
         !(a.dt > 0) || !std::isfinite(a.dt))
         throw std::runtime_error("Invalid integration schedule");
-    a.world_rank = getRank();
-    a.world_size = getSize();
-    a.OMPthreads = s.get_num_threads();
     if (!a.mid_sim_restart) {
         a.start_step = 1;
         on_root([&] {
@@ -137,18 +125,8 @@ bool integrate(Ball_group& s, std::unique_ptr<Writer> writer)
                 throw std::runtime_error("Stage already exists: " + base);
             writer = create_trajectory(path, stage_layout(s));
         });
-        record(s, writer.get(), 0);
     }
-    for (Step step = a.start_step; step < a.steps; ++step) {
-        const bool save = a.debug || step % a.skip == 0 || step == a.steps-1;
-        const double dt = a.dt;
-        // The existing force kernels use the integer argument for diagnostics.
-        const int diagnostic = int(std::min<Step>(step, std::numeric_limits<int>::max()));
-        if (a.JKR) s.sim_one_step_JKR(diagnostic,save);
-        else simulation_runner::step(s,diagnostic,save);
-        a.simTimeElapsed += dt;
-        if (save) record(s,writer.get(),step);
-    }
+    simulation_runner::run_v2(s, writer.get());
     writer.reset();
     a.mid_sim_restart = false;
     if (s.isAggregation() && !isConnected(s.pos,s.R,a.num_particles)) {
@@ -197,7 +175,7 @@ void run(Ball_group& s, const std::string& input, void (*check)(Ball_group&))
         simulation_initialization::initialize_configured(s,folder,-1);
         if (check && a.typeSim != custom) check(s);
         if (!growth || a.num_particles == a.N) {
-            integrate(s,nullptr);
+            run_stage(s,nullptr);
             return;
         }
     } else {
@@ -212,7 +190,7 @@ void run(Ball_group& s, const std::string& input, void (*check)(Ball_group&))
         auto writer = simulation_restart::resume(s,path,done);
         if (a.num_particles != n || output(s) != path)
             throw std::runtime_error("Restart does not match stage name");
-        if (!done && !integrate(s,std::move(writer))) {
+        if (!done && !run_stage(s,std::move(writer))) {
             // Rebuild the target but keep the draws consumed by the failed attempt.
             const auto rng = serialize_rng_state();
             const int failures = a.isConnectedFails + 1;
@@ -243,7 +221,7 @@ void run(Ball_group& s, const std::string& input, void (*check)(Ball_group&))
         if (candidate.attrs.num_particles <= a.num_particles)
             throw std::runtime_error("Growth stage did not add particles");
         candidate.attrs.simTimeElapsed = 0;
-        if (integrate(candidate,nullptr)) s = std::move(candidate);
+        if (run_stage(candidate,nullptr)) s = std::move(candidate);
         else if (++a.isConnectedFails >= a.maxConnectedFails)
             throw std::runtime_error("Too many disconnected aggregates");
     }

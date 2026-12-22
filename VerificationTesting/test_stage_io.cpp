@@ -202,8 +202,44 @@ void v2_comparison_run(const std::string& folder, Format format, Step boundary)
     assert(serialize_rng_state() == expected_rng);
 }
 
+// Exercise fresh starts directly. The continuation fixture above enters
+// through stage_io with an existing restart and must never repeat step zero.
+void fresh_cadence(const std::string& root, Format format, bool debug, Step steps)
+{
+    const auto folder = root + (debug ? "debug/" : "initial_only/");
+    fs::create_directories(folder);
+    const Layout layout{format,Schema::v2,2};
+    const auto path = folder + trajectory_name(layout);
+    auto state = collision();
+    auto& a = state.attrs;
+    a.v2 = true;
+    a.data_type = format == Format::csv ? 1 : 0;
+    a.output_folder = folder;
+    a.debug = debug;
+    a.steps = steps;
+    a.skip = 3;
+    seed_generators(101);
+    auto writer = create_trajectory(path,layout);
+    simulation_runner::run_v2(state,writer.get());
+    writer.reset();
+    auto reader = open_trajectory(path);
+    assert(reader->frame_count() == steps);
+    for (Step i=0; i<steps; ++i) {
+        const auto frame = reader->read_frame(i);
+        assert(frame.step == i && frame.time && frame.energy);
+        equivalent(*frame.time,i*timestep);
+        equivalent(frame.particles[0].position[0],0.5*i*timestep);
+    }
+    equivalent(a.simTimeElapsed,(steps-1)*timestep);
+    assert(a.num_writes == 0);
+    equivalent(state.KE,0);
+    equivalent(state.PE,0);
+}
+
 void compare_schemas(const std::string& folder, Format format)
 {
+    fresh_cadence(folder,format,false,1);
+    fresh_cadence(folder,format,true,6);
     const auto dir = folder + "legacy/";
     fs::create_directories(dir);
     auto state = collision();

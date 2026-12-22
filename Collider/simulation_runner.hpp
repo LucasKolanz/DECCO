@@ -1,5 +1,6 @@
 #pragma once
 class Ball_group;
+namespace decco::io { class Writer; }
 
 /// CPU run orchestration, progress, recording cadence, and completion checks.
 namespace simulation_runner {
@@ -11,6 +12,10 @@ namespace simulation_runner {
 /// saves arrays directly and uses this step for energy and momentum totals. Increments num_writes only on requested rank-zero recordings; does not
 /// advance simTimeElapsed, record energy rows, flush output, or reset diagnostics.
 void step(Ball_group& state, int step, bool write_step);
+/// Advance a validated v2 stage. All ranks participate. Only rank zero owns
+/// the writer. Save step zero on fresh starts and resume at attrs.start_step
+/// otherwise. The caller closes the writer and decides stage completion.
+void run_v2(Ball_group& state, decco::io::Writer* writer);
 /// Run start_step <= Step < attrs.steps using initialized physics and IO state.
 /// Requires positive skip/MAXOMPthreads and sufficiently sized output buffers.
 /// Returns false for a retryable disconnected aggregate; writes a checkpoint

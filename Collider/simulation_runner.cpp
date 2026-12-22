@@ -3,6 +3,10 @@
 #ifndef GPU_ENABLE
 #include "ball_group.hpp"
 #include "simulation_io.hpp"
+#include "simulation_restart.hpp"
+#include <algorithm>
+#include <limits>
+#include <stdexcept>
 #include "contact_forces.hpp"
 #include "../utilities/Utils.hpp"
 #include "../utilities/MPI_utilities.hpp"
@@ -53,11 +57,93 @@ void simulation_runner::step(Ball_group& state, int step, bool write_step)
 
 }
 
+namespace {
+using Counter = unsigned long long;
+
+void progress(Ball_group& s, Counter current)
+{
+    auto& a = s.attrs;
+    const auto now = time(nullptr);
+    const double eta = (now-a.startProgress) * (double(a.steps-current)/a.skip) / 3600.;
+    const double real = (now-a.start)/3600.;
+    const double simulated = a.simTimeElapsed/3600.;
+    std::fprintf(stderr,
+        "%llu\t%2.0f%%\tETA: %5.2f\tReal: %5.2f\tSim: %5.2f hrs\tR/S: %5.2f\n",
+        current, 100.*current/a.steps, eta, real, simulated, simulated > 0 ? real/simulated : 0.);
+    a.startProgress = now;
+}
+
+void record_legacy(Ball_group& s, Counter current)
+{
+    if (s.attrs.world_rank != 0) return;
+    simulation_io::record_energy(s);
+    if (current / s.attrs.skip % 10 == 0) {
+        std::cerr << "vMax = " << s.getVelMax() << "\nSteps recorded: " << current/s.attrs.skip
+                  << "\nData Write to " << s.data->getFileName() << "\n";
+        s.data->Write(s.ballBuffer,"simData",bufferlines);
+        s.ballBuffer.assign(s.data->getWidth("simData")*bufferlines, 0.);
+        s.data->Write(s.energyBuffer,"energy");
+        s.energyBuffer.assign(s.data->getWidth("energy")*bufferlines, 0.);
+        s.attrs.num_writes = 0;
+    }
+    s.attrs.lastWrite = time(nullptr);
+}
+
+enum class Output { legacy, v2 };
+
+void record(Ball_group& s, Counter current, Output output, decco::io::Writer* writer)
+{
+    if (output == Output::v2) {
+        const decco::io::Energy energy{s.PE, s.KE, s.PE+s.KE, s.mom.norm(), s.ang_mom.norm()};
+        simulation_restart::save(s, current, writer, energy);
+        s.attrs.num_writes = 0;
+    } else {
+        record_legacy(s, current);
+    }
+    s.KE = s.PE = 0;
+    s.mom = s.ang_mom = vec3{};
+}
+
+Counter integrate(Ball_group& s, Counter first, Output output, decco::io::Writer* writer)
+{
+    auto& a = s.attrs;
+    const bool v2 = output == Output::v2;
+    a.world_rank = getRank();
+    a.world_size = getSize();
+    a.OMPthreads = s.get_num_threads();
+    if (!a.world_rank) a.startProgress = time(nullptr);
+    if (v2 && !a.mid_sim_restart) record(s, 0, output, writer);
+
+    Counter current = first;
+    for (; current < a.steps; ++current) {
+        const bool interval = current % a.skip == 0;
+        const bool save = interval || a.debug || (v2 && current == a.steps-1);
+        const double dt = a.dt;
+        // Legacy timestamps advance only at interval boundaries, even in debug mode.
+        if (!v2 && interval) a.simTimeElapsed += dt * a.skip;
+
+        const int diagnostic = static_cast<int>(
+            std::min<Counter>(current, std::numeric_limits<int>::max()));
+        if (a.JKR) s.sim_one_step_JKR(diagnostic, save);
+        else simulation_runner::step(s, diagnostic, save);
+
+        if (v2) a.simTimeElapsed += dt;
+        if (interval && !a.world_rank) progress(s, current);
+        if (save) record(s, current, output, writer);
+    }
+    return current;
+}
+} // namespace
+
+void simulation_runner::run_v2(Ball_group& state, decco::io::Writer* writer)
+{
+    integrate(state, state.attrs.start_step, Output::v2, writer);
+}
+
 bool simulation_runner::run(Ball_group& state, unsigned long long start_step)
 {
-
-    bool write_step = false;
-
+    if (!state.attrs.skip && start_step < state.attrs.steps)
+        throw std::invalid_argument("Legacy recording interval must be positive");
     std::stringstream mess;
     mess << "==================" << '\n';
     mess << "NEW dt set to: " << state.attrs.dt << '\n';
@@ -65,19 +151,9 @@ bool simulation_runner::run(Ball_group& state, unsigned long long start_step)
     MPIsafe_print(std::cerr,mess.str());
 
 
-    state.attrs.world_rank = getRank();
-    state.attrs.world_size = getSize();
     state.attrs.num_pairs = static_cast<int>(state.attrs.num_particles*(state.attrs.num_particles-1)/2);
 
     state.attrs.num_writes = 0;
-    unsigned long long Step;
-    // attrs.writeStep = false;
-
-    if (state.attrs.world_rank == 0)
-    {
-        state.attrs.startProgress = time(nullptr);
-    }
-
     std::string message(
         "Beginning simulation...\nstart step:" +
         std::to_string(start_step)+'\n' +
@@ -88,139 +164,7 @@ bool simulation_runner::run(Ball_group& state, unsigned long long start_step)
     MPIsafe_print(std::cerr,message);
 
 
-    state.attrs.OMPthreads = state.get_num_threads();
-
-
-    for (Step = start_step; Step < state.attrs.steps; Step++)  // Steps start at 1 for non-restart because the 0 step is initial conditions.
-    {
-        // simTimeElapsed += dt; //New code #1
-        // Check if this is a write step:
-        if (Step % state.attrs.skip == 0) {
-            // if (world_rank == 0)
-            // {
-            //     t.start_event("writeProgressReport");
-            // }
-            write_step = true;
-
-            // #ifdef GPU_ENABLE
-            //     #pragma acc update device(attrs.write_step)
-            // #endif
-            // std::cerr<<"Write step "<<Step<<std::endl;
-
-            /////////////////////// Original code #1
-            state.attrs.simTimeElapsed += state.attrs.dt * state.attrs.skip;
-            ///////////////////////
-
-            if (state.attrs.world_rank == 0)
-            {
-                // Progress reporting:
-                float eta = ((time(nullptr) - state.attrs.startProgress) / static_cast<float>(state.attrs.skip) *
-                             static_cast<float>(state.attrs.steps - Step)) /
-                            3600.f;  // Hours.
-                float real = (time(nullptr) - state.attrs.start) / 3600.f;
-                float simmed = static_cast<float>(state.attrs.simTimeElapsed / 3600.f);
-                float progress = (static_cast<float>(Step) / static_cast<float>(state.attrs.steps) * 100.f);
-                fprintf(
-                    stderr,
-                    "%llu\t%2.0f%%\tETA: %5.2lf\tReal: %5.2f\tSim: %5.2f hrs\tR/S: %5.2f\n",
-                    Step,
-                    progress,
-                    eta,
-                    real,
-                    simmed,
-                    real / simmed);
-                // fprintf(stdout, "%u\t%2.0f%%\tETA: %5.2lf\tReal: %5.2f\tSim: %5.2f hrs\tR/S: %5.2f\n", Step,
-                // progress, eta, real, simmed, real / simmed);
-                fflush(stdout);
-                state.attrs.startProgress = time(nullptr);
-                // t.end_event("writeProgressReport");
-            }
-        } else {
-            write_step = state.attrs.debug;
-        }
-
-
-        // std::cerr<<"step: "<<Step<<"\tskip: "<<attrs.skip<<std::endl;
-
-        // Physics integration step:
-        if (state.attrs.JKR)
-        {
-            state.sim_one_step_JKR(Step,write_step);
-        }
-        else
-        {
-            simulation_runner::step(state,Step,write_step);
-        }
-        // #ifndef GPU_ENABLE
-        // #else
-        //     sim_one_step_GPU();
-        // #endif
-
-        if (write_step) {
-
-            //test writing out the angular position
-            // std::ofstream outfile;
-            // outfile.open("/mnt/49f170a6-c9bd-4bab-8e52-05b43b248577/SpaceLab_branch/SpaceLab_data/jobs/JKRTest/angularPosition.txt", std::ios_base::app);
-
-            // for (int i = 0; i < attrs.num_particles; ++i)
-            // {
-            //     outfile<<scientific(Eu0[i])<<','<<scientific(Eu[i])<<";";
-            // }
-            // outfile<<'\n';
-
-
-
-
-            if (state.attrs.world_rank == 0)
-            {
-                simulation_io::record_energy(state);
-
-                if (Step / state.attrs.skip % 10 == 0)
-                {
-
-
-                    std::cerr << "vMax = " << state.getVelMax() << "\nSteps recorded: " << Step / state.attrs.skip << '\n';
-                    std::cerr << "Data Write to "<<state.data->getFileName()<<"\n";
-
-                    std::cerr<<"bufferlines: "<<bufferlines<<std::endl;
-                    state.data->Write(state.ballBuffer,"simData",bufferlines);
-
-                    state.ballBuffer.clear();
-                    state.ballBuffer = std::vector<double>(state.data->getWidth("simData")*bufferlines);
-                    state.data->Write(state.energyBuffer,"energy");
-                    state.energyBuffer.clear();
-                    state.energyBuffer = std::vector<double>(state.data->getWidth("energy")*bufferlines);
-
-                    state.attrs.num_writes = 0;
-
-                }  // Data export end
-
-                state.attrs.lastWrite = time(nullptr);
-            }
-
-            // Reinitialize energies for next step:
-            state.KE = 0;
-            state.PE = 0;
-            #ifdef GPU_ENABLE
-                #pragma acc update device(state.PE)
-            #endif
-            state.mom = {0, 0, 0};
-            state.ang_mom = {0, 0, 0};
-
-            // if (attrs.dynamicTime) { calibrate_dt(Step, false); }
-            // t.end_event("writeStep");
-        }  // writestep end
-    }
-
-    // #ifdef GPU_ENABLE
-    //     #pragma acc exit data delete(accsq[0:attrs.num_particles*attrs.num_particles],\
-    //         aaccsq[0:attrs.num_particles*attrs.num_particles],acc[0:attrs.num_particles],aacc[0:attrs.num_particles])
-    //     #pragma acc exit data delete(m[0:attrs.num_particles],w[0:attrs.num_particles],vel[0:attrs.num_particles],\
-    //         pos[0:attrs.num_particles],R[0:attrs.num_particles],distances[0:attrs.num_pairs])
-    //     #pragma acc exit data delete(attrs.dt,attrs.num_pairs,attrs.num_particles,attrs.Ha,\
-    //         attrs.kin,attrs.kout,attrs.h_min,attrs.u_s,attrs.u_r,attrs.world_rank,attrs.world_size,attrs.write_step,PE)
-    //     // #pragma acc exit data delete(this)
-    // #endif
+    const auto next_step = integrate(state, start_step, Output::legacy, nullptr);
 
     //if this is an aggregation job, make sure the final state is all connected (we didnt miss the target)
     if (state.isAggregation())
@@ -252,7 +196,7 @@ bool simulation_runner::run(Ball_group& state, unsigned long long start_step)
         const time_t end = time(nullptr);
 
         std::cerr << "Simulation complete! \n"
-                  << state.attrs.num_particles << " Particles and " << Step << '/' << state.attrs.steps << " Steps.\n"
+                  << state.attrs.num_particles << " Particles and " << next_step << '/' << state.attrs.steps << " Steps.\n"
                   << "Simulated time: " << state.attrs.steps * state.attrs.dt << " seconds\n"
                   << "Computation time: " << end - state.attrs.start << " seconds\n";
         std::cerr << "\n===============================================================\n";

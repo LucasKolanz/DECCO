@@ -7,6 +7,7 @@
 #include <fstream>
 #include <iostream>
 #include <vector>
+#include <stdexcept>
 
 namespace {
 void near(double actual, double expected)
@@ -130,6 +131,24 @@ int main(int argc, char** argv)
     cadence(root+"/resumed",3,6,2,false,1,{4},{1.2});
     cadence(root+"/debug",2,5,2,true,0,{2,3,4},{0.2,0.2,0.4});
     cadence(root+"/empty",1,1,1,false,0,{},{});
+    // No interval reached. Legacy must not force the final v2 save.
+    {
+        Ball_group b(1,false);
+        setup(b,root+"/short",3,5);
+        assert(simulation_runner::run(b,1));
+        assert(b.attrs.num_writes == 0);
+        near(b.attrs.simTimeElapsed,0);
+        near(b.pos[0].x,0.4);
+    }
+    {
+        Ball_group b(1,false);
+        setup(b,root+"/invalid",2,0);
+        bool rejected=false;
+        try { simulation_runner::run(b,1); }
+        catch (const std::invalid_argument&) { rejected=true; }
+        assert(rejected && !checkpoint_exists(root+"/invalid"));
+        near(b.pos[0].x,0);
+    }
     flush(root+"/flush");
     connectivity(root+"/connected",true);
     connectivity(root+"/disconnected",false);
