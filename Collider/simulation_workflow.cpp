@@ -4,7 +4,8 @@
 #include "simulation_config.hpp"
 #include "../data/data_io.hpp"
 #include "simulation_io.hpp"
-#include "../utilities/Utils.hpp"
+#include <iostream>
+#include "../utilities/random_engine.hpp"
 #include "../utilities/json_io.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include <ctime>
@@ -31,7 +32,7 @@ int set_seed_from_input(const std::string& directory, const std::string& seed_fi
         output << seed << '\n';
     }
     MPIsafe_print(std::cerr, "Writing seed '" + std::to_string(seed) + "' to " + seed_file + '\n');
-    seed_generators(seed);
+    random_engine::seed_generators(seed);
     return seed;
 }
 
@@ -168,7 +169,7 @@ void run_v2(Ball_group& s, const std::string& input, StateCheck check)
             throw std::runtime_error("Restart does not match stage name");
         if (!done && !simulation_io::run_stage(s,std::move(writer))) {
             // Rebuild the target but keep the draws consumed by the failed attempt.
-            const auto rng = serialize_rng_state();
+            const auto rng = random_engine::serialize_rng_state();
             const int failures = a.isConnectedFails + 1;
             if (failures >= a.maxConnectedFails)
                 throw std::runtime_error("Too many disconnected aggregates");
@@ -177,12 +178,12 @@ void run_v2(Ball_group& s, const std::string& input, StateCheck check)
             const auto prior = simulation_io::find_stage(folder,-1);
             if (prior.empty()) {
                 previous.attrs.seed = a.seed;
-                seed_generators(a.seed);
+                random_engine::seed_generators(a.seed);
                 simulation_initialization::initialize_configured(previous,folder,-1);
             } else {
                 simulation_io::resume_stage(previous,prior,true);
             }
-            restore_rng_state(rng);
+            random_engine::restore_rng_state(rng);
             s = std::move(previous);
             a.isConnectedFails = failures;
         }

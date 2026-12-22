@@ -1,6 +1,10 @@
 #include <cassert>
 #include <cmath>
 #include <random>
+#include <locale>
+#include <sstream>
+#include <cstdint>
+#include "../utilities/random_engine.hpp"
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -86,8 +90,45 @@ void sampling_baseline()
     }
 }
 
+// Build a pre-extraction v1 checkpoint independently of the production writer.
+std::string v1_checkpoint(const std::mt19937_64& engine)
+{
+    std::ostringstream stream;
+    stream.imbue(std::locale::classic());
+    stream << engine;
+    const auto payload = stream.str();
+    std::uint64_t checksum = 14695981039346656037ULL;
+    for (unsigned char byte : payload) {
+        checksum ^= byte;
+        checksum *= 1099511628211ULL;
+    }
+    return "DECCO-RNG-v1-mt19937_64 " + std::to_string(checksum) + " " + payload;
+}
+
+void engine_compatibility()
+{
+    std::mt19937_64 reference(101);
+    random_engine::seed_generators(101);
+    assert(random_engine::serialize_rng_state() == v1_checkpoint(reference));
+    // Advance beyond one full engine block before simulating a restart.
+    reference.discard(400);
+    const auto saved = v1_checkpoint(reference);
+    random_engine::restore_rng_state(saved);
+    assert(random_engine::shared_rng_state() == saved);
+    for (int i = 0; i < 16; ++i) {
+        const double f = std::generate_canonical<double, 53>(reference);
+        assert(random_engine::rand_between(-2, 3) == -2 + f * 5);
+        const int integer = std::uniform_int_distribution<>(-4, 8)(reference);
+        assert(random_engine::rand_int_between(-4, 8) == integer);
+        const double normal = std::normal_distribution<double>(2, 0.5)(reference);
+        assert(random_engine::random_gaussian(2, 0.5) == normal);
+        assert(serialize_rng_state() == v1_checkpoint(reference));
+    }
+}
+
 void check()
 {
+    engine_compatibility();
     sampling_baseline();
     seed_generators(101);
     const auto initial = shared_rng_state();

@@ -6,6 +6,7 @@
 #include "linalg.hpp"
 #include "vec3.hpp"
 #include "formatting.hpp"
+#include "random_engine.hpp"
 #include <cassert>
 #include <cstddef>
 #include <cstdlib>
@@ -76,22 +77,20 @@ void checked_copy(
 // }
 
 
-void seed_generators(std::size_t seed);
-
-/// Capture this rank's engine without consuming a draw.
-std::string serialize_rng_state();
-/// Restore this rank's engine. Invalid state throws and leaves the engine intact.
-void restore_rng_state(const std::string& state);
-/// Collective on MPI_COMM_WORLD. All ranks must call at the same save boundary.
-/// Throws on every rank if a single shared state cannot represent all ranks.
-std::string shared_rng_state();
+// Compatibility for existing users of Utils.hpp.
+using random_engine::seed_generators;
+using random_engine::serialize_rng_state;
+using random_engine::restore_rng_state;
+using random_engine::shared_rng_state;
+using random_engine::random_gaussian;
+using random_engine::rand_between;
+using random_engine::rand_int_between;
 
 int extractNumberFromString(const std::string& s);
 // Convert from vec3 to linalg::aliases::double3
 linalg::aliases::double3 to_double3(const vec3& vec);
 // Convert from linalg::aliases::double3 to vec3
 vec3 to_vec3(const linalg::aliases::double3& vec);
-double random_gaussian(const double mean = 0, const double standard_deviation = 1);
 // I got this from https://en.wikipedia.org/wiki/Line%E2%80%93sphere_intersection
 bool line_sphere_intersect(const vec3& position, const vec3& velocity, const vec3& center, const double radius);
 // Generate a vector orthogonal to the given
@@ -109,8 +108,6 @@ inline void titleBar(std::string title) { formatting::title_bar(title); }
 
 // Ask a yes or no question:
 bool input(const std::string& question);
-double rand_between(const double min, const double max);
-int rand_int_between(const int min, const int max);
 // Returns a random unit vector.
 vec3 rand_unit_vec3();
 // // Returns a vector within the desired radius, and optionally outside an inner radius (shell).

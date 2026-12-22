@@ -1,6 +1,7 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "aggregate_growth.hpp"
 #include "../utilities/Utils.hpp"
+#include "../utilities/random_engine.hpp"
 #include <cctype>
 #include <stdexcept>
 #include <chrono>
@@ -60,7 +61,7 @@ std::string aggregate_growth::get_rand_projectile_folder(const std::string& fold
                 result.clear();
                 break;
             }
-            result += suffixes[rand_int_between(0, static_cast<int>(suffixes.size()) - 1)];
+            result += suffixes[random_engine::rand_int_between(0, static_cast<int>(suffixes.size()) - 1)];
             i = close;
         }
         if (!result.empty() && fs::exists(result)) return result;

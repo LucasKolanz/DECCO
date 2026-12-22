@@ -1,6 +1,7 @@
 #include "simulation_restart.hpp"
 #include "ball_group.hpp"
-#include "../utilities/Utils.hpp"
+#include <iostream>
+#include "../utilities/random_engine.hpp"
 #include "../data/resume.hpp"
 #include <algorithm>
 #include <charconv>
@@ -255,7 +256,7 @@ void commit(Ball_group& s, Step step, Writer* writer, std::optional<Energy> ener
             s.attrs.num_pairs == 1LL*s.attrs.num_particles*(s.attrs.num_particles-1)/2 &&
             (!s.attrs.JKR || (s.q && (!s.attrs.num_pairs || s.n_hats))),
             "Uninitialized restart storage");
-    snap.rng = shared_rng_state();
+    snap.rng = random_engine::shared_rng_state();
     gather_pairs(s);
     root_only([&] {
         require(writer && writer->layout().schema == Schema::v2 && s.attrs.allocated &&
@@ -317,7 +318,7 @@ std::unique_ptr<Writer> resume(Ball_group& s, const std::string& path, bool comp
     restored.attrs = s.attrs;
     restored.attrs.allocated = false;
     Snapshot snap;
-    const auto previous = serialize_rng_state();
+    const auto previous = random_engine::serialize_rng_state();
     int valid = 1;
     std::string error;
     try {
@@ -327,7 +328,7 @@ std::unique_ptr<Writer> resume(Ball_group& s, const std::string& path, bool comp
         Archive ar{&input, nullptr};
         ar.bytes = fs::file_size(files.restart());
         transfer(ar, snap, restored);
-        restore_rng_state(snap.rng);
+        random_engine::restore_rng_state(snap.rng);
     } catch (const std::exception& e) {
         valid = 0;
         error = e.what();
@@ -338,7 +339,7 @@ std::unique_ptr<Writer> resume(Ball_group& s, const std::string& path, bool comp
     std::unique_ptr<Writer> writer;
     try {
         require(valid, error.empty() ? "Another rank rejected the checkpoint" : error);
-        shared_rng_state();
+        random_engine::shared_rng_state();
         root_only([&] {
             const auto rows = constants(restored);
             const auto expected = frame(restored, snap.boundary.step);
@@ -359,7 +360,7 @@ std::unique_ptr<Writer> resume(Ball_group& s, const std::string& path, bool comp
 #endif
         });
     } catch (...) {
-        restore_rng_state(previous);
+        random_engine::restore_rng_state(previous);
         throw;
     }
     if (completed) {

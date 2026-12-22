@@ -3,6 +3,7 @@
 #include "potential_energy.hpp"
 #include "ball_group.hpp"
 #include "../utilities/Utils.hpp"
+#include "../utilities/random_engine.hpp"
 #include "../utilities/formatting.hpp"
 #include <cmath>
 #include <cstdlib>
@@ -20,8 +21,8 @@ vec3 collision_setup::random_offset(Ball_group& projectile, Ball_group& target)
     vec3 new_position = vec3(0,0,0);
     const auto local_coords = local_coordinates(to_double3(projectile_vcom));
     do {
-        const auto rand_y = rand_between(-possible_radius, possible_radius);
-        const auto rand_z = rand_between(-possible_radius, possible_radius);
+        const auto rand_y = random_engine::rand_between(-possible_radius, possible_radius);
+        const auto rand_z = random_engine::rand_between(-possible_radius, possible_radius);
         count++;
 
         for (size_t i = 0; i < projectile.attrs.num_particles; ++i) {
