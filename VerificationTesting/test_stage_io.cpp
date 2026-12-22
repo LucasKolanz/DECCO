@@ -5,6 +5,7 @@
 #include "../Collider/simulation_runner.hpp"
 #include "../data/v2_csv.hpp"
 #include "../utilities/Utils.hpp"
+#include "../utilities/MPI_utilities.hpp"
 #ifdef HDF5_ENABLE
 #include "../data/v2_hdf5.hpp"
 #endif

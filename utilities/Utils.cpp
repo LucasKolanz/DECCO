@@ -1,5 +1,9 @@
 
 
+#include <cctype>
+#include <cmath>
+#include <ctime>
+#include <iomanip>
 #include <random>
 #include <cstdint>
 #include <locale>
@@ -25,6 +29,11 @@
 #endif
 
 
+
+using linalg::aliases::double3;
+using linalg::aliases::double3x3;
+using linalg::cross;
+using linalg::normalize;
 
 namespace {
 // Distributions are local to each call. No cached variates survive a draw.
@@ -126,7 +135,7 @@ int set_seed_from_input(const std::string input_file_location,const std::string 
     return seed;
 }
 
-void seed_generators(size_t seed)
+void seed_generators(std::size_t seed)
 {
     MPIsafe_print(std::cerr,"SEEDING GENERATORS!! seed of "+std::to_string(seed)+"\n");
     random_generator.seed(seed);

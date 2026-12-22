@@ -17,7 +17,7 @@ vec3 collision_setup::random_offset(Ball_group& projectile, Ball_group& target)
     int count = 0;
     vec3 shift;
     vec3 new_position = vec3(0,0,0);
-    const double3x3 local_coords = local_coordinates(to_double3(projectile_vcom));
+    const auto local_coords = local_coordinates(to_double3(projectile_vcom));
     do {
         const auto rand_y = rand_between(-possible_radius, possible_radius);
         const auto rand_z = rand_between(-possible_radius, possible_radius);

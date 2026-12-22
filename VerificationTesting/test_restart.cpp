@@ -6,6 +6,7 @@
 #include "../data/v2_hdf5.hpp"
 #endif
 #include "../utilities/Utils.hpp"
+#include "../utilities/MPI_utilities.hpp"
 #include <cassert>
 #include <cmath>
 #include <fstream>

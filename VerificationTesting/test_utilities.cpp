@@ -1,5 +1,6 @@
 // Numerical and file-format baselines for the utilities refactor.
 #include "../utilities/Utils.hpp"
+#include "../utilities/MPI_utilities.hpp"
 #include "../utilities/math.hpp"
 #include "../utilities/simple_graph.hpp"
 #include <algorithm>

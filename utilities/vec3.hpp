@@ -3,10 +3,8 @@
 #ifndef VEC3_HPP
 #define VEC3_HPP
 
-#include <iostream>
-#include <vector>
 #include <array>
-#include "MPI_utilities.hpp"
+#include <ostream>
 
 class vec3
 {

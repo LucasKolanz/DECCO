@@ -76,7 +76,7 @@ DATA_SOURCES = ../data/data_io.cpp ../data/DECCOData.cpp ../data/data_csv.cpp ..
                ../data/data_metadata.cpp ../data/data_discovery.cpp ../data/legacy_io.cpp ../data/v2_csv.cpp ../data/v2_hdf5.cpp
 SOURCES = Collider.cpp ball_group.cpp ball_group_storage.cpp aggregate_growth.cpp particle_initialization.cpp initial_forces.cpp contact_forces.cpp motion_integration.cpp jkr_initialization.cpp aggregate_properties.cpp potential_energy.cpp aggregate_transformations.cpp timestep_control.cpp collision_setup.cpp rigid_body_dynamics.cpp rigid_body_state.cpp simulation_config.cpp simulation_initialization.cpp simulation_runner.cpp simulation_io.cpp simulation_restart.cpp simulation_workflow.cpp ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp $(DATA_SOURCES) ../utilities/Utils.cpp ../utilities/simple_graph.cpp ../utilities/math.cpp
 TEST_SOURCES = testing.cpp ball_group.cpp ball_group_storage.cpp aggregate_growth.cpp particle_initialization.cpp initial_forces.cpp contact_forces.cpp motion_integration.cpp jkr_initialization.cpp aggregate_properties.cpp potential_energy.cpp aggregate_transformations.cpp timestep_control.cpp collision_setup.cpp rigid_body_dynamics.cpp rigid_body_state.cpp simulation_config.cpp simulation_initialization.cpp simulation_runner.cpp simulation_io.cpp simulation_restart.cpp simulation_workflow.cpp ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp $(DATA_SOURCES) ../utilities/Utils.cpp ../utilities/simple_graph.cpp ../utilities/math.cpp
-HPP += ../data/legacy_particle.hpp ../data/DECCOData.hpp ../data/data_io.hpp ../data/legacy_io.hpp ../data/v2_csv.hpp ../data/v2_hdf5.hpp ball_group.hpp aggregate_growth.hpp particle_initialization.hpp initial_forces.hpp contact_forces.hpp motion_integration.hpp jkr_initialization.hpp aggregate_properties.hpp potential_energy.hpp aggregate_transformations.hpp timestep_control.hpp collision_setup.hpp rigid_body_dynamics.hpp rigid_body_state.hpp simulation_config.hpp simulation_initialization.hpp simulation_runner.hpp simulation_io.hpp simulation_restart.hpp simulation_workflow.hpp ../data/resume.hpp ../utilities/Utils.hpp ../utilities/MPI_utilities.hpp ../utilities/Utils.hpp ../utilities/simple_graph.hpp ../utilities/math.hpp
+HPP += ../data/legacy_particle.hpp ../data/DECCOData.hpp ../data/data_io.hpp ../data/legacy_io.hpp ../data/v2_csv.hpp ../data/v2_hdf5.hpp ball_group.hpp aggregate_growth.hpp particle_initialization.hpp initial_forces.hpp contact_forces.hpp motion_integration.hpp jkr_initialization.hpp aggregate_properties.hpp potential_energy.hpp aggregate_transformations.hpp timestep_control.hpp collision_setup.hpp rigid_body_dynamics.hpp rigid_body_state.hpp simulation_config.hpp simulation_initialization.hpp simulation_runner.hpp simulation_io.hpp simulation_restart.hpp simulation_workflow.hpp ../data/resume.hpp $(wildcard ../utilities/*.hpp)
 
 # Object directory
 OBJDIR = objs
@@ -304,7 +304,6 @@ check-data-io: $(OBJDIR)/data_io_test
 # Standalone utility tests share production objects with Collider.
 UTILITY_OBJECTS = $(addprefix $(OBJDIR)/,Utils.o vec3.o MPI_utilities.o math.o simple_graph.o)
 UTILITY_HEADERS = $(wildcard ../utilities/*.hpp)
-$(UTILITY_OBJECTS): $(UTILITY_HEADERS)
 
 $(OBJDIR)/rng_state_test: ../VerificationTesting/test_rng_state.cpp $(UTILITY_OBJECTS) $(UTILITY_HEADERS) | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(UTILITY_OBJECTS) $(filter-out $(HDF5_LIBS),$(LIBS))
@@ -312,11 +311,16 @@ $(OBJDIR)/rng_state_test: ../VerificationTesting/test_rng_state.cpp $(UTILITY_OB
 $(OBJDIR)/utilities_test: ../VerificationTesting/test_utilities.cpp $(UTILITY_OBJECTS) $(UTILITY_HEADERS) | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(UTILITY_OBJECTS) $(filter-out $(HDF5_LIBS),$(LIBS))
 
-.PHONY: check-rng-state check-utilities
+.PHONY: check-utility-headers check-rng-state check-utilities
+check-utility-headers:
+	@set -e; for header in $(UTILITY_HEADERS); do \
+	    printf '#include "%s"\n' "$$header" | $(CXX) $(CXXFLAGS) -x c++ -fsyntax-only -; \
+	done
+
 check-rng-state: $(OBJDIR)/rng_state_test
 	$(OBJDIR)/rng_state_test
 
-check-utilities: check-rng-state $(OBJDIR)/utilities_test
+check-utilities: check-utility-headers check-rng-state $(OBJDIR)/utilities_test
 	@tmp=$$(mktemp -d) || exit 1; trap 'rm -rf "$$tmp"' EXIT; $(OBJDIR)/utilities_test "$$tmp"
 
 .PHONY: check-restart

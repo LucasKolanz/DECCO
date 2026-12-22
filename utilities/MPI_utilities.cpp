@@ -4,6 +4,8 @@
 
 
 #include "MPI_utilities.hpp"
+#include <cstdlib>
+#include <ostream>
 
 
 
@@ -43,7 +45,7 @@ void MPIsafe_exit(int exit_code)
 	#ifdef MPI_ENABLE
 		MPI_Abort(MPI_COMM_WORLD,exit_code);
     #else
-        exit(exit_code);
+        std::exit(exit_code);
     #endif
 	
 }

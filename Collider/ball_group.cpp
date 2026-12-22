@@ -229,7 +229,7 @@ void Ball_group::offset(
 {
     const vec3 projectile_vcom = getVCOM();
 
-    const double3x3 local_coords =
+    const auto local_coords =
         local_coordinates(to_double3(projectile_vcom));
 
     const double distance = rad1 + rad2;

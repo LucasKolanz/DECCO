@@ -6,15 +6,15 @@
 #include "../external/json/single_include/nlohmann/json.hpp"
 #include "linalg.hpp"
 #include "vec3.hpp"
-#include "MPI_utilities.hpp"
+#include <cassert>
+#include <cstddef>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+#include <string>
+#include <vector>
 
 using json = nlohmann::json;
-
-using namespace linalg;
-using linalg::cross;
-using linalg::normalize;
-using linalg::aliases::double3;
-using linalg::aliases::double3x3;
 
 //if the attribute_key exists in input, set variable based on input[attribute_key]
 template <typename T>
@@ -92,7 +92,7 @@ void checked_copy(
 // }
 
 
-void seed_generators(size_t seed);
+void seed_generators(std::size_t seed);
 
 /// Capture this rank's engine without consuming a draw.
 std::string serialize_rng_state();
@@ -121,18 +121,18 @@ std::string data_type_from_input(const std::string location);
 int extractNumberFromString(const std::string& s);
 std::string dToSci(double value);
 std::string vToSci(vec3 value);
-// Convert from vec3 to double3
-double3 to_double3(const vec3& vec);
-// Convert from double3 to vec3
-vec3 to_vec3(const double3& vec);
+// Convert from vec3 to linalg::aliases::double3
+linalg::aliases::double3 to_double3(const vec3& vec);
+// Convert from linalg::aliases::double3 to vec3
+vec3 to_vec3(const linalg::aliases::double3& vec);
 double random_gaussian(const double mean = 0, const double standard_deviation = 1);
 // I got this from https://en.wikipedia.org/wiki/Line%E2%80%93sphere_intersection
 bool line_sphere_intersect(const vec3& position, const vec3& velocity, const vec3& center, const double radius);
 // Generate a vector orthogonal to the given
-double3x3 local_coordinates(const double3& x);
-vec3 perpendicular_shift(const double3x3 local_basis, const double y, const double z);
-void print_m33(double3x3& m33);
-std::string vec_string(const double3 vec);
+linalg::aliases::double3x3 local_coordinates(const linalg::aliases::double3& x);
+vec3 perpendicular_shift(const linalg::aliases::double3x3 local_basis, const double y, const double z);
+void print_m33(linalg::aliases::double3x3& m33);
+std::string vec_string(const linalg::aliases::double3 vec);
 // Rounding
 std::string rounder(double value, int digits);
 // Scientific Notation

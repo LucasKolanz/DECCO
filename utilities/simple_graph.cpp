@@ -1,6 +1,10 @@
 
 #include "simple_graph.hpp"
-// #include "vec3.hpp"
+#include "vec3.hpp"
+#include "MPI_utilities.hpp"
+#include <iostream>
+#include <queue>
+#include <string>
 
 #define TOUCH_TOLERANCE 1.01
 

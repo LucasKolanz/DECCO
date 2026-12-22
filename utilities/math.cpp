@@ -1,11 +1,7 @@
-#include "vec3.hpp"
+#include "math.hpp"
+#include "MPI_utilities.hpp"
 #include "Utils.hpp"
-
-#include <array>
-using mat3 = std::array<vec3, 3>;
-
-
-
+#include <iostream>
 
 //THIS ONLY WORKS FOR UNIT VEC QUATERNIONS
 //I think this should be faster than using the 

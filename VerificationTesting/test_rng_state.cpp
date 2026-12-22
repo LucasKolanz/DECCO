@@ -9,6 +9,7 @@
 #include <mpi.h>
 #endif
 #include "../utilities/Utils.hpp"
+#include "../utilities/MPI_utilities.hpp"
 
 namespace {
 std::vector<double> mixed_draws()
