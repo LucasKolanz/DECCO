@@ -80,9 +80,47 @@ class ComparisonTests(unittest.TestCase):
         self.modern(self.left)
         self.modern(self.right)
         argv = ["compare", "1", "2", "--data-dir", str(self.root),
-                "--output", str(self.root), "--no-plots"]
+                "--no-plots"]
         with patch("sys.argv", argv), patch.object(comparison, "SUITES", {"case": [""]}):
             self.assertEqual(comparison.main(), 0)
             (self.right / "timing.txt").unlink()
             self.assertEqual(comparison.main(), 1)
-            self.assertIn("incomplete", (self.root / "failures.txt").read_text())
+            self.assertIn("incomplete", (self.root / "testJobs/comparison_1_2/failures.txt").read_text())
+
+
+    def test_validation_destinations(self):
+        jobs = self.root / "testJobs"
+        out = jobs / "comparison_1_2"
+        (jobs / "jkrCollisionVerification_2").mkdir()
+        with patch.object(comparison.validation_plots.subprocess, "run") as run:
+            comparison.validation_plots.generate(jobs, 2, out)
+        self.assertEqual(run.call_count, 9)
+        for call in run.call_args_list:
+            command = call.args[0]
+            self.assertIn("Verification_2", command[2])
+            self.assertEqual(Path(command[command.index("--output") + 1]).parent, out)
+            self.assertEqual(Path(command[command.index("--save-data") + 1]).parent, out)
+            self.assertIn("--no-show", command)
+
+
+    def test_skip_jkr_with_full_baseline(self):
+        self.modern(self.left)
+        self.modern(self.right)
+        (self.root / "testJobs/jkrCollisionVerification_1").mkdir()
+        argv = ["compare", "1", "2", "--data-dir", str(self.root), "--no-plots"]
+        with patch.object(comparison, "SUITES", {"case": [""]}):
+            with patch("sys.argv", argv):
+                self.assertEqual(comparison.main(), 1)
+            with patch("sys.argv", [*argv, "--skip-jkr"]):
+                self.assertEqual(comparison.main(), 0)
+        out = self.root / "testJobs/comparison_1_2"
+        self.assertEqual((out / "failures.txt").read_text(), "")
+
+    def test_skip_jkr_validation(self):
+        jobs = self.root / "testJobs"
+        (jobs / "jkrCollisionVerification_2").mkdir()
+        with patch.object(comparison.validation_plots.subprocess, "run") as run:
+            comparison.validation_plots.generate(jobs, 2, jobs / "comparison_1_2", skip_jkr=True)
+        self.assertEqual(run.call_count, 7)
+        self.assertTrue(all("jkrCollisionVerification" not in call.args[0][2]
+                            for call in run.call_args_list))

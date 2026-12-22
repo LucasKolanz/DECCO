@@ -1,6 +1,5 @@
 #include "stage_io.hpp"
 #include "ball_group.hpp"
-#include "simulation_initialization.hpp"
 #include "simulation_runner.hpp"
 #include "simulation_restart.hpp"
 #include "../utilities/Utils.hpp"
@@ -14,13 +13,13 @@
 
 namespace stage_io {
 using namespace decco::io;
-namespace {
 std::string prefix(const std::string& path)
 {
     auto suffix = fs::path(path).extension() == ".csv" ? "trajectory.csv" : "data.h5";
     return path.substr(0, path.size()-std::string(suffix).size());
 }
 
+namespace {
 Layout stage_layout(const Ball_group& state)
 {
     const auto& a = state.attrs;
@@ -103,6 +102,8 @@ template<class Action> void on_root(Action action)
     if (!message.empty()) throw std::runtime_error(message);
 }
 
+} // namespace
+
 std::string output(const Ball_group& state)
 {
     const auto& a = state.attrs;
@@ -153,78 +154,6 @@ bool run_stage(Ball_group& s, std::unique_ptr<Writer> writer)
     });
     a.isConnectedFails = 0;
     return true;
-}
-} // namespace
-
-void run(Ball_group& s, const std::string& input, void (*check)(Ball_group&))
-{
-    auto& a = s.attrs;
-    const bool growth = s.isAggregation();
-    const bool relaxing = a.typeSim == relax;
-    if (!a.v2 || a.output_folder.empty() || (relaxing && a.relax_index <= 0) ||
-        (growth && a.N <= 0))
-        throw std::runtime_error("Invalid v2 job configuration");
-    if (a.output_folder.back() != '/') a.output_folder += '/';
-    const auto folder = a.output_folder;
-#ifndef HDF5_ENABLE
-    if (!a.data_type) throw std::runtime_error("Rebuild with HDF5 or choose CSV");
-#endif
-    const auto path = find(folder, relaxing ? a.relax_index : -1, relaxing);
-    if (path.empty()) {
-        a.seed = set_seed_from_input(input,folder+"seedFile.txt");
-        simulation_initialization::initialize_configured(s,folder,-1);
-        if (check && a.typeSim != custom) check(s);
-        if (!growth || a.num_particles == a.N) {
-            run_stage(s,nullptr);
-            return;
-        }
-    } else {
-        if (!is_v2(path))
-            throw std::runtime_error("Use a fresh v2 output folder or resume this job in legacy mode");
-        if ((fs::path(path).extension() == ".csv") != (a.data_type == 1))
-            throw std::runtime_error("Cannot switch formats during restart");
-        const bool done = fs::exists(prefix(path)+"checkpoint.txt");
-        const auto n = std::stoi(fs::path(path).filename().string());
-        if (done && (!growth || n >= a.N)) return;
-        const auto config = a;
-        auto writer = simulation_restart::resume(s,path,done);
-        if (a.num_particles != n || output(s) != path)
-            throw std::runtime_error("Restart does not match stage name");
-        if (!done && !run_stage(s,std::move(writer))) {
-            // Rebuild the target but keep the draws consumed by the failed attempt.
-            const auto rng = serialize_rng_state();
-            const int failures = a.isConnectedFails + 1;
-            if (failures >= a.maxConnectedFails)
-                throw std::runtime_error("Too many disconnected aggregates");
-            Ball_group previous;
-            previous.attrs = config;
-            const auto prior = find(folder,-1);
-            if (prior.empty()) {
-                previous.attrs.seed = a.seed;
-                seed_generators(a.seed);
-                simulation_initialization::initialize_configured(previous,folder,-1);
-            } else {
-                simulation_restart::resume(previous,prior,true);
-            }
-            restore_rng_state(rng);
-            s = std::move(previous);
-            a.isConnectedFails = failures;
-        }
-        if (!growth) return;
-    }
-    while (a.num_particles < a.N) {
-        Ball_group target(s);
-        target.attrs.start_index = a.num_particles;
-        target.attrs.simTimeElapsed = 0;
-        target.attrs.mid_sim_restart = false;
-        auto candidate = target.add_projectile(a.typeSim);
-        if (candidate.attrs.num_particles <= a.num_particles)
-            throw std::runtime_error("Growth stage did not add particles");
-        candidate.attrs.simTimeElapsed = 0;
-        if (run_stage(candidate,nullptr)) s = std::move(candidate);
-        else if (++a.isConnectedFails >= a.maxConnectedFails)
-            throw std::runtime_error("Too many disconnected aggregates");
-    }
 }
 #endif
 } // namespace stage_io

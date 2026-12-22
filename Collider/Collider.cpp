@@ -14,7 +14,7 @@
 
 
 #include "ball_group.hpp"
-#include "stage_io.hpp"
+#include "simulation_workflow.hpp"
 #include "../timing/timing.hpp"
 #include "../utilities/Utils.hpp"
 #include "../utilities/MPI_utilities.hpp"
@@ -31,14 +31,6 @@ extern const int bufferlines;
 // Prototypes
 void
 safetyChecks(Ball_group &O);
-void 
-runAggregation(std::string path, int num_balls);
-void 
-runRelax(std::string path);
-void 
-runCollider(std::string path);
-void
-runCustom(std::string path);
 timey t;
 
 //////////////////////////////////////////////////////////////
@@ -149,66 +141,7 @@ main(int argc, char* argv[])
         "Using "+radiiDist+" particle radii distribution\n");
     MPIsafe_print(std::cerr,message);
 
-    if (dummy.attrs.v2) {
-#ifndef GPU_ENABLE
-        try {
-            Ball_group job;
-            job.parse_input_file(location);
-            stage_io::run(job,location,safetyChecks);
-        } catch (const std::exception& e) {
-            MPIsafe_print(std::cerr,std::string("Stage failed: ")+e.what()+"\n");
-            MPIsafe_exit(EXIT_FAILURE);
-        } catch (...) {
-            MPIsafe_print(std::cerr,"Stage failed while processing simulation data.\n");
-            MPIsafe_exit(EXIT_FAILURE);
-        }
-#else
-        MPIsafe_print(std::cerr,"v2 requires the CPU build.\n");
-        MPIsafe_exit(EXIT_FAILURE);
-#endif
-    }
-    else if (dummy.attrs.typeSim == collider)
-    {
-        // MPIsafe_print(std::cerr,"COLLIDER NOT IMPLIMENTED\n");
-        // MPIsafe_exit(-1);
-        #ifdef MPI_ENABLE
-            MPI_Barrier(MPI_COMM_WORLD);
-        #endif
-        runCollider(dummy.attrs.output_folder);
-    }
-    else if (dummy.attrs.typeSim == BPCA || dummy.attrs.typeSim == BCCA || dummy.attrs.typeSim == BAPA)
-    {
-        if (dummy.attrs.N >=  0)
-        {
-            #ifdef MPI_ENABLE
-                MPI_Barrier(MPI_COMM_WORLD);
-            #endif
-            runAggregation(dummy.attrs.output_folder,dummy.attrs.N);
-        }
-        else
-        {
-            MPIsafe_print(std::cerr,"ERROR: if simType is BPCA, N >= 0 must be true.\n");
-        }
-    }
-    else if (dummy.attrs.typeSim == relax)
-    {
-        #ifdef MPI_ENABLE
-            MPI_Barrier(MPI_COMM_WORLD);
-        #endif
-        runRelax(dummy.attrs.output_folder);
-    }
-    else if (dummy.attrs.typeSim == custom)
-    {
-        #ifdef MPI_ENABLE
-            MPI_Barrier(MPI_COMM_WORLD);
-        #endif
-        runCustom(dummy.attrs.output_folder);
-    }
-    else
-    {
-        MPIsafe_print(std::cerr,"ERROR: input file needs to specify a simulation type (simType).\n");
-    }
-    
+    simulation_workflow::run(dummy, location, safetyChecks);
 
     if (world_rank == 0)
     {
@@ -228,132 +161,6 @@ main(int argc, char* argv[])
 //////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////
-
-//Initializes and carries out custom run
-void runCustom(std::string path)
-{
-    Ball_group O = Ball_group(path,-1);
-    O.sim_init_write(O.attrs.num_particles);
-    O.sim_looper(1);
-    O.freeMemory();
-}
-
-//Initailizes and carries out Ball_group to collide two preexisting aggregates
-void runCollider(std::string path)
-{
-    // t.start_event("collider");
-    Ball_group O = Ball_group(path);
-    
-    safetyChecks(O);
-    O.sim_init_write(O.attrs.num_particles);
-    O.sim_looper(O.attrs.start_step);
-    O.freeMemory();
-    return;
-}
-
-//Initializes and carries out BPCA aggregate growth
-//path is the global path to the job folder
-//num_balls is the total number of balls in the final aggregate
-void runAggregation(std::string path, int num_balls)
-{
-    int world_rank = getRank();
-
-    Ball_group O = Ball_group(path);  
-    safetyChecks(O);
-
-    std::string message;
-    message = "Asking for "+std::to_string(O.get_num_threads())+" threads.\n";
-    MPIsafe_print(std::cerr,message);
-
-    if  (!O.attrs.mid_sim_restart && O.attrs.typeSim != BAPA)
-    {
-        O.attrs.start_index = O.attrs.num_particles;
-    }
-    else if (O.attrs.mid_sim_restart && (O.attrs.typeSim == BCCA || O.attrs.typeSim == BPCA))
-    {
-        O.sim_looper(O.attrs.start_step);
-        O.attrs.start_index = O.attrs.num_particles;
-    }
-
-    // int increment = 1; // This should be 1 for BPCA, for BCCA, set in for loop
-    // if (O.attrs.typeSim == BAPA)
-    // {
-    //     increment = O.attrs.M;
-    // }
-
-    int loop_counter = 0;
-    const int max_loops = num_balls;
-
-    // Add projectile: For dust formation BPCA or BCCA
-    // for (int i = O.attrs.start_index; i < num_balls; i+=increment) 
-    while (O.attrs.num_particles < num_balls || loop_counter >= max_loops)
-    {
-        // t.start_event("add_projectile");
-        // Ball_group old_O = O;
-        O = O.add_projectile(O.attrs.typeSim);
-
-        // if (O.attrs.typeSim == BCCA)
-        // {
-        //     increment = O.attrs.num_particles/2;
-        // }
-
-        // t.end_event("add_projectile");
-        if (world_rank == 0)
-        {
-            O.sim_init_write(O.attrs.num_particles);
-            std::cerr<<"Asking for "<<O.get_num_threads()<<" thread(s)."<<std::endl;
-        }
-
-        bool success = O.sim_looper(1);
-        // Check if we hit the target, if not, delete unfinished data file and restart
-        if (!success)
-        {
-            O.data->deleteData();
-            int isConnectedFails = O.attrs.isConnectedFails;
-            O = Ball_group(path); 
-            safetyChecks(O);
-            O.attrs.isConnectedFails = isConnectedFails;
-            // i -= increment;
-            // exit(0);
-        }
-        else
-        {
-            loop_counter++;
-        }
-
-
-        O.attrs.simTimeElapsed = 0;
-
-        // if (increment == -1)
-        // {
-        //     MPIsafe_print(std::cerr,"ERROR: increment is -1");
-        //     MPIsafe_exit(EXIT_FAILURE);
-        // }
-    }
-
-    if (loop_counter >= max_loops)
-    {
-        MPIsafe_print(std::cerr,"ERROR: Simulation hit maximum number of loops in runAggregation.");
-        MPIsafe_exit(0);
-    }
-
-    // O.freeMemory();
-    return;
-}
-
-//Initalizes and carries out a relaxation run
-void runRelax(std::string path)
-{
-    int world_rank = getRank();
-    Ball_group O = Ball_group(path);  
-    safetyChecks(O);
-
-    if (world_rank == 0)
-    {
-        O.sim_init_write(O.attrs.relax_index);
-    }
-    O.sim_looper(1);
-}
 
 // // Function to calculate the closest power of 2 to a given number.
 // int closestPowerOf2(double number) 

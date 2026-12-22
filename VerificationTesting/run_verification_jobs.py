@@ -86,7 +86,10 @@ def main():
     cli.add_argument('--executable', type=Path, help='Use an already-built Collider.x')
     cli.add_argument('--data-schema', choices=('legacy', 'v2'), default='legacy')
     cli.add_argument('--data-format', choices=('csv', 'h5'), default='csv')
-    cli.add_argument('--include-jkr', action='store_true', help='Add both non-welded JKR materials in v2')
+    jkr = cli.add_mutually_exclusive_group()
+    jkr.add_argument('--include-jkr', action='store_true', help='Add both non-welded JKR materials in v2')
+    jkr.add_argument('--skip-jkr', action='store_true',
+                     help='Omit JKR cases from the run and baseline comparison')
     cli.add_argument('--prepare-only', action='store_true', help='Prepare and validate jobs without running them')
     cli.add_argument('--compare-to', type=int, metavar='ID', help='Compare completed jobs with a baseline attempt')
     args = cli.parse_args()
@@ -144,6 +147,8 @@ def main():
                    str(args.compare_to), str(args.attempt_id)]
         if args.data_dir:
             command.extend(['--data-dir', str(args.data_dir)])
+        if args.skip_jkr:
+            command.append('--skip-jkr')
         raise SystemExit(subprocess.run(command).returncode)
 
 

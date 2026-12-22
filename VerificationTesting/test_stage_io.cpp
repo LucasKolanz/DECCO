@@ -1,6 +1,7 @@
 #include "../Collider/ball_group.hpp"
 #include "../Collider/simulation_restart.hpp"
 #include "../Collider/stage_io.hpp"
+#include "../Collider/simulation_workflow.hpp"
 #include "../Collider/simulation_runner.hpp"
 #include "../data/v2_csv.hpp"
 #include "../utilities/Utils.hpp"
@@ -62,10 +63,10 @@ void continuation(const std::string& folder, bool h5)
     job.attrs.data_type = a.data_type;
     assert(stage_io::find(folder,-1) == path);
     assert(stage_io::find(folder,2,true).empty());
-    stage_io::run(job,folder);
+    simulation_workflow::run_v2(job,folder);
     assert(fs::exists(folder+"2_checkpoint.txt"));
     assert(job.attrs.simTimeElapsed == 0.625);
-    stage_io::run(job,folder);
+    simulation_workflow::run_v2(job,folder);
     std::unique_ptr<Reader> reader;
 #ifdef HDF5_ENABLE
     if (h5) reader = open_v2_hdf5(path);
@@ -198,7 +199,7 @@ void v2_comparison_run(const std::string& folder, Format format, Step boundary)
     Ball_group resumed;
     resumed.attrs = state.attrs;
     resumed.attrs.allocated = false;
-    stage_io::run(resumed,folder);
+    simulation_workflow::run_v2(resumed,folder);
     assert(serialize_rng_state() == expected_rng);
 }
 

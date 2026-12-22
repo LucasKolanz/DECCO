@@ -2,12 +2,13 @@
 import argparse
 import csv
 import json
+import subprocess
 from pathlib import Path
 
 import numpy as np
 from verification_physics_plots import stage_indices, stage_constants, v2_reader
 
-PROJECT = Path(__file__).resolve().parents[1]
+import validation_plots
 SUITES = {
     "weldCollisionVerification": [""],
     "collisionVerification": ["head_on", "off_axis"],
@@ -107,6 +108,8 @@ def main():
     cli.add_argument("--time-rtol", type=float, default=1e-8)
     cli.add_argument("--allow-v2-final", action="store_true",
                      help="Allow one additional trailing v2 save against legacy")
+    cli.add_argument("--skip-jkr", action="store_true",
+                     help="Exclude JKR cases from comparisons and validation plots")
     cli.add_argument("--no-plots", action="store_true")
     args = cli.parse_args()
     if args.baseline == args.candidate:
@@ -114,13 +117,14 @@ def main():
     for value in (args.rtol, args.atol, args.time_rtol):
         if not np.isfinite(value) or value < 0:
             cli.error("Tolerances must be finite and nonnegative")
-    root = args.data_dir or Path(json.loads((PROJECT/"default_files/default_input.json").read_text())["data_directory"])
-    jobs = root.expanduser()/"testJobs"
-    out = args.output or Path(f"comparison_{args.baseline}_{args.candidate}")
+    jobs = validation_plots.test_jobs(args.data_dir)
+    out = args.output or jobs / f"comparison_{args.baseline}_{args.candidate}"
     out.mkdir(parents=True, exist_ok=True)
     suites = dict(SUITES)
     attempts = (args.baseline, args.candidate)
-    if any((jobs/f"jkrCollisionVerification_{i}").exists() for i in attempts):
+    if args.skip_jkr:
+        print("Skipping JKR comparisons and validation plots (--skip-jkr).")
+    elif any((jobs/f"jkrCollisionVerification_{i}").exists() for i in attempts):
         suites["jkrCollisionVerification"] = ["quartz_particles", "amorphousCarbon_particles"]
     failures = []
     checked = 0
@@ -167,6 +171,11 @@ def main():
                             print(f"PASS {label} stage={n}, {len(times)} frames{suffix}")
                     except (OSError, ValueError, KeyError, IndexError) as exc:
                         failures.append(f"{label} stage={n} — {exc}")
+    if checked and not args.no_plots:
+        try:
+            validation_plots.generate(jobs, args.candidate, out, skip_jkr=args.skip_jkr)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            failures.append(f"Candidate validation plots — {exc}")
     (out/"failures.txt").write_text("".join(line+"\n" for line in failures))
     for failure in failures:
         print("FAIL", failure)
