@@ -30,7 +30,8 @@
 #include "simulation_io.hpp"
 #include "../utilities/matrix3.hpp"
 #include "../utilities/vec3.hpp"
-#include "../utilities/Utils.hpp"
+#include <iostream>
+#include "../utilities/geometry.hpp"
 #include "../utilities/formatting.hpp"
 #include "../utilities/simple_graph.hpp"
 
@@ -231,12 +232,12 @@ void Ball_group::offset(
     const vec3 projectile_vcom = getVCOM();
 
     const auto local_coords =
-        local_coordinates(to_double3(projectile_vcom));
+        geometry::local_coordinates(geometry::to_double3(projectile_vcom));
 
     const double distance = rad1 + rad2;
 
 
-    const vec3 shift = perpendicular_shift(
+    const vec3 shift = geometry::perpendicular_shift(
         local_coords,
         distance * impactParam,
         0

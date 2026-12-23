@@ -1,15 +1,11 @@
 #include "Utils.hpp"
 #include "linalg.hpp"
-#include "vec3.hpp"
 
 #include <cctype>
-#include <cmath>
 #include <exception>
 
 using linalg::aliases::double3;
 using linalg::aliases::double3x3;
-using linalg::cross;
-using linalg::normalize;
 
 // template <typename T>
 // void checked_copy(
@@ -63,67 +59,6 @@ int extractNumberFromString(const std::string& s)
         // Handle conversion errors
         return -1;
     }
-}
-
-// Convert from vec3 to double3
-double3
-to_double3(const vec3& vec)
-{
-    return {vec.x, vec.y, vec.z};
-}
-
-// Convert from double3 to vec3
-vec3
-to_vec3(const double3& vec)
-{
-    return {vec.x, vec.y, vec.z};
-}
-
-
-// I got this from https://en.wikipedia.org/wiki/Line%E2%80%93sphere_intersection
-bool
-line_sphere_intersect(const vec3& position, const vec3& velocity, const vec3& center, const double radius)
-{
-    vec3 direction = velocity.normalized();
-
-    double grad = direction.dot((position - center)) * direction.dot((position - center)) -
-                  ((position - center).normsquared() - radius * radius);
-
-    // If I ever want the distance to the two intersections:
-    // double d1 = -u_vec.dot(origin - center) + sqrtf(grad);
-    // double d2 = -u_vec.dot(origin - center) - sqrtf(grad);
-    // std::cout << '\t' << d1 << '\t' << d2 << '\n';
-
-    if (grad < 0) {
-        // std::cout << "Position"; position.print();
-        // std::cout << "Direction"; direction.print();
-        // std::cout << "Target"; center.print();
-        // std::cout << "Radius " << radius << '\n';
-        // std::cout << "Grad " << grad << '\n';
-        return false;
-    } else {
-        // std::cout << "Intersection exists.";
-        return true;
-    }
-}
-
-
-// Generate a vector orthogonal to the given
-double3x3
-local_coordinates(const double3& x)
-{
-    const auto& x_hat = normalize(x);
-    const auto& y_hat = cross(x_hat, double3(0, 0, 1));
-    const auto& z_hat = cross(y_hat, x_hat);
-
-    return double3x3(x_hat, normalize(y_hat), normalize(z_hat));
-}
-
-
-vec3
-perpendicular_shift(const double3x3 local_basis, const double y, const double z)
-{
-    return to_vec3(local_basis.y * y + local_basis.z * z);
 }
 
 void

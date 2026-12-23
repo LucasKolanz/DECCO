@@ -2,7 +2,8 @@
 #include "collision_setup.hpp"
 #include "potential_energy.hpp"
 #include "ball_group.hpp"
-#include "../utilities/Utils.hpp"
+#include <iostream>
+#include "../utilities/geometry.hpp"
 #include "../utilities/random_sampling.hpp"
 #include "../utilities/random_engine.hpp"
 #include "../utilities/formatting.hpp"
@@ -20,18 +21,18 @@ vec3 collision_setup::random_offset(Ball_group& projectile, Ball_group& target)
     int count = 0;
     vec3 shift;
     vec3 new_position = vec3(0,0,0);
-    const auto local_coords = local_coordinates(to_double3(projectile_vcom));
+    const auto local_coords = geometry::local_coordinates(geometry::to_double3(projectile_vcom));
     do {
         const auto rand_y = random_engine::rand_between(-possible_radius, possible_radius);
         const auto rand_z = random_engine::rand_between(-possible_radius, possible_radius);
         count++;
 
         for (size_t i = 0; i < projectile.attrs.num_particles; ++i) {
-            shift = perpendicular_shift(local_coords, rand_y, rand_z);
+            shift = geometry::perpendicular_shift(local_coords, rand_y, rand_z);
             auto test_pos = projectile.pos[i] + shift;
             for (size_t j = 0; j < target.attrs.num_particles; j++) {
                 // Check that velocity intersects one of the spheres:
-                if (line_sphere_intersect(test_pos, projectile_vcom, target.pos[j], target.R[j] + projectile.R[i])) {
+                if (geometry::line_sphere_intersect(test_pos, projectile_vcom, target.pos[j], target.R[j] + projectile.R[i])) {
                     // new_position = projectile.getCOM()+shift;
                     intersect = true;
                     break;

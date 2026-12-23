@@ -1,5 +1,6 @@
 // Numerical and file-format baselines for the utilities refactor.
 #include "../utilities/Utils.hpp"
+#include "../utilities/geometry.hpp"
 #include "../utilities/json_io.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include "../utilities/matrix3.hpp"
@@ -105,23 +106,41 @@ void rotations()
     near(orientation.w*orientation.w + orientation.get_vec().normsquared(), 1);
 }
 
-void geometry()
+void check_geometry()
 {
     const vec3 direction{3, 4, 0};
-    const auto basis = local_coordinates(to_double3(direction));
-    near(to_vec3(basis.x), {0.6, 0.8, 0});
-    near(to_vec3(basis.y), {0.8, -0.6, 0});
-    near(to_vec3(basis.z), {0, 0, 1});
-    const auto shift = perpendicular_shift(basis, 5, -2);
+    const auto basis = geometry::local_coordinates(geometry::to_double3(direction));
+    near(geometry::to_vec3(basis.x), {0.6, 0.8, 0});
+    near(geometry::to_vec3(basis.y), {0.8, -0.6, 0});
+    near(geometry::to_vec3(basis.z), {0, 0, 1});
+    const auto shift = geometry::perpendicular_shift(basis, 5, -2);
     near(shift, {4, -3, -2});
     near(shift.dot(direction), 0);
 
     const vec3 origin{0, 0, 0}, velocity{2, 0, 0};
-    assert(line_sphere_intersect(origin, velocity, {4, 0, 0}, 1));
-    assert(line_sphere_intersect(origin, velocity, {4, 1, 0}, 1));
-    assert(!line_sphere_intersect(origin, velocity, {4, 1.1, 0}, 1));
+    assert(geometry::line_sphere_intersect(origin, velocity, {4, 0, 0}, 1));
+    assert(geometry::line_sphere_intersect(origin, velocity, {4, 1, 0}, 1));
+    assert(!geometry::line_sphere_intersect(origin, velocity, {4, 1.1, 0}, 1));
     // Existing predicate tests the infinite line in both directions.
-    assert(line_sphere_intersect(origin, velocity, {-4, 0, 0}, 1));
+    assert(geometry::line_sphere_intersect(origin, velocity, {-4, 0, 0}, 1));
+
+    // An oblique direction exercises all three components and the sign of each axis.
+    const vec3 oblique{3, 4, 12};
+    near(geometry::to_vec3(geometry::to_double3(oblique)), oblique);
+    const auto frame = geometry::local_coordinates(geometry::to_double3(oblique));
+    near(geometry::to_vec3(frame.x), oblique / 13.0);
+    near(geometry::to_vec3(frame.y), {0.8, -0.6, 0});
+    near(geometry::to_vec3(frame.z), {-36.0/65, -48.0/65, 5.0/13});
+    const auto displacement = geometry::perpendicular_shift(frame, -3, 4);
+    near(displacement.norm(), 5);
+    near(displacement.dot(oblique), 0);
+    near(perpendicular_shift(frame, -3, 4), displacement);
+
+    // Translate the line and reverse its direction without changing tangency.
+    const vec3 start{1, 2, -3}, center{5, 2, -1};
+    assert(geometry::line_sphere_intersect(start, {-7, 0, 0}, center, 2));
+    assert(!geometry::line_sphere_intersect(start, {7, 0, 0}, center, 1.99));
+    assert(geometry::line_sphere_intersect(center, oblique, center, 2));
 }
 
 void connectivity()
@@ -202,7 +221,7 @@ int main(int argc, char** argv)
     assert(argc == 2);
     vectors_and_matrices();
     rotations();
-    geometry();
+    check_geometry();
     connectivity();
     formatting_and_input(argv[1]);
     communication();

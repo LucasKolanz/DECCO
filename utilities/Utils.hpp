@@ -3,6 +3,7 @@
 #ifndef UTILS_HPP
 #define UTILS_HPP
 
+#include "geometry.hpp"
 #include "linalg.hpp"
 #include "vec3.hpp"
 #include "formatting.hpp"
@@ -90,17 +91,13 @@ using random_sampling::rand_unit_vec3;
 using random_sampling::rand_vec3;
 using random_sampling::max_bolt_dist;
 using random_sampling::lognorm_dist;
+using geometry::to_double3;
+using geometry::to_vec3;
+using geometry::line_sphere_intersect;
+using geometry::local_coordinates;
+using geometry::perpendicular_shift;
 
 int extractNumberFromString(const std::string& s);
-// Convert from vec3 to linalg::aliases::double3
-linalg::aliases::double3 to_double3(const vec3& vec);
-// Convert from linalg::aliases::double3 to vec3
-vec3 to_vec3(const linalg::aliases::double3& vec);
-// I got this from https://en.wikipedia.org/wiki/Line%E2%80%93sphere_intersection
-bool line_sphere_intersect(const vec3& position, const vec3& velocity, const vec3& center, const double radius);
-// Generate a vector orthogonal to the given
-linalg::aliases::double3x3 local_coordinates(const linalg::aliases::double3& x);
-vec3 perpendicular_shift(const linalg::aliases::double3x3 local_basis, const double y, const double z);
 void print_m33(linalg::aliases::double3x3& m33);
 std::string vec_string(const linalg::aliases::double3 vec);
 // Compatibility for callers still using the original Utils API.
