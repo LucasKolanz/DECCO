@@ -33,7 +33,7 @@
 #include <iostream>
 #include "../utilities/geometry.hpp"
 #include "../utilities/formatting.hpp"
-#include "../utilities/simple_graph.hpp"
+#include "../utilities/connectivity.hpp"
 
 
 
@@ -1611,7 +1611,7 @@ Ball_group::sim_looper(unsigned long long start_step=1)
                         attrs.num_writes = 0;
 
                         // ///////////////////TEMPORARY STOPGAP///////////////////
-                        // if (!isConnected(pos,R,attrs.num_particles))
+                        // if (!connectivity::is_connected(pos,R,attrs.num_particles))
                         // {
                         //     MPIsafe_print(std::cerr,"NOT CONNECTED AFTER WRITE\n");
                         //     MPIsafe_exit(-1);
@@ -1680,7 +1680,7 @@ Ball_group::sim_looper(unsigned long long start_step=1)
     //if this is an aggregation job, make sure the final state is all connected (we didnt miss the target)
     if (isAggregation())
     {
-        if (!isConnected(pos,R,attrs.num_particles))
+        if (!connectivity::is_connected(pos,R,attrs.num_particles))
         {
             //For now just stop the sim so I can verify this isConnected works
             MPIsafe_print(std::cerr,"ERROR: aggregate failed isConnected. Now exiting. . .\n");

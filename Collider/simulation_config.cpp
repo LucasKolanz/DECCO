@@ -1,6 +1,7 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "simulation_config.hpp"
 #include "ball_group.hpp"
+#include "../utilities/MPI_utilities.hpp"
 #include "../utilities/json_io.hpp"
 #include "../utilities/formatting.hpp"
 #include <algorithm>
@@ -327,18 +328,14 @@ bool simulation_config::get_JKR(const std::string folder)
 
 void simulation_config::validate_state(Ball_group& O)
 {
-    #ifdef MPI_ENABLE
-        std::cerr<<std::flush;
-        MPI_Barrier(MPI_COMM_WORLD);
-    #endif
+    std::cerr << std::flush;
+    MPIsafe_barrier();
     if (getRank() == 0)
     {
         formatting::title_bar("SAFETY CHECKS");
         std::cerr<<std::flush;
     }
-    #ifdef MPI_ENABLE
-        MPI_Barrier(MPI_COMM_WORLD);
-    #endif
+    MPIsafe_barrier();
 
     if (O.attrs.output_folder == "")
     {
@@ -527,7 +524,5 @@ void simulation_config::validate_state(Ball_group& O)
     fprintf(stderr, "SAFETY PASSED rank %1d\n",getRank());
     fflush(stderr);
 
-    #ifdef MPI_ENABLE
-        MPI_Barrier(MPI_COMM_WORLD);
-    #endif
+    MPIsafe_barrier();
 }

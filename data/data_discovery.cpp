@@ -15,7 +15,7 @@
 #include "../utilities/vec3.hpp"
 #include "../utilities/json_io.hpp"
 #include "../utilities/MPI_utilities.hpp"
-#include "../utilities/simple_graph.hpp"
+#include "../utilities/connectivity.hpp"
 
 #ifdef EXPERIMENTAL_FILESYSTEM
 	#include <experimental/filesystem>
@@ -186,7 +186,7 @@ std::string find_restart_point(std::string path, const int index,bool relax/*=fa
 		    	Ball_group temp(idx,/*JKR=*/false);
 		    	temp.parse_input_file(path);
 		    	temp.loadSim(path,name,/*verbose=*/false);
-		        if (!isConnected(temp.pos,temp.R,temp.attrs.num_particles))
+		        if (!connectivity::is_connected(temp.pos,temp.R,temp.attrs.num_particles))
 		        {
 		            std::string file1 = path + name;
 	            	std::cerr<<"Removing the following files: \n\t"<<file1<<std::endl;

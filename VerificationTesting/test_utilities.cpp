@@ -7,7 +7,7 @@
 #include "../utilities/rotation.hpp"
 #include "../utilities/formatting.hpp"
 #include <iostream>
-#include "../utilities/simple_graph.hpp"
+#include "../utilities/connectivity.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -143,16 +143,48 @@ void check_geometry()
     assert(geometry::line_sphere_intersect(center, oblique, center, 2));
 }
 
-void connectivity()
+void check_connectivity()
 {
     vec3 pos[] = {{0, 0, 0}, {2.01, 0, 0}, {4.02, 0, 0}};
     double radii[] = {1, 1, 1};
-    assert(isConnected(pos, radii, 1));
-    assert(isConnected(pos, radii, 3)); // Chain within the 1% tolerance.
+    assert(connectivity::is_connected(pos, radii, 1));
+    assert(connectivity::is_connected(pos, radii, 3)); // Chain within the 1% tolerance.
     pos[2].x = 4.04;
-    assert(!isConnected(pos, radii, 3));
+    assert(!connectivity::is_connected(pos, radii, 3));
     radii[2] = 1.1;
-    assert(isConnected(pos, radii, 3));
+    assert(connectivity::is_connected(pos, radii, 3));
+
+    const double unit[] = {1, 1, 1, 1};
+    vec3 pair[] = {{0, 0, 0}, {2.02, 0, 0}};
+    assert(!connectivity::is_connected(pair, unit, 2));
+    pair[1].x = std::nextafter(2.02, 0.0);
+    assert(connectivity::is_connected(pair, unit, 2));
+    const vec3 chain[] = {{0,0,0}, {6,0,0}, {4,0,0}, {2,0,0}};
+    assert(connectivity::is_connected(chain, unit, 4));
+
+    // Independently compute transitive closure for every subset of six sites.
+    const vec3 sites[] = {{0,0,0}, {4,0,0}, {2,0,0}, {2,2,0}, {4,2,0}, {0,0,0}};
+    const double sizes[] = {1, 0.9, 1.1, 1, 1, 0.5};
+    for (unsigned mask = 1; mask < 64; ++mask) {
+        vec3 points[6];
+        double r[6];
+        int n = 0;
+        for (int i = 0; i < 6; ++i) {
+            if (!(mask & (1u << i))) continue;
+            points[n] = sites[i];
+            r[n++] = sizes[i];
+        }
+        bool path[6][6] = {};
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < n; ++j)
+                path[i][j] = (points[i] - points[j]).norm() < 1.01 * (r[i] + r[j]);
+        for (int k = 0; k < n; ++k)
+            for (int i = 0; i < n; ++i)
+                for (int j = 0; j < n; ++j)
+                    path[i][j] |= path[i][k] && path[k][j];
+        assert(connectivity::is_connected(points, r, n) ==
+               std::all_of(path[0], path[0] + n, [](bool reachable) { return reachable; }));
+    }
 }
 
 void formatting_and_input(const std::string& folder)
@@ -210,6 +242,19 @@ void communication()
     std::ostringstream stream;
     MPIsafe_print(stream, text);
     assert(stream.str() == (rank == 0 ? text : ""));
+    const int root = getSize() - 1;
+    const std::string binary("a\0b", 3);
+    text = rank == root ? binary : "longer text";
+    MPIsafe_bcast_string(text, root);
+    assert(text == binary);
+    if (rank == root) text.clear();
+    MPIsafe_bcast_string(text, root);
+    assert(text.empty());
+    assert(MPIsafe_all_true(true));
+    assert(!MPIsafe_all_true(rank != root));
+#ifndef MPI_ENABLE
+    assert(rank == 0 && getSize() == 1);
+#endif
 }
 }
 
@@ -222,7 +267,7 @@ int main(int argc, char** argv)
     vectors_and_matrices();
     rotations();
     check_geometry();
-    connectivity();
+    check_connectivity();
     formatting_and_input(argv[1]);
     communication();
     MPIsafe_print(std::cout, "Utility regression checks passed.\n");

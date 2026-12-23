@@ -12,7 +12,7 @@
 #include "../utilities/Utils.hpp"
 #include "../utilities/formatting.hpp"
 #include "../utilities/MPI_utilities.hpp"
-#include "../utilities/simple_graph.hpp"
+#include "../utilities/connectivity.hpp"
 #include <cstdio>
 #include <ctime>
 #include <iostream>
@@ -144,7 +144,7 @@ bool simulation_runner::run(Ball_group& state, unsigned long long start_step)
     if (state.isAggregation())
     {
         // if (false)
-        if (!isConnected(state.pos,state.R,state.attrs.num_particles))
+        if (!connectivity::is_connected(state.pos,state.R,state.attrs.num_particles))
         {
             state.attrs.isConnectedFails += 1;
             if (state.attrs.isConnectedFails < state.attrs.maxConnectedFails)

@@ -7,9 +7,6 @@
 #include <random>
 #include <sstream>
 #include <stdexcept>
-#ifdef MPI_ENABLE
-#include <mpi.h>
-#endif
 
 namespace random_engine {
 namespace {
@@ -74,10 +71,7 @@ std::string shared_rng_state()
 #ifdef MPI_ENABLE
     auto root = local;
     MPIsafe_bcast_string(root, 0);
-    const int matches = local == root;
-    int all_match = 0;
-    MPI_Allreduce(&matches, &all_match, 1, MPI_INT, MPI_MIN, MPI_COMM_WORLD);
-    if (!all_match)
+    if (!MPIsafe_all_true(local == root))
         throw std::runtime_error("Random engine states differ across MPI ranks");
 #endif
     return local;

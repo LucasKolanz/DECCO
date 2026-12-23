@@ -3,7 +3,7 @@
 #include "ball_group.hpp"
 #include "simulation_runner.hpp"
 #include "simulation_restart.hpp"
-#include "../utilities/simple_graph.hpp"
+#include "../utilities/connectivity.hpp"
 #include <regex>
 #include <ctime>
 #include <stdexcept>
@@ -851,7 +851,7 @@ bool run_stage(Ball_group& s, std::unique_ptr<Writer> writer)
     simulation_runner::run_v2(s, writer.get());
     writer.reset();
     a.mid_sim_restart = false;
-    if (s.isAggregation() && !isConnected(s.pos,s.R,a.num_particles)) {
+    if (s.isAggregation() && !connectivity::is_connected(s.pos,s.R,a.num_particles)) {
         reject_stage(path, a.data_type == 1);
         return false;
     }

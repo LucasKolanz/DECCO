@@ -2,6 +2,7 @@
 #include "../utilities/rotation.hpp"
 #include "../utilities/matrix3.hpp"
 #include "ball_group.hpp"
+#include "../utilities/MPI_utilities.hpp"
 #include <iostream>
 #include "../utilities/random_engine.hpp"
 #include "../data/resume.hpp"
@@ -321,7 +322,7 @@ std::unique_ptr<Writer> resume(Ball_group& s, const std::string& path, bool comp
     restored.attrs.allocated = false;
     Snapshot snap;
     const auto previous = random_engine::serialize_rng_state();
-    int valid = 1;
+    bool valid = true;
     std::string error;
     try {
         Files files(path,completed);
@@ -332,12 +333,10 @@ std::unique_ptr<Writer> resume(Ball_group& s, const std::string& path, bool comp
         transfer(ar, snap, restored);
         random_engine::restore_rng_state(snap.rng);
     } catch (const std::exception& e) {
-        valid = 0;
+        valid = false;
         error = e.what();
     }
-#ifdef MPI_ENABLE
-    MPI_Allreduce(MPI_IN_PLACE, &valid, 1, MPI_INT, MPI_MIN, MPI_COMM_WORLD);
-#endif
+    valid = MPIsafe_all_true(valid);
     std::unique_ptr<Writer> writer;
     try {
         require(valid, error.empty() ? "Another rank rejected the checkpoint" : error);
