@@ -3,22 +3,6 @@
 #include "formatting.hpp"
 #include <iostream>
 
-//THIS ONLY WORKS FOR UNIT VEC QUATERNIONS
-//I think this should be faster than using the 
-//defined quaternion multiplication and returning
-//q*vec*(q^-1), but this should be tested
-vec3 quatRotate(const rotation& q, const vec3& vec)
-{
-    // t = 2 q_vec × vec
-    const vec3 v = q.get_vec();
-    const double s = q.get_scalar();
-    vec3 t = 2.0 * v.cross(vec);
-
-    // return vec + s t + q_vec × t
-    return vec + s * t + v.cross(t);
-}
-
-
 mat3 inverse3x3(const mat3& A)
 {
     double A_det = A[0][0]*(A[1][1]*A[2][2] - A[1][2]*A[2][1]) -

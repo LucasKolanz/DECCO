@@ -2,6 +2,7 @@
 #include "rigid_body_dynamics.hpp"
 #include "ball_group.hpp"
 #include "../utilities/math.hpp"
+#include "../utilities/rotation.hpp"
 #include "../utilities/formatting.hpp"
 #include <algorithm>
 #include <cstdlib>
@@ -106,7 +107,7 @@ void rigid_body_dynamics::group_w_from_monomer(Ball_group& state)
             if (state.group[Ball] == g)
             {
                 // Body-frame stored offset -> world-frame offset
-                vec3 rho = quatRotate(state.rigid.q[g],state.rigid.offset_body[Ball]);
+                vec3 rho = state.rigid.q[g].localToWorld(state.rigid.offset_body[Ball]);
 
                 vec3 rho_expected = state.pos[Ball] - state.rigid.pos[g];
 
@@ -139,7 +140,7 @@ void rigid_body_dynamics::group_accs_from_monomer(Ball_group& state, int step, b
         {
             if (currgroup == state.group[Ball])
             {
-                rho_world = quatRotate(state.rigid.q[currgroup],state.rigid.offset_body[Ball]);
+                rho_world = state.rigid.q[currgroup].localToWorld(state.rigid.offset_body[Ball]);
                 group_force_world += state.acc[Ball]*state.m[Ball];
                 //Make sure to include monomer friction torque (second term)
                 group_torque_world += rho_world.cross(state.acc[Ball]*state.m[Ball]) + state.aacc[Ball]*state.moi[Ball];

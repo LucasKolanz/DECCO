@@ -1,7 +1,7 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "motion_integration.hpp"
 #include "ball_group.hpp"
-#include "../utilities/math.hpp"
+#include "../utilities/rotation.hpp"
 
 void motion_integration::half_step_updates(Ball_group& state)
 {
@@ -33,9 +33,8 @@ void motion_integration::half_step_updates(Ball_group& state)
         for (int Ball = 0; Ball < state.attrs.num_particles; Ball++)
         {
 
-            // vec3 rho = rigid.q[group[Ball]].quatRotate(rigid.offset_body[Ball]);
             // pos[Ball] = rigid.pos[group[Ball]] + rho;
-            vec3 rho = quatRotate(state.rigid.q[state.group[Ball]],state.rigid.offset_body[Ball]);
+            vec3 rho = state.rigid.q[state.group[Ball]].localToWorld(state.rigid.offset_body[Ball]);
 
 
             state.pos[Ball]  = state.rigid.pos[state.group[Ball]] + rho;
@@ -70,7 +69,7 @@ void motion_integration::advance_velocities(Ball_group& state)
         for (int Ball = 0; Ball < state.attrs.num_particles; Ball++)
         {
             // Velocity for next step:
-            vec3 rho = quatRotate(state.rigid.q[state.group[Ball]],state.rigid.offset_body[Ball]);
+            vec3 rho = state.rigid.q[state.group[Ball]].localToWorld(state.rigid.offset_body[Ball]);
             state.vel[Ball] = state.rigid.vel[state.group[Ball]] + state.rigid.w[state.group[Ball]].cross(rho);
             state.w[Ball] = state.rigid.w[state.group[Ball]];
         }

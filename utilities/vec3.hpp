@@ -139,47 +139,4 @@ operator<<(std::ostream& s, const vec3& v)
     return s << v.x << ',' << v.y << ',' << v.z;
 }
 
-class rotation
-{
-public:
-    rotation();
-    rotation(const rotation& q);
-    rotation(const double scalar, const vec3& vector);
-    // rotation(const double angle, const vec3& axis);
-    rotation& operator=(const rotation& q);
-    rotation operator*(const rotation& q) const noexcept;
-    rotation& operator*=(const rotation& q);
-    bool operator==(const rotation& q) const noexcept;
-    bool operator!=(const rotation& q) const noexcept;
-    rotation conj() const noexcept;
-    vec3 rotate_vector(const vec3& v) const;
-    vec3 worldToLocal(const vec3& vecWorld) const noexcept;
-    vec3 localToWorld(const vec3& vecLocal) const noexcept;
-    void exponential_integrate(const vec3 w_body, const double dt);
-    vec3 get_vec() const noexcept;
-    double get_scalar() const noexcept;
-
-
-    // void tostr(char str[]) const;
-    double w;
-    double x;
-    double y;
-    double z;
-private:
-
-    rotation(const double neww, const double newx, const double newy, const double newz);
-    rotation operator/(const double scalar) const;
-    rotation operator/=(const double scalar);
-    rotation normalized() const;
-};
-
-
-
-// Output vec3 to console easily.
-inline std::ostream&
-operator<<(std::ostream& s, const rotation& r)
-{
-    return s << r.w << ',' << r.x << ',' << r.y << ',' << r.z;
-}
-
 #endif

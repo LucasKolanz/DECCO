@@ -3,6 +3,7 @@
 #include "../utilities/json_io.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include "../utilities/math.hpp"
+#include "../utilities/rotation.hpp"
 #include "../utilities/formatting.hpp"
 #include <iostream>
 #include "../utilities/simple_graph.hpp"
@@ -57,6 +58,24 @@ void rotations()
     near(cyclic.localToWorld(v), expected);
     near(cyclic.worldToLocal(expected), v);
     near((cyclic * cyclic.conj()).localToWorld(v), v);
+
+    // The full quaternion product also scales by |q|^2 for non-unit input.
+    const rotation scaled(1, vec3{1, 1, 1});
+    near(scaled.rotate_vector(v), 4.0 * expected);
+
+    // Quarter turns do not commute. Compound assignment applies the new
+    // world-frame rotation on the left, while body-frame integration uses the right.
+    const double h = std::sqrt(0.5);
+    const rotation x_turn(h, vec3{h, 0, 0});
+    const rotation z_turn(h, vec3{0, 0, h});
+    auto combined = z_turn;
+    combined *= x_turn;
+    near(combined.localToWorld(v), {3, -5, 2});
+    near((z_turn * x_turn).localToWorld(v), expected);
+    near(combined.worldToLocal(combined.localToWorld(v)), v);
+    near(combined.conj().localToWorld(v), combined.worldToLocal(v));
+    near(quatRotate(combined, v), combined.localToWorld(v));
+    near(combined.localToWorld(v).norm(), v.norm());
 
     rotation orientation;
     orientation.exponential_integrate({0, 0, 1}, half_pi);
