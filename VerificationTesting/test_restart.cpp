@@ -5,7 +5,9 @@
 #ifdef HDF5_ENABLE
 #include "../data/v2_hdf5.hpp"
 #endif
-#include "../utilities/Utils.hpp"
+#include "../utilities/random_engine.hpp"
+#include "../utilities/random_sampling.hpp"
+#include <iostream>
 #include "../utilities/MPI_utilities.hpp"
 #include <cassert>
 #include <cmath>
@@ -50,7 +52,7 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
     const auto path = base + (h5 ? "data.h5" : "trajectory.csv");
     Ball_group original(2,false), restored;
     configure(original);
-    seed_generators(101);
+    random_engine::seed_generators(101);
     std::unique_ptr<Writer> writer;
     if (!getRank()) {
 #ifdef HDF5_ENABLE
@@ -60,12 +62,12 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
         writer = create_v2_csv(path, 2);
     }
     save(original, 0, writer.get());
-    rand_vec3(1);
+    random_sampling::rand_vec3(1);
     original.attrs.simTimeElapsed = 0.25;
     original.velh[1].y = -3;
     original.wh[1].x = 4;
     save(original, 2, writer.get(), Energy{1,2,3,4,5});
-    const auto expected = random_gaussian();
+    const auto expected = random_engine::random_gaussian();
     if (!getRank()) {
         // A subsequent output reached disk but its checkpoint did not.
         Frame extra{4,0.5,{{0,0,{},{},{}},{1,0,{},{},{}}},std::nullopt};
@@ -79,9 +81,9 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
         std::ofstream(base+"restart.csv.tmp") << "partial";
     }
     MPIsafe_barrier();
-    seed_generators(999);
+    random_engine::seed_generators(999);
     writer = resume(restored, path);
-    assert(random_gaussian() == expected);
+    assert(random_engine::random_gaussian() == expected);
     assert(restored.attrs.start_step == 3 && restored.attrs.simTimeElapsed == 0.25);
     assert(restored.attrs.num_particles_added == 2 && restored.attrs.skip == 2);
     assert(restored.velh[1].y == -3 && restored.wh[1].x == 4);
@@ -117,9 +119,9 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
         std::ofstream(base+"restart.csv", std::ios::app) << "damage";
     }
     MPIsafe_barrier();
-    const auto before = serialize_rng_state();
+    const auto before = random_engine::serialize_rng_state();
     fails([&]{ resume(restored,path); });
-    assert(serialize_rng_state() == before);
+    assert(random_engine::serialize_rng_state() == before);
     assert(restored.attrs.simTimeElapsed == 0.375);
 }
 

@@ -44,6 +44,3 @@ operator<<(std::ostream& s, const rotation& r)
 {
     return s << r.w << ',' << r.x << ',' << r.y << ',' << r.z;
 }
-
-// Compatibility entry point for unit-quaternion rotation.
-vec3 quatRotate(const rotation& q, const vec3& vec);

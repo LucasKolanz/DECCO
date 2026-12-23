@@ -1,5 +1,5 @@
 #include "../Collider/ball_group.hpp"
-#include "../utilities/Utils.hpp"
+#include "../utilities/random_engine.hpp"
 #include <cassert>
 #include <cmath>
 #include <iomanip>
@@ -21,7 +21,7 @@ static void initialize(Ball_group& balls, double monomer_mass)
 
 static double run(simType kind, int policy, double impact, bool single, bool one_argument)
 {
-    seed_generators(1234);
+    random_engine::seed_generators(1234);
     Ball_group projectile(single ? 1 : 2, false);
     Ball_group target(single ? 1 : 3, false);
     initialize(projectile, 2);

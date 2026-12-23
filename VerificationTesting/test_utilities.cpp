@@ -1,5 +1,4 @@
 // Numerical and file-format baselines for the utilities refactor.
-#include "../utilities/Utils.hpp"
 #include "../utilities/geometry.hpp"
 #include "../utilities/json_io.hpp"
 #include "../utilities/MPI_utilities.hpp"
@@ -71,7 +70,6 @@ void rotations()
     // 120 degrees about (1,1,1) cycles the coordinate axes.
     const rotation cyclic(0.5, vec3{0.5, 0.5, 0.5});
     const vec3 expected{5, 2, -3};
-    near(quatRotate(cyclic, v), expected);
     near(cyclic.rotate_vector(v), expected);
     near(cyclic.localToWorld(v), expected);
     near(cyclic.worldToLocal(expected), v);
@@ -92,7 +90,7 @@ void rotations()
     near((z_turn * x_turn).localToWorld(v), expected);
     near(combined.worldToLocal(combined.localToWorld(v)), v);
     near(combined.conj().localToWorld(v), combined.worldToLocal(v));
-    near(quatRotate(combined, v), combined.localToWorld(v));
+    near(combined.rotate_vector(v), combined.localToWorld(v));
     near(combined.localToWorld(v).norm(), v.norm());
 
     rotation orientation;
@@ -134,7 +132,7 @@ void check_geometry()
     const auto displacement = geometry::perpendicular_shift(frame, -3, 4);
     near(displacement.norm(), 5);
     near(displacement.dot(oblique), 0);
-    near(perpendicular_shift(frame, -3, 4), displacement);
+    near(displacement, -3.0 * geometry::to_vec3(frame.y) + 4.0 * geometry::to_vec3(frame.z));
 
     // Translate the line and reverse its direction without changing tangency.
     const vec3 start{1, 2, -3}, center{5, 2, -1};
@@ -189,30 +187,28 @@ void check_connectivity()
 
 void formatting_and_input(const std::string& folder)
 {
-    const vec3 vector{1, 0, -2};
-    assert(formatting::scientific(vector, 6) == vToSci(vector));
-    assert(formatting::scientific(vector) == scientific(vector));
-    assert(formatting::scientific(1.25, 6) == dToSci(1.25));
-    assert(formatting::scientific(1.25) == scientific(1.25));
     assert(formatting::scientific(-0.125, 2) == "-1.25e-01");
     assert(formatting::decimal_prefix(-12.987, 5) == "-12.9");
     assert(formatting::decimal_prefix(1.0, 0).empty());
 
+    // Filename widths count the sign and decimal point as characters.
+    assert(formatting::decimal_prefix(-1.25, 3) == "-1.");
+    assert(formatting::decimal_prefix(0.5, 20) == "0.500000");
     std::ostringstream output;
     auto* previous = std::cerr.rdbuf(output.rdbuf());
     formatting::title_bar("ABC");
-    titleBar(std::string(63, 'x'));
+    formatting::title_bar(std::string(63, 'x'));
     std::cerr.rdbuf(previous);
     const std::string edge(29, '=');
     assert(output.str() == "\n" + edge + " ABC " + edge + "\n\n" +
                            "\n " + std::string(63, 'x') + " \n\n");
 
-    assert(dToSci(1.25) == "1.250000e+00");
-    assert(vToSci({1, 0, -2}) == "1.000000e+00,0.000000e+00,-2.000000e+00");
-    assert(scientific(1.25) == "1.250000000000000e+00");
-    assert(scientific(vec3{1, 0, -2}) ==
+    assert(formatting::scientific(1.25, 6) == "1.250000e+00");
+    assert(formatting::scientific(vec3{1, 0, -2}, 6) == "1.000000e+00,0.000000e+00,-2.000000e+00");
+    assert(formatting::scientific(1.25) == "1.250000000000000e+00");
+    assert(formatting::scientific(vec3{1, 0, -2}) ==
            "1.000000000000000e+00,0.000000000000000e+00,-2.000000000000000e+00");
-    assert(rounder(12.345, 4) == "12.3"); // Character truncation.
+    assert(formatting::decimal_prefix(12.345, 4) == "12.3"); // Character truncation.
     if (getRank() == 0) {
         std::ofstream out(folder + "/input.json");
         out << R"({"dataFormat":"csv","N":8})";

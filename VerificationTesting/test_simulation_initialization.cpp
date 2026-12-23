@@ -1,7 +1,7 @@
 // Shared setup-stage regression fixtures; no files or simulation timesteps.
 #include "../Collider/ball_group.hpp"
 #include "../Collider/simulation_initialization.hpp"
-#include "../utilities/Utils.hpp"
+#include "../utilities/formatting.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -95,8 +95,8 @@ void centered_setup(bool jkr, bool welded)
         near(b.rigid.vel[0],{0,1,0}); near(b.rigid.vel[1],{0,0,0});
         near(b.rigid.acc[0],{0,0,0}); near(b.rigid.acc[1],{0,0,0});
     }
-    const std::string suffix="_k"+scientific(b.attrs.kin)+"_Ha"+scientific(b.attrs.Ha)
-                             +"_dt"+scientific(b.attrs.dt)+"_";
+    const std::string suffix="_k"+formatting::scientific(b.attrs.kin)+"_Ha"+formatting::scientific(b.attrs.Ha)
+                             +"_dt"+formatting::scientific(b.attrs.dt)+"_";
     simulation_initialization::simInit_cond_and_center(b,true);
     assert(b.attrs.output_prefix=="fixture"+suffix);
     near(b.KE,12); near(b.PE,5);

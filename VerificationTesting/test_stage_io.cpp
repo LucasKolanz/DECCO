@@ -4,7 +4,7 @@
 #include "../Collider/simulation_workflow.hpp"
 #include "../Collider/simulation_runner.hpp"
 #include "../data/v2_csv.hpp"
-#include "../utilities/Utils.hpp"
+#include "../utilities/random_engine.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #ifdef HDF5_ENABLE
 #include "../data/v2_hdf5.hpp"
@@ -41,7 +41,7 @@ void continuation(const std::string& folder, bool h5)
     initial.pos[1].x = initial.distances[0] = 5;
     initial.vel[0].x = 0.25;
     initial.group[1] = 1;
-    seed_generators(101);
+    random_engine::seed_generators(101);
     std::unique_ptr<Writer> writer;
     if (!getRank()) {
 #ifdef HDF5_ENABLE
@@ -183,10 +183,10 @@ void v2_comparison_run(const std::string& folder, Format format, Step boundary, 
     state.attrs.v2 = true;
     state.attrs.data_type = format == Format::csv ? 1 : 0;
     state.attrs.output_folder = folder;
-    seed_generators(121);
-    random_gaussian(); // Check restoration after advancing the generator.
+    random_engine::seed_generators(121);
+    random_engine::random_gaussian(); // Check restoration after advancing the generator.
     auto writer = create_trajectory(path,{format,Schema::v2,2});
-    const auto expected_rng = serialize_rng_state();
+    const auto expected_rng = random_engine::serialize_rng_state();
     state.attrs.output_buffer_frames = 4;
     {
         simulation_restart::FrameBuffer buffer(writer.get());
@@ -199,7 +199,7 @@ void v2_comparison_run(const std::string& folder, Format format, Step boundary, 
             simulation_runner::step(state,static_cast<int>(step),save);
             state.attrs.simTimeElapsed += timestep;
             if (save) {
-                if (step > boundary) random_gaussian();
+                if (step > boundary) random_engine::random_gaussian();
                 buffer.record(state,step,diagnostics(state));
                 clear_diagnostics(state);
                 const auto committed = (step / cadence / 4) * 4;
@@ -209,13 +209,13 @@ void v2_comparison_run(const std::string& folder, Format format, Step boundary, 
     }
     writer.reset();
     assert(open_trajectory(path)->read_last_frame().step == boundary);
-    seed_generators(999);
+    random_engine::seed_generators(999);
     Ball_group resumed;
     resumed.attrs = state.attrs;
     resumed.attrs.allocated = false;
     resumed.attrs.output_buffer_frames = 10;
     simulation_workflow::run_v2(resumed,folder);
-    assert(serialize_rng_state() == expected_rng);
+    assert(random_engine::serialize_rng_state() == expected_rng);
 }
 
 // The two-particle fixture represents the last stage of a growth job.
@@ -234,15 +234,15 @@ void restart_equivalence(const std::string& root, Format format, simType mode)
     a.output_buffer_frames = 1;
     a.output_folder = full;
     a.data_type = format == Format::csv ? 1 : 0;
-    seed_generators(121);
-    random_gaussian();
+    random_engine::seed_generators(121);
+    random_engine::random_gaussian();
     const bool accepted = simulation_io::run_stage(reference, nullptr);
     assert(accepted);
-    const auto expected_rng = serialize_rng_state();
-    const auto next_draw = random_gaussian();
+    const auto expected_rng = random_engine::serialize_rng_state();
+    const auto next_draw = random_engine::random_gaussian();
     v2_comparison_run(split, format, split_step, mode);
-    assert(serialize_rng_state() == expected_rng);
-    assert(random_gaussian() == next_draw);
+    assert(random_engine::serialize_rng_state() == expected_rng);
+    assert(random_engine::random_gaussian() == next_draw);
 
     const auto name = trajectory_name({format, Schema::v2, 2}, mode == relax);
     for (const auto& folder : {full, split}) {
@@ -274,14 +274,14 @@ void restart_equivalence(const std::string& root, Format format, simType mode)
     finished.attrs.output_folder = split;
     finished.attrs.v2 = true;
     finished.attrs.data_type = a.data_type;
-    const auto before = serialize_rng_state();
+    const auto before = random_engine::serialize_rng_state();
     simulation_workflow::run_v2(finished, split);
-    assert(serialize_rng_state() == before);
+    assert(random_engine::serialize_rng_state() == before);
     assert(open_trajectory(split + name)->frame_count() == final_step / cadence + 2);
 
     // Validate the final restart itself, including the state used by the next force step.
     simulation_io::resume_stage(finished, split + name, true);
-    assert(serialize_rng_state() == expected_rng);
+    assert(random_engine::serialize_rng_state() == expected_rng);
     equivalent(finished.attrs.simTimeElapsed, final_step * timestep);
     equivalent(finished.distances[0], reference.distances[0]);
     for (int i = 0; i < 2; ++i) {
@@ -309,7 +309,7 @@ void fresh_cadence(const std::string& root, Format format, bool debug, Step step
     a.debug = debug;
     a.steps = steps;
     a.skip = 3;
-    seed_generators(101);
+    random_engine::seed_generators(101);
     auto writer = create_trajectory(path,layout);
     simulation_runner::run_v2(state,writer.get());
     writer.reset();

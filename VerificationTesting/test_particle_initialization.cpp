@@ -1,7 +1,8 @@
 // Analytic initialization fixtures. No simulation timesteps are executed.
 #include "../Collider/ball_group.hpp"
 #include "../Collider/particle_initialization.hpp"
-#include "../utilities/Utils.hpp"
+#include "../utilities/random_engine.hpp"
+#include "../utilities/random_sampling.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -31,12 +32,12 @@ static void generation(bool jkr, int n)
     configure(b,jkr);
     // Even one/two-particle seeds consume n initial random positions before
     // their special placements overwrite them. Preserve that RNG ordering.
-    seed_generators(101);
-    for (int i=0; i<n; ++i) rand_vec3(b.attrs.spaceRange);
-    const vec3 expected_next=rand_vec3(1);
-    seed_generators(101);
+    random_engine::seed_generators(101);
+    for (int i=0; i<n; ++i) random_sampling::rand_vec3(b.attrs.spaceRange);
+    const vec3 expected_next=random_sampling::rand_vec3(1);
+    random_engine::seed_generators(101);
     b.generate_ball_field(n);
-    near(rand_vec3(1),expected_next);
+    near(random_sampling::rand_vec3(1),expected_next);
     assert(b.attrs.num_particles==n);
     for (int i=0; i<n; ++i) {
         near(b.R[i],1e-5);
@@ -82,25 +83,25 @@ int main()
     Ball_group b(3,false);
     configure(b,false);
     // Constant radii do not consume random draws.
-    seed_generators(21); const vec3 expected_next=rand_vec3(1);
-    seed_generators(21); b.setRadii(); near(rand_vec3(1),expected_next);
+    random_engine::seed_generators(21); const vec3 expected_next=random_sampling::rand_vec3(1);
+    random_engine::seed_generators(21); b.setRadii(); near(random_sampling::rand_vec3(1),expected_next);
     for (int i=0; i<3; ++i) near(b.R[i],1e-5);
     // Exercise seeded lognormal radius assignment at a well-scaled test radius.
     b.attrs.radiiDistribution=logNorm; b.attrs.scaleBalls=1; b.attrs.lnSigma=0.2;
-    seed_generators(21); b.setRadii();
+    random_engine::seed_generators(21); b.setRadii();
     const std::vector<double> radii(b.R,b.R+3);
-    seed_generators(21); particle_initialization::setRadii(b);
+    random_engine::seed_generators(21); particle_initialization::setRadii(b);
     for (int i=0; i<3; ++i) { assert(b.R[i]>0); near(b.R[i],radii[i]); }
     b.attrs.radiiDistribution=constant; b.attrs.scaleBalls=1e-5;
     b.setRadii(); b.setMass(); b.getMass();
     b.pos[0]={0,0,0}; b.pos[1]={0,0,0}; b.pos[2]={0.005,0,0};
-    seed_generators(101); b.placeBalls(3);
+    random_engine::seed_generators(101); b.placeBalls(3);
     for (int i=0; i<3; ++i)
         for (int j=i+1; j<3; ++j)
             assert((b.pos[i]-b.pos[j]).norm()>=b.R[i]+b.R[j]);
     const std::vector<vec3> positions(b.pos,b.pos+3);
-    seed_generators(21); b.placeBalls(3); // Already separated: no moves or RNG draws.
-    near(rand_vec3(1),expected_next);
+    random_engine::seed_generators(21); b.placeBalls(3); // Already separated: no moves or RNG draws.
+    near(random_sampling::rand_vec3(1),expected_next);
     for (int i=0; i<3; ++i) near(b.pos[i],positions[i]);
     b.freeMemory();
     std::cout << "Particle initialization checks passed.\n";

@@ -93,7 +93,7 @@ endif
 
 # Source files
 SOURCES = Collider.cpp 
-HPP += ../data/DECCOData.hpp  ball_group.hpp ../utilities/Utils.hpp ../utilities/MPI_utilities.hpp
+HPP += ../data/DECCOData.hpp  ball_group.hpp $(wildcard ../utilities/*.hpp)
 
 # Object files for both regular and MOC-generated sources
 OBJECTS = $(SOURCES:.cpp=.o) 

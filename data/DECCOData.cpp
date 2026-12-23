@@ -12,7 +12,6 @@
 #include "DECCOData.hpp"
 #include "legacy_particle.hpp"
 #include "../utilities/vec3.hpp"
-#include "../utilities/Utils.hpp"
 #include "../utilities/MPI_utilities.hpp"
 
 std::string getDataStringFromIndex(const int data_index)

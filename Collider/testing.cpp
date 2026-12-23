@@ -15,7 +15,6 @@
 
 #include "ball_group.hpp"
 #include "../timing/timing.hpp"
-#include "../utilities/Utils.hpp"
 
 #ifdef MPI_ENABLE
     #include <mpi.h>

@@ -2,7 +2,6 @@
 #include "simulation_initialization.hpp"
 #include "ball_group.hpp"
 #include "simulation_io.hpp"
-#include "../utilities/Utils.hpp"
 #include "../utilities/formatting.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include <iostream>

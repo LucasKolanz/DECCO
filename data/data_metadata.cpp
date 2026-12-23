@@ -11,7 +11,6 @@
 
 #include "DECCOData.hpp"
 #include "../utilities/vec3.hpp"
-#include "../utilities/Utils.hpp"
 #include "../utilities/MPI_utilities.hpp"
 
 std::string CSVHandler::genSimDataMetaData(int num_particles)

@@ -1,46 +1,47 @@
-# Utilities audit before extraction (step 20)
+# Utility modules after Step 30
 
-Run `bash VerificationTesting/unit_tests.sh utilities` from the repository root.
-The default suite also includes these tests. The Collider selection retains
-the existing RNG test. Make runs that target once when both groups are selected.
+Include each module directly. The Collider build and utility tests share
+`UTILITY_SOURCES` in `Collider/makefile`. Run
+`bash VerificationTesting/unit_tests.sh utilities` from the repository root
+for the header, utility and random engine checks.
 
-## Candidate unused functions
+| Header | Responsibility |
+| --- | --- |
+| `vec3.hpp` | Vector storage and operations |
+| `rotation.hpp` | Quaternion integration and frame transformations |
+| `matrix3.hpp` | Row-based `mat3`, determinant, inverse and matrix-vector multiplication |
+| `geometry.hpp` | Vector conversions, collision coordinates, offsets and line-sphere intersection |
+| `formatting.hpp` | Scientific notation, filename prefixes and terminal headings |
+| `json_io.hpp` | Reading input.json and assigning optional attributes |
+| `random_engine.hpp` | Seeding, basic draws, state serialization and rank agreement |
+| `random_sampling.hpp` | Random directions, positions, speeds and lognormal draws |
+| `connectivity.hpp` | Particle connectivity shared by Collider and data discovery |
+| `MPI_utilities.hpp` | Communication, rank-aware output and serial fallbacks |
 
-The audit covered C++ and CUDA source and headers in the active tree before
-adding these tests. It excluded external dependencies and the two archive
-trees. A source search cannot rule out out-of-tree consumers. Check callers
-again before deleting public declarations in step 30.
+## Migration from Utils.hpp
 
-| Symbol | Defined in | Findings |
-| --- | --- | --- |
-| `checked_copy` | Utils.hpp | No active caller found. A commented version also exists. |
-| `extractNumberFromString` | Utils.cpp | No active caller found. It parses a trailing decimal suffix. |
-| `print_m33` | Utils.cpp | No active caller found. Diagnostic matrix printing. |
-| `vec_string` | Utils.cpp | No active caller found. Formats a linalg vector. |
-| `input` | Utils.cpp | No active caller found. Other matches declare local input streams or readers. |
-| `rotation::rotate_vector` | vec3.cpp | No production caller found. The new test checks it alongside quatRotate and localToWorld for unit quaternions. |
+The Step 30 audit found no active callers of `checked_copy`,
+`extractNumberFromString`, `print_m33`, `vec_string` or the yes/no prompt
+`input`. These were removed with the umbrella header and source file.
+The audit excluded archived code and external dependencies. Out-of-tree
+callers must update their includes and qualify the functions they use.
 
-## Helpers with internal callers
+- Replace `dToSci(v)` and `vToSci(v)` with `formatting::scientific(v, 6)`.
+  The default precision for `formatting::scientific(v)` is 15.
+- Replace `rounder` with `formatting::decimal_prefix` and `titleBar` with
+  `formatting::title_bar`.
+- Qualify random and geometry calls with the namespace matching their header.
+- Replace `quatRotate(q, v)` with `q.localToWorld(v)` for unit quaternions.
+  The full product in `q.rotate_vector(v)` also scales by the squared norm
+  of a non-unit quaternion.
 
-- `get_rand_projectile_folder` uses `get_folders_in_directory` and `isAllDigits`. Move these together when relocating projectile selection.
-- `perpendicular_shift` uses `to_vec3`. Geometry also needs `to_double3` for the current collision setup.
-- `max_bolt_dist` uses `mbdpdf` and `lognorm_dist` uses `lndpdf`. Consider internal linkage after extraction.
-- `isConnected` uses `makeGraph`, which uses `addEdge`. Keep connectivity available to both Collider and data discovery.
+## Numerical conventions retained
 
-## Behaviors to review separately
-
-The tests capture current conventions, including precision, coordinate orientation,
-infinite-line intersection and the 1% connectivity margin. The sampler reference
-uses a separate seeded engine and normalized density ratios. Normal variates
-depend on the standard library. Compare on the same toolchain.
-
-Before changing numerical behavior, decide how to handle parallel or zero
-basis vectors, negative matrix determinants, nonzero inner sampling radii,
-and projectile templates with no matching directories. Check quaternion
-composition order before merging implementations. The current compound
-multiplication operator left-multiplies, while body-frame exponential
-integration right-multiplies.
-
-For step 21, fix the circular includes between vec3.hpp and MPI_utilities.hpp
-and make math.hpp provide its own type dependencies. Keep the third-party
-linalg.hpp implementation intact.
+- Geometry uses infinite lines. The local basis requires a nonzero direction
+  off the global z-axis.
+- Matrix inversion exits for determinants at or below 1e-100.
+- Quaternion compound assignment left-multiplies. Body-frame integration
+  right-multiplies.
+- The lower bound in `random_sampling::rand_vec3` is in cubed-radius units.
+  Use the same standard library when comparing seeded normal draws.
+- Particle contact requires distance strictly below 1.01 times the sum of radii.

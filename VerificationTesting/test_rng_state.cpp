@@ -13,7 +13,6 @@
 #ifdef MPI_ENABLE
 #include <mpi.h>
 #endif
-#include "../utilities/Utils.hpp"
 #include "../utilities/MPI_utilities.hpp"
 
 namespace {
@@ -21,31 +20,31 @@ std::vector<double> mixed_draws()
 {
     std::vector<double> values;
     for (int i = 0; i < 64; ++i) {
-        const double u = rand_between(-2.0, 3.0);
-        const int j = rand_int_between(-4, 8);
+        const double u = random_engine::rand_between(-2.0, 3.0);
+        const int j = random_engine::rand_int_between(-4, 8);
         assert(u >= -2.0 && u <= 3.0);
         assert(j >= -4 && j <= 8);
         values.push_back(u);
         values.push_back(j);
-        values.push_back(random_gaussian(2.0, 0.5));
-        const auto position = rand_vec3(2.0);
+        values.push_back(random_engine::random_gaussian(2.0, 0.5));
+        const auto position = random_sampling::rand_vec3(2.0);
         values.push_back(position.x);
         values.push_back(position.y);
         values.push_back(position.z);
-        values.push_back(lognorm_dist(1.0, 0.2));
-        values.push_back(max_bolt_dist(1.0));
+        values.push_back(random_sampling::lognorm_dist(1.0, 0.2));
+        values.push_back(random_sampling::max_bolt_dist(1.0));
     }
     return values;
 }
 
 void reject(const std::string& bad)
 {
-    const auto before = serialize_rng_state();
+    const auto before = random_engine::serialize_rng_state();
     try {
-        restore_rng_state(bad);
+        random_engine::restore_rng_state(bad);
         assert(false && "Accepted invalid RNG state");
     } catch (const std::invalid_argument&) {
-        assert(serialize_rng_state() == before);
+        assert(random_engine::serialize_rng_state() == before);
     }
 }
 
@@ -55,7 +54,7 @@ void reject(const std::string& bad)
 void sampling_baseline()
 {
     constexpr unsigned seed = 101;
-    seed_generators(seed);
+    random_engine::seed_generators(seed);
     std::mt19937_64 engine(seed);
     auto uniform = [&] { return std::generate_canonical<double, 53>(engine); };
     auto normal = [&] { return std::normal_distribution<double>{}(engine); };
@@ -68,7 +67,7 @@ void sampling_baseline()
         const double y = normal();
         const double z = normal();
         const double length = std::sqrt(x*x + y*y + z*z);
-        const auto position = rand_vec3(2);
+        const auto position = random_sampling::rand_vec3(2);
         assert(std::abs(position.x - radius*x/length) < 1e-13);
         assert(std::abs(position.y - radius*y/length) < 1e-13);
         assert(std::abs(position.z - radius*z/length) < 1e-13);
@@ -78,7 +77,7 @@ void sampling_baseline()
         do {
             speed = 20 * speed_scale * uniform();
         } while (uniform() > 0.5 * speed*speed * std::exp(1 - 0.5*speed*speed));
-        assert(std::abs(max_bolt_dist(1.0) - speed) < 1e-13);
+        assert(std::abs(random_sampling::max_bolt_dist(1.0) - speed) < 1e-13);
 
         // Lognormal density relative to its mode at radius 1.
         double size, scaled_log;
@@ -86,8 +85,8 @@ void sampling_baseline()
             size = 20 * sigma * uniform();
             scaled_log = std::log(size) / sigma;
         } while (uniform() > std::exp(-0.5 * scaled_log * scaled_log));
-        assert(std::abs(lognorm_dist(1.0, sigma) - size) < 1e-13);
-        assert(rand_between(0, 1) == uniform());
+        assert(std::abs(random_sampling::lognorm_dist(1.0, sigma) - size) < 1e-13);
+        assert(random_engine::rand_between(0, 1) == uniform());
     }
 }
 
@@ -123,19 +122,19 @@ void engine_compatibility()
         assert(random_engine::rand_int_between(-4, 8) == integer);
         const double normal = std::normal_distribution<double>(2, 0.5)(reference);
         assert(random_engine::random_gaussian(2, 0.5) == normal);
-        assert(serialize_rng_state() == v1_checkpoint(reference));
+        assert(random_engine::serialize_rng_state() == v1_checkpoint(reference));
     }
 }
 
 void sampling_restart()
 {
-    seed_generators(731);
-    const auto saved = shared_rng_state();
+    random_engine::seed_generators(731);
+    const auto saved = random_engine::shared_rng_state();
     const auto direction = random_sampling::rand_unit_vec3();
     const auto position = random_sampling::rand_vec3(3.0, 0.125);
     const double speed = random_sampling::max_bolt_dist(2.5);
     const double size = random_sampling::lognorm_dist(2.0, 0.75);
-    const auto end = shared_rng_state();
+    const auto end = random_engine::shared_rng_state();
 
     // Independently consume the same draws, including rejected candidates.
     std::mt19937_64 reference(731);
@@ -168,15 +167,15 @@ void sampling_restart()
     assert(std::abs(size - r) < 1e-13);
     assert(end == v1_checkpoint(reference));
 
-    // Replay through the compatibility names and check the exact engine position.
-    restore_rng_state(saved);
-    const auto d = rand_unit_vec3();
-    const auto p = rand_vec3(3.0, 0.125);
+    // Replay the same draws and check the exact engine position.
+    random_engine::restore_rng_state(saved);
+    const auto d = random_sampling::rand_unit_vec3();
+    const auto p = random_sampling::rand_vec3(3.0, 0.125);
     assert(d.x == direction.x && d.y == direction.y && d.z == direction.z);
     assert(p.x == position.x && p.y == position.y && p.z == position.z);
-    assert(max_bolt_dist(2.5) == speed);
-    assert(lognorm_dist(2.0, 0.75) == size);
-    assert(shared_rng_state() == end);
+    assert(random_sampling::max_bolt_dist(2.5) == speed);
+    assert(random_sampling::lognorm_dist(2.0, 0.75) == size);
+    assert(random_engine::shared_rng_state() == end);
 }
 
 void check()
@@ -184,27 +183,27 @@ void check()
     engine_compatibility();
     sampling_baseline();
     sampling_restart();
-    seed_generators(101);
-    const auto initial = shared_rng_state();
-    const auto uniform = rand_between(0, 1);
-    assert(serialize_rng_state() != initial);
-    seed_generators(101);
-    assert(serialize_rng_state() == initial);
-    assert(rand_between(0, 1) == uniform);
-    random_gaussian();
-    rand_int_between(0, 100);
-    const auto saved = shared_rng_state();
-    assert(saved == serialize_rng_state());
+    random_engine::seed_generators(101);
+    const auto initial = random_engine::shared_rng_state();
+    const auto uniform = random_engine::rand_between(0, 1);
+    assert(random_engine::serialize_rng_state() != initial);
+    random_engine::seed_generators(101);
+    assert(random_engine::serialize_rng_state() == initial);
+    assert(random_engine::rand_between(0, 1) == uniform);
+    random_engine::random_gaussian();
+    random_engine::rand_int_between(0, 100);
+    const auto saved = random_engine::shared_rng_state();
+    assert(saved == random_engine::serialize_rng_state());
     assert(saved.find_first_of(",\r\n") == std::string::npos);
     const auto expected = mixed_draws();
-    const auto final_state = shared_rng_state();
+    const auto final_state = random_engine::shared_rng_state();
 
-    seed_generators(42);
-    restore_rng_state(saved);
-    assert(serialize_rng_state() == saved);
+    random_engine::seed_generators(42);
+    random_engine::restore_rng_state(saved);
+    assert(random_engine::serialize_rng_state() == saved);
     const auto actual = mixed_draws();
     assert(actual == expected);
-    assert(shared_rng_state() == final_state);
+    assert(random_engine::shared_rng_state() == final_state);
 
     reject("");
     reject("unknown " + saved);
@@ -216,13 +215,13 @@ void check()
 
 #ifdef MPI_ENABLE
     if (getSize() > 1) {
-        seed_generators(100 + getRank());
+        random_engine::seed_generators(100 + getRank());
         try {
-            shared_rng_state();
+            random_engine::shared_rng_state();
             assert(false && "Accepted distinct rank states");
         } catch (const std::runtime_error&) {}
-        restore_rng_state(saved);
-        assert(shared_rng_state() == saved);
+        random_engine::restore_rng_state(saved);
+        assert(random_engine::shared_rng_state() == saved);
     }
 #endif
 }

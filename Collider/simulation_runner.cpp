@@ -9,7 +9,6 @@
 #include <limits>
 #include <stdexcept>
 #include "contact_forces.hpp"
-#include "../utilities/Utils.hpp"
 #include "../utilities/formatting.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include "../utilities/connectivity.hpp"

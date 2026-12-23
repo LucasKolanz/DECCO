@@ -126,8 +126,3 @@ vec3 rotation::worldToLocal(const vec3& vecWorld) const noexcept
 {
     return conj().localToWorld(vecWorld);
 }
-
-vec3 quatRotate(const rotation& q, const vec3& vec)
-{
-    return q.localToWorld(vec);
-}
