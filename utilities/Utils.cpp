@@ -1,5 +1,4 @@
 #include "Utils.hpp"
-#include "random_engine.hpp"
 #include "linalg.hpp"
 #include "vec3.hpp"
 
@@ -161,85 +160,4 @@ input(const std::string& question)
     } else {
         return false;
     }
-}
-
-// Returns a random unit vector.
-//IMPORTANT: calling random_gaussian() in the call to vec3()
-//      ex: vec3 rand_dir = vec3(random_gaussian(), random_gaussian(), random_gaussian());
-//  will potentially give different results on different systems because the states of these 
-//  random calls are tied together, but the order in which the calls to random_gaussian 
-//  happen are not necessarily going to be the same each time.
-vec3
-rand_unit_vec3()
-{
-    //random_gaussian is MPIsafe so no need to send stuff here
-    double x = random_gaussian();
-    double y = random_gaussian();
-    double z = random_gaussian();
-    return vec3(x, y, z).normalized();
-}
-
-// // Returns a vector within the desired radius, and optionally outside an inner radius (shell).
-//MPIsafe
-vec3
-rand_vec3(double outer_radius, double inner_radius)
-{
-    //rand_between and rand_unit_vec3 are MPIsafe
-    double r3 = outer_radius * outer_radius * outer_radius;
-    double r = cbrt(rand_between(inner_radius, r3));
-    return rand_unit_vec3() * r;
-}
-
-// @brief - returns maxwell boltzmann probability density function value
-//          @param x where @param a = sqrt(K*T/m) where K is boltzmanns constant
-//          T is tempurature and m is mass.
-double mbdpdf(double a, double x)
-{
-    return std::sqrt(2/M_PI)*(std::pow(x,2)/std::pow(a,3))*std::exp(-(std::pow(x,2))/(2*std::pow(a,2)));
-}
-
-// @brief - returns a velocity from the maxwell boltzmann distribution given 
-//          @param a, which is the same as @param a from mbdpdf()
-double max_bolt_dist(double a)
-{
-    double v0,Fv0,sigma,test;
-    double maxVal;
-    
-    sigma = a*std::sqrt((3*M_PI-8)/M_PI);
-    maxVal = mbdpdf(a,a*M_SQRT2);
-
-    do
-    {
-        Fv0 = rand_between(0,20*M_SQRT2*a*sigma);
-        v0 = Fv0/(a*M_SQRT2);
-        test = rand_between(0,maxVal);
-    }while(test > mbdpdf(a,v0));
-    
-    return v0;
-}
-
-double lndpdf(double a,double sigma,double a_max)
-{
-    //M_2_SQRTPI is 2/sqrt(pi)
-    return M_2_SQRTPI/(a*sigma*2*M_SQRT2)*
-            std::exp(-std::pow(log(a/a_max)-std::pow(sigma,2),2)/(2*std::pow(sigma,2)));
-}
-
-//a_max is the value with the max probability (the mode)
-//sigma is the standard deviation
-//MPIsafe
-double lognorm_dist(double a_max,double sigma)
-{
-    double Fa0,a0,test,maxVal;
-
-    maxVal = lndpdf(a_max,sigma,a_max);
-
-    do
-    {
-        Fa0 = rand_between(0,20*a_max*sigma);
-        a0 = Fa0/(a_max);
-        test = rand_between(0,maxVal);
-    }while(test > lndpdf(a0,sigma,a_max));
-    
-    return a0;
 }

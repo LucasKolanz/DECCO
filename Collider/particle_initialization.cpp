@@ -1,7 +1,7 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "particle_initialization.hpp"
 #include "ball_group.hpp"
-#include "../utilities/Utils.hpp"
+#include "../utilities/random_sampling.hpp"
 #include "../utilities/formatting.hpp"
 #include <cmath>
 #include <iostream>
@@ -50,7 +50,7 @@ void particle_initialization::sphereInit(Ball_group& state)
         // m[Ball] = attrs.density * 4. / 3. * 3.14159 * std::pow(R[Ball], 3);
         state.moi[Ball] = .4 * state.m[Ball] * state.R[Ball] * state.R[Ball];
         state.w[Ball] = {0, 0, 0};
-        state.pos[Ball] = rand_vec3(state.attrs.spaceRange);
+        state.pos[Ball] = random_sampling::rand_vec3(state.attrs.spaceRange);
     }
 
     state.attrs.m_total = state.getMass();
@@ -68,7 +68,7 @@ void particle_initialization::setRadii(Ball_group& state)
         }
         else
         {
-            state.R[i] = lognorm_dist(state.attrs.scaleBalls*std::exp(-5.0*std::pow(state.attrs.lnSigma,2)/2.0),state.attrs.lnSigma);
+            state.R[i] = random_sampling::lognorm_dist(state.attrs.scaleBalls*std::exp(-5.0*std::pow(state.attrs.lnSigma,2)/2.0),state.attrs.lnSigma);
         }
     }
 
@@ -136,7 +136,7 @@ void particle_initialization::placeBalls(Ball_group& state, const int nBalls)
                     if (overlap < 0) {
                         collisionDetected += 1;
                         // Move the other ball:
-                        state.pos[B] = rand_vec3(state.attrs.spaceRange);
+                        state.pos[B] = random_sampling::rand_vec3(state.attrs.spaceRange);
                     }
                 }
             }
@@ -162,7 +162,7 @@ void particle_initialization::placeBalls(Ball_group& state, const int nBalls)
                 state.attrs.spaceRange += state.attrs.spaceRangeIncrement;
                 failed = 0;
                 for (int Ball = 0; Ball < nBalls; Ball++) {
-                    state.pos[Ball] = rand_vec3(
+                    state.pos[Ball] = random_sampling::rand_vec3(
                         state.attrs.spaceRange);  // Each time we fail and increase range, redistribute all balls randomly
                                       // so we don't end up with big balls near mid and small balls outside.
                 }

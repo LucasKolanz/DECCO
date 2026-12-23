@@ -3,6 +3,7 @@
 #include "potential_energy.hpp"
 #include "ball_group.hpp"
 #include "../utilities/Utils.hpp"
+#include "../utilities/random_sampling.hpp"
 #include "../utilities/random_engine.hpp"
 #include "../utilities/formatting.hpp"
 #include <cmath>
@@ -72,7 +73,7 @@ double collision_setup::calc_eta_velocity(Ball_group_attributes& attrs, double e
 double collision_setup::calc_max_bolt_velocity(double temp, double mass)
 {
     double a = std::sqrt(Kb*temp/mass);
-    return max_bolt_dist(a);
+    return random_sampling::max_bolt_dist(a);
 }
 
 void collision_setup::pos_and_vel_for_collision(const Ball_group_attributes& attrs, Ball_group& projectile, Ball_group& target)
@@ -100,7 +101,7 @@ void collision_setup::pos_and_vel_for_collision(const Ball_group_attributes& att
     vec3 projectile_direction;
     if (attrs.typeSim == BCCA || attrs.typeSim == BPCA || attrs.typeSim == BAPA)
     {
-        projectile_direction = rand_unit_vec3();
+        projectile_direction = random_sampling::rand_unit_vec3();
         // projectile_direction = vec3(-1,0,0);
     }
     else

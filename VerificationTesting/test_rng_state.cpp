@@ -5,6 +5,7 @@
 #include <sstream>
 #include <cstdint>
 #include "../utilities/random_engine.hpp"
+#include "../utilities/random_sampling.hpp"
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -126,10 +127,63 @@ void engine_compatibility()
     }
 }
 
+void sampling_restart()
+{
+    seed_generators(731);
+    const auto saved = shared_rng_state();
+    const auto direction = random_sampling::rand_unit_vec3();
+    const auto position = random_sampling::rand_vec3(3.0, 0.125);
+    const double speed = random_sampling::max_bolt_dist(2.5);
+    const double size = random_sampling::lognorm_dist(2.0, 0.75);
+    const auto end = shared_rng_state();
+
+    // Independently consume the same draws, including rejected candidates.
+    std::mt19937_64 reference(731);
+    auto uniform = [&] { return std::generate_canonical<double, 53>(reference); };
+    auto check_vector = [&](const vec3& actual, double radius) {
+        const double x = std::normal_distribution<double>{}(reference);
+        const double y = std::normal_distribution<double>{}(reference);
+        const double z = std::normal_distribution<double>{}(reference);
+        const double length = std::sqrt(x*x + y*y + z*z);
+        assert(std::abs(actual.x - radius*x/length) < 1e-13);
+        assert(std::abs(actual.y - radius*y/length) < 1e-13);
+        assert(std::abs(actual.z - radius*z/length) < 1e-13);
+    };
+    check_vector(direction, 1);
+    check_vector(position, std::cbrt(0.125 + uniform() * (27 - 0.125)));
+    const double pi = std::acos(-1.0);
+    double v, ratio;
+    do {
+        v = 20 * 2.5 * std::sqrt((3*pi - 8)/pi) * uniform();
+        const double scaled = v*v / (2 * 2.5 * 2.5);
+        ratio = scaled * std::exp(1 - scaled);
+    } while (uniform() > ratio);
+    assert(std::abs(speed - v) < 1e-12);
+    double r;
+    do {
+        r = 20 * 0.75 * uniform();
+        const double scaled = std::log(r / 2.0) / 0.75;
+        ratio = std::exp(-0.5 * scaled * scaled);
+    } while (uniform() > ratio);
+    assert(std::abs(size - r) < 1e-13);
+    assert(end == v1_checkpoint(reference));
+
+    // Replay through the compatibility names and check the exact engine position.
+    restore_rng_state(saved);
+    const auto d = rand_unit_vec3();
+    const auto p = rand_vec3(3.0, 0.125);
+    assert(d.x == direction.x && d.y == direction.y && d.z == direction.z);
+    assert(p.x == position.x && p.y == position.y && p.z == position.z);
+    assert(max_bolt_dist(2.5) == speed);
+    assert(lognorm_dist(2.0, 0.75) == size);
+    assert(shared_rng_state() == end);
+}
+
 void check()
 {
     engine_compatibility();
     sampling_baseline();
+    sampling_restart();
     seed_generators(101);
     const auto initial = shared_rng_state();
     const auto uniform = rand_between(0, 1);

@@ -7,6 +7,7 @@
 #include "vec3.hpp"
 #include "formatting.hpp"
 #include "random_engine.hpp"
+#include "random_sampling.hpp"
 #include <cassert>
 #include <cstddef>
 #include <cstdlib>
@@ -85,6 +86,10 @@ using random_engine::shared_rng_state;
 using random_engine::random_gaussian;
 using random_engine::rand_between;
 using random_engine::rand_int_between;
+using random_sampling::rand_unit_vec3;
+using random_sampling::rand_vec3;
+using random_sampling::max_bolt_dist;
+using random_sampling::lognorm_dist;
 
 int extractNumberFromString(const std::string& s);
 // Convert from vec3 to linalg::aliases::double3
@@ -108,18 +113,5 @@ inline void titleBar(std::string title) { formatting::title_bar(title); }
 
 // Ask a yes or no question:
 bool input(const std::string& question);
-// Returns a random unit vector.
-vec3 rand_unit_vec3();
-// // Returns a vector within the desired radius, and optionally outside an inner radius (shell).
-vec3 rand_vec3(double outer_radius, double inner_radius = 0);
-// @brief - returns maxwell boltzmann probability density function value
-//          @param x where @param a = sqrt(K*T/m) where K is boltzmanns constant
-//          T is tempurature and m is mass.
-double mbdpdf(double a, double x);
-// @brief - returns a velocity from the maxwell boltzmann distribution given 
-//          @param a, which is the same as @param a from mbdpdf()
-double max_bolt_dist(double a);
-double lndpdf(double a,double sigma,double a_max);
-double lognorm_dist(double a_max,double sigma);
 
 #endif

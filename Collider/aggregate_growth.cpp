@@ -1,6 +1,7 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "aggregate_growth.hpp"
-#include "../utilities/Utils.hpp"
+#include <iostream>
+#include "../utilities/random_sampling.hpp"
 #include "../utilities/random_engine.hpp"
 #include <cctype>
 #include <stdexcept>
@@ -213,7 +214,7 @@ Ball_group aggregate_growth::make_bapa_projectile(Ball_group& target)
         //for loop so we don't accidently get infinite loop
         for (int i = 0; i < 10000; ++i)
         {
-            dist_size = lognorm_dist(2.0,0.75);
+            dist_size = random_sampling::lognorm_dist(2.0,0.75);
             if (!std::isfinite(dist_size)) continue;
             if (dist_size < min_bound || dist_size > max_bound) continue;
 
