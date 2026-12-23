@@ -1,6 +1,6 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "rigid_body_state.hpp"
-#include "../utilities/math.hpp"
+#include "../utilities/matrix3.hpp"
 
 void RigidBodyState::resize(std::size_t num_groups, std::size_t num_particles)
 {
@@ -67,7 +67,7 @@ vec3 RigidBodyState::angular_momentum(std::size_t g) const
 {
     vec3 omega_body = q[g].worldToLocal(w[g]);
 
-    vec3 L_body = matTimesVec(moi_body[g], omega_body);
+    vec3 L_body = matrix3::multiply(moi_body[g], omega_body);
 
     return q[g].localToWorld(L_body);
 }

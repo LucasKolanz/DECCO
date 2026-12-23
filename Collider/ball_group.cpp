@@ -28,7 +28,7 @@
 #include "simulation_initialization.hpp"
 #include "simulation_runner.hpp"
 #include "simulation_io.hpp"
-#include "../utilities/math.hpp"
+#include "../utilities/matrix3.hpp"
 #include "../utilities/vec3.hpp"
 #include "../utilities/Utils.hpp"
 #include "../utilities/formatting.hpp"

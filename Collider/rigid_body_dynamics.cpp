@@ -1,7 +1,7 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "rigid_body_dynamics.hpp"
 #include "ball_group.hpp"
-#include "../utilities/math.hpp"
+#include "../utilities/matrix3.hpp"
 #include "../utilities/rotation.hpp"
 #include "../utilities/formatting.hpp"
 #include <algorithm>
@@ -45,7 +45,7 @@ void rigid_body_dynamics::init_weld_vectors(Ball_group& state)
     for (int g = 0; g < state.attrs.num_groups; ++g)
     {
         state.rigid.moi_body[g] = state.calc_group_moi_local(g);
-        state.rigid.moi_inv_body[g] = inverse3x3(state.rigid.moi_body[g]);
+        state.rigid.moi_inv_body[g] = matrix3::inverse(state.rigid.moi_body[g]);
     }
 
     state.group_vel_from_monomer();
@@ -119,7 +119,7 @@ void rigid_body_dynamics::group_w_from_monomer(Ball_group& state)
             }
         }
 
-        state.rigid.w[g] = matTimesVec(inverse3x3(moi_group),L);
+        state.rigid.w[g] = matrix3::multiply(matrix3::inverse(moi_group),L);
 
     }
 }
@@ -162,13 +162,13 @@ void rigid_body_dynamics::group_accs_from_monomer(Ball_group& state, int step, b
             const vec3 omega_local =
                 state.rigid.q[currgroup].worldToLocal(omega_world);
 
-            const vec3 Iw = matTimesVec(inertia_body, omega_local);
+            const vec3 Iw = matrix3::multiply(inertia_body, omega_local);
 
             const vec3 total_torque =
                 torque_local - omega_local.cross(Iw);
 
             const vec3 alpha_local =
-                matTimesVec(moi_inverse, total_torque);
+                matrix3::multiply(moi_inverse, total_torque);
 
             return state.rigid.q[currgroup].localToWorld(alpha_local);
         };

@@ -3,7 +3,6 @@
 #ifndef VEC3_HPP
 #define VEC3_HPP
 
-#include <array>
 #include <ostream>
 
 class vec3
@@ -125,9 +124,6 @@ public:
     // [[nodiscard]] vec3 rot(char axis, double angle);
     vec3 arbitrary_orthogonal() const;
 };
-
-
-using mat3 = std::array<vec3, 3>;
 
 inline vec3 operator*(const double s, const vec3& v) { return v * s; }
 inline vec3 operator*(const int s,    const vec3& v) { return v * static_cast<double>(s); }

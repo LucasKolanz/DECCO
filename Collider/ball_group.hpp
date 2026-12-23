@@ -13,6 +13,7 @@
 #include <string>
 #include <cmath>
 #include "../utilities/vec3.hpp"
+#include "../utilities/matrix3.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include "../data/DECCOData.hpp"
 

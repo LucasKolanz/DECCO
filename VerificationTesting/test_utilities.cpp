@@ -2,7 +2,7 @@
 #include "../utilities/Utils.hpp"
 #include "../utilities/json_io.hpp"
 #include "../utilities/MPI_utilities.hpp"
-#include "../utilities/math.hpp"
+#include "../utilities/matrix3.hpp"
 #include "../utilities/rotation.hpp"
 #include "../utilities/formatting.hpp"
 #include <iostream>
@@ -40,10 +40,27 @@ void vectors_and_matrices()
     // A nonsymmetric matrix makes row/column reversals visible.
     const mat3 matrix{{{1, 2, 3}, {0, 1, 4}, {5, 6, 0}}};
     const mat3 expected{{{-24, 18, 5}, {20, -15, -4}, {-5, 4, 1}}};
-    const auto inverse = inverse3x3(matrix);
+    const auto inverse = matrix3::inverse(matrix);
     for (int i = 0; i < 3; ++i) near(inverse[i], expected[i]);
-    near(matTimesVec(matrix, b), {6, 10, -7});
-    near(matTimesVec(inverse, matTimesVec(matrix, b)), b);
+    near(matrix3::multiply(matrix, b), {6, 10, -7});
+    near(matrix3::multiply(inverse, matrix3::multiply(matrix, b)), b);
+    near(matrix3::determinant(matrix), 1);
+    const mat3 swapped{{matrix[1], matrix[0], matrix[2]}};
+    near(matrix3::determinant(swapped), -1);
+    const mat3 singular{{matrix[0], matrix[0], matrix[2]}};
+    near(matrix3::determinant(singular), 0);
+
+    // Off-diagonal inertia terms couple the x and y components.
+    const mat3 inertia{{{4, -1, 0}, {-1, 3, 0}, {0, 0, 2}}};
+    near(matrix3::determinant(inertia), 22);
+    const vec3 momentum{6, -7, 6};
+    near(matrix3::multiply(inertia, b), momentum);
+    near(matrix3::multiply(matrix3::inverse(inertia), momentum), b);
+
+    // A small positive determinant above the existing cutoff is valid.
+    const mat3 tiny{{{1e-30, 0, 0}, {0, 2e-30, 0}, {0, 0, 3e-30}}};
+    near(matrix3::determinant(tiny) / 1e-90, 6);
+    near(matrix3::multiply(matrix3::inverse(tiny), matrix3::multiply(tiny, b)), b);
 }
 
 void rotations()

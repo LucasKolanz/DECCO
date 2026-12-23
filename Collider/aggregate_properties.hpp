@@ -1,5 +1,6 @@
 #pragma once
 #include "../utilities/vec3.hpp"
+#include "../utilities/matrix3.hpp"
 #include <string>
 class Ball_group;
 

@@ -1,5 +1,6 @@
 #include "simulation_restart.hpp"
 #include "../utilities/rotation.hpp"
+#include "../utilities/matrix3.hpp"
 #include "ball_group.hpp"
 #include <iostream>
 #include "../utilities/random_engine.hpp"
