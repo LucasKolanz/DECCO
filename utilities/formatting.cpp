@@ -1,3 +1,10 @@
+/**
+ * @file formatting.cpp
+ * @brief Formats numbers in scientific notation using a temporary string stream.
+ * @details The temporary stream keeps precision and notation settings local
+ *          to the function, leaving the caller's output streams unchanged.
+ */
+
 #include "formatting.hpp"
 #include "vec3.hpp"
 
@@ -24,6 +31,7 @@ std::string scientific(const vec3& value, int precision)
 
 std::string decimal_prefix(double value, std::size_t characters)
 {
+    // Existing output names depend on substring length, including punctuation.
     return std::to_string(value).substr(0, characters);
 }
 

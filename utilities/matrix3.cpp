@@ -1,3 +1,9 @@
+/**
+ * @file matrix3.cpp
+ * @brief Evaluates determinants and the cofactor inverse used for inertia tensors.
+ * @ingroup decco_utilities
+ */
+
 #include "matrix3.hpp"
 #include "MPI_utilities.hpp"
 #include "formatting.hpp"
@@ -21,6 +27,7 @@ mat3 inverse(const mat3& A)
         MPIsafe_exit(-1);
     }
 
+    // Compute the reciprocal once and preserve the product order of the inertia calculation.
     const double scale = 1.0 / det;
     return {{
         vec3{(A[1][1]*A[2][2] - A[1][2]*A[2][1]) * scale,

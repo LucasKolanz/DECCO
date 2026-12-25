@@ -1,15 +1,23 @@
+/**
+ * @file random_sampling.cpp
+ * @brief Preserves the draw order and proposal bounds of seeded simulations.
+ * @ingroup decco_utilities
+ */
+
 #include "random_sampling.hpp"
 #include "random_engine.hpp"
 #include <cmath>
 
 namespace random_sampling {
 namespace {
+/// @brief Evaluates the Maxwell speed density at a trial speed.
 double maxwell_density(double a, double speed)
 {
     return std::sqrt(2 / M_PI) * (std::pow(speed, 2) / std::pow(a, 3))
         * std::exp(-std::pow(speed, 2) / (2 * std::pow(a, 2)));
 }
 
+/// @brief Evaluates the lognormal density using the mode and log-space width.
 double lognormal_density(double value, double sigma, double mode)
 {
     return M_2_SQRTPI / (value * sigma * 2 * M_SQRT2)
@@ -54,6 +62,7 @@ double lognorm_dist(double mode, double sigma)
     double value, test;
     do {
         const double proposal = random_engine::rand_between(0, 20 * mode * sigma);
+        // Retain this scale factor for seeded replay. It also fixes the upper bound at 20 * sigma.
         value = proposal / mode;
         test = random_engine::rand_between(0, peak);
     } while (test > lognormal_density(value, sigma, mode));

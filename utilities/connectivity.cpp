@@ -1,3 +1,9 @@
+/**
+ * @file connectivity.cpp
+ * @brief Traverses contacts on demand to avoid storing a dense adjacency graph.
+ * @ingroup decco_utilities
+ */
+
 #include "connectivity.hpp"
 #include "MPI_utilities.hpp"
 #include "vec3.hpp"

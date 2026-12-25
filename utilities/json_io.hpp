@@ -1,14 +1,35 @@
+/**
+ * @file json_io.hpp
+ * @brief Reading simulation input and applying optional settings. Built off of nlohmann json for c++.
+ * @ingroup decco_utilities
+ */
+
 #pragma once
 
 #include "../external/json/single_include/nlohmann/json.hpp"
 #include <string>
 
+/// @brief Reading simulation input and applying optional settings.
+/// @ingroup decco_utilities
 namespace json_io {
 
-// Read input.json from a directory. An empty path uses the working directory.
+/**
+ * @brief Parses the input.json file in a simulation directory.
+ * @param[in] directory Directory with or without a trailing slash. An empty string selects the working directory.
+ * @return The parsed JSON value, owned by the caller.
+ * @warning An open or syntax error prints a diagnostic to standard error and exits the process.
+ * @see set_attribute()
+ */
 nlohmann::json read_input(const std::string& directory);
 
-// Missing keys leave the caller's default unchanged.
+/**
+ * @brief Updates a setting when the input contains its key.
+ * @tparam T Destination type convertible from a JSON value.
+ * @param[in] input Parsed settings object.
+ * @param[in] key Top-level attribute name.
+ * @param[in,out] value Caller-supplied default, overwritten only when the key is present.
+ * @note Conversion errors propagate to the caller. A present null value still triggers conversion.
+ */
 template <typename T>
 void set_attribute(const nlohmann::json& input, const std::string& key, T& value)
 {

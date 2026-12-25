@@ -1,3 +1,9 @@
+/**
+ * @file rotation.cpp
+ * @brief Composes orientations and advances them using a body-frame exponential increment.
+ * @ingroup decco_utilities
+ */
+
 #include "rotation.hpp"
 #include <cmath>
 
@@ -101,6 +107,7 @@ rotation rotation::normalized() const { return *this / std::sqrt(w * w + x * x +
 
 vec3 rotation::rotate_vector(const vec3& v) const
 {
+    // Form both products explicitly. operator* normalizes and would lose the vector magnitude.
     const rotation p(
         v.x * x + v.y * y + v.z * z,
         v.x * w - v.y * z + v.z * y,

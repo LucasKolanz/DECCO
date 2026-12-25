@@ -1,3 +1,9 @@
+/**
+ * @file vec3.cpp
+ * @brief Implements component arithmetic, normalization and right-handed axis rotations.
+ * @ingroup decco_utilities
+ */
+
 
 #include <cmath>
 #include <iostream>
@@ -225,6 +231,7 @@ void vec3::print() const { std::cout << x << ',' << y << ',' << z << "\n"; }
 #endif
 vec3 vec3::arbitrary_orthogonal() const
 {
+    // The comparisons use signed components. The asymmetric ties select just one axis.
     bool b0 = (x < y) && (x < z);
     bool b1 = (y <= x) && (y < z);
     bool b2 = (z <= x) && (z <= y);

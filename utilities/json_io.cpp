@@ -1,3 +1,9 @@
+/**
+ * @file json_io.cpp
+ * @brief Loads input.json and reports file and parse failures with the resolved path.
+ * @ingroup decco_utilities
+ */
+
 #include "json_io.hpp"
 #include <cstdlib>
 #include <fstream>
@@ -7,6 +13,7 @@ namespace json_io {
 
 nlohmann::json read_input(const std::string& directory)
 {
+    // Callers pass either a job directory or an empty path for the current directory.
     const std::string json_file = directory.empty() || directory.back() == '/'
         ? directory + "input.json" : directory + "/input.json";
     std::ifstream ifs(json_file);

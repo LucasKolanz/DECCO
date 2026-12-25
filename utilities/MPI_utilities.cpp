@@ -1,3 +1,9 @@
+/**
+ * @file MPI_utilities.cpp
+ * @brief Isolates MPI calls and supplies single-process behavior in serial builds.
+ * @ingroup decco_utilities
+ */
+
 #include "MPI_utilities.hpp"
 #include <cstdlib>
 #include <limits>

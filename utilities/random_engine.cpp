@@ -1,3 +1,9 @@
+/**
+ * @file random_engine.cpp
+ * @brief Encodes the versioned engine state and synchronizes draws across ranks.
+ * @ingroup decco_utilities
+ */
+
 #include "random_engine.hpp"
 #include "MPI_utilities.hpp"
 
@@ -16,6 +22,7 @@ Engine random_generator;
 constexpr char rng_version[] = "DECCO-RNG-v1-mt19937_64";
 
 // Detect accidental edits, including truncation inside the last number.
+/// @brief Computes the 64-bit FNV-1a checksum of the serialized engine payload.
 std::uint64_t state_checksum(const std::string& payload)
 {
     std::uint64_t hash = 14695981039346656037ULL;
@@ -59,6 +66,7 @@ void restore_rng_state(const std::string& state)
 
     std::istringstream stream(payload);
     stream.imbue(std::locale::classic());
+    // Validate the complete payload before replacing the live stream.
     Engine restored;
     if (!(stream >> restored) || stream.peek() != std::char_traits<char>::eof())
         throw std::invalid_argument("Malformed random engine state");
