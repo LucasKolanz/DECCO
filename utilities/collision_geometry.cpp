@@ -1,10 +1,28 @@
 /**
- * @file geometry.cpp
+ * @file collision_geometry.cpp
  * @brief Constructs the impact plane and tests particle trajectories against spheres.
+ * @details The basis stores axes as columns. The order of the cross products fixes how signed
+ * offsets map to world space. The intersection test uses the entire line, so callers that require
+ * a future hit must also check direction.
+ * @par Candidate offset search in Collider
+ * @dot
+ * digraph placement {
+ *   bgcolor="transparent"; ranksep=0.28;
+ *   node [shape=box, style="rounded,filled", fillcolor="#edf5fb", color="#416786", fontname="Helvetica", fontsize=11];
+ *   edge [color="#425b73", arrowsize=0.65, fontname="Helvetica", fontsize=10];
+ *   start [label="Place a projectile for a collision"];
+ *   basis [label="Build the local basis"]; draw [label="Draw offsets in two axes perpendicular to direction of velocity."];
+ *   shift [label="Resolve the world displacement"]; hit [shape=diamond,label="Any pair intersects?",fillcolor="#fff1ce"];
+ *   move [label="Apply the translation in Collider"];
+ *   start -> basis -> draw -> shift -> hit;
+ *   hit -> draw [label=" no"]; hit -> move [label=" yes"];
+ * }
+ * @enddot
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 
-#include "geometry.hpp"
+#include "collision_geometry.hpp"
 
 namespace geometry {
 using linalg::aliases::double3;

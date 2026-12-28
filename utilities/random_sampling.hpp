@@ -1,6 +1,10 @@
 /**
  * @file random_sampling.hpp
  * @brief Sampling particle locations, sizes and collision speeds.
+ * @details Use these routines when a physical quantity requires multiple primitive draws. Callers
+ * choose the spatial or thermal scale. The engine owns the sequence, so each rejected proposal
+ * affects the draws available to later operations.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

@@ -10,7 +10,7 @@ for the header, utility and random engine checks.
 | `vec3.hpp` | Vector storage and operations |
 | `rotation.hpp` | Quaternion integration and frame transformations |
 | `matrix3.hpp` | Row-based `mat3`, determinant, inverse and matrix-vector multiplication |
-| `geometry.hpp` | Vector conversions, collision coordinates, offsets and line-sphere intersection |
+| `collision_geometry.hpp` | Vector conversions, collision coordinates, offsets and line-sphere intersection |
 | `formatting.hpp` | Scientific notation, filename prefixes and terminal headings |
 | `json_io.hpp` | Reading input.json and assigning optional attributes |
 | `random_engine.hpp` | Seeding, basic draws, state serialization and rank agreement |
@@ -30,7 +30,8 @@ callers must update their includes and qualify the functions they use.
   The default precision for `formatting::scientific(v)` is 15.
 - Replace `rounder` with `formatting::decimal_prefix` and `titleBar` with
   `formatting::title_bar`.
-- Qualify random and geometry calls with the namespace matching their header.
+- Use the random namespaces matching their headers. Include `collision_geometry.hpp`
+  for collision placement and keep the `geometry::` qualifier.
 - Replace `quatRotate(q, v)` with `q.localToWorld(v)` for unit quaternions.
   The full product in `q.rotate_vector(v)` also scales by the squared norm
   of a non-unit quaternion.

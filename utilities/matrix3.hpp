@@ -1,6 +1,10 @@
 /**
  * @file matrix3.hpp
  * @brief Operations on three-row Cartesian matrices.
+ * @details Rigid-body dynamics uses these routines to map body angular velocity to angular
+ * momentum and torque to angular acceleration. Each vec3 stores one matrix row. Express operands
+ * in the same frame.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

@@ -1,6 +1,10 @@
 /**
  * @file MPI_utilities.cpp
  * @brief Isolates MPI calls and supplies single-process behavior in serial builds.
+ * @details The serial implementations preserve the same call sites in a one-process build. MPI
+ * string broadcasts communicate the length first so receivers can allocate storage and every rank
+ * can reject an oversized message consistently.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

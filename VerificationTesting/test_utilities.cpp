@@ -1,5 +1,5 @@
 // Numerical and file-format baselines for the utilities refactor.
-#include "../utilities/geometry.hpp"
+#include "../utilities/collision_geometry.hpp"
 #include "../utilities/json_io.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include "../utilities/matrix3.hpp"

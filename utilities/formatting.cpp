@@ -3,6 +3,10 @@
  * @brief Formats numbers in scientific notation using a temporary string stream.
  * @details The temporary stream keeps precision and notation settings local
  *          to the function, leaving the caller's output streams unchanged.
+ *          Name fragments take a fixed number of characters from decimal
+ *          text, including the sign and decimal point.
+ * @see @ref decco_utilities_guide
+ * @ingroup decco_utilities
  */
 
 #include "formatting.hpp"

@@ -1,6 +1,10 @@
 /**
  * @file rotation.cpp
  * @brief Composes orientations and advances them using a body-frame exponential increment.
+ * @details A body-frame angular velocity produces a right-hand factor in the quaternion product.
+ * The zero-speed limit avoids division by zero. Compound multiplication puts its argument on the
+ * left, so it would change the update order here.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

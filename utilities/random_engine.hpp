@@ -1,6 +1,10 @@
 /**
  * @file random_engine.hpp
  * @brief Process-local random engine and restart state.
+ * @details Use this interface for primitive draws and to capture the sequence at a restart
+ * boundary. Each rank owns its engine and participates in broadcasts. Call from one thread per
+ * process, in matching order across ranks.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

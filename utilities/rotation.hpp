@@ -1,6 +1,10 @@
 /**
  * @file rotation.hpp
  * @brief Scalar-first quaternions for rigid-body orientation.
+ * @details Use a unit quaternion to carry orientation between a body frame and the simulation
+ * frame. Convert world angular velocity to body components before advancing orientation. Collider
+ * supplies the integration interval.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

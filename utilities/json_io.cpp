@@ -1,6 +1,10 @@
 /**
  * @file json_io.cpp
  * @brief Loads input.json and reports file and parse failures with the resolved path.
+ * @details The reader accepts a directory and resolves input.json before parsing. Open and syntax
+ * errors terminate this process. Conversion of individual settings happens later, where the
+ * destination type is known.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

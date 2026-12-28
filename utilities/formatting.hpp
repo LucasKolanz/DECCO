@@ -1,6 +1,10 @@
 /**
  * @file formatting.hpp
  * @brief Scientific notation, simulation name fragments and terminal headings.
+ * @details Use these helpers for diagnostic text, terminal headings and simulation name
+ * fragments. The data writers choose the precision required to reload saved values. A shortened
+ * name fragment cannot recover the original number.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

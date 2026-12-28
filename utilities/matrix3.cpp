@@ -1,6 +1,10 @@
 /**
  * @file matrix3.cpp
  * @brief Evaluates determinants and the cofactor inverse used for inertia tensors.
+ * @details The cofactor inverse assumes a positive determinant above the inertia cutoff. A
+ * negative determinant also triggers the fatal diagnostic. Review this restriction before
+ * applying the inverse to other matrices.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

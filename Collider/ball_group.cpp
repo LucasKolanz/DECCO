@@ -31,7 +31,7 @@
 #include "../utilities/matrix3.hpp"
 #include "../utilities/vec3.hpp"
 #include <iostream>
-#include "../utilities/geometry.hpp"
+#include "../utilities/collision_geometry.hpp"
 #include "../utilities/formatting.hpp"
 #include "../utilities/connectivity.hpp"
 

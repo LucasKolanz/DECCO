@@ -1,6 +1,10 @@
 /**
  * @file json_io.hpp
  * @brief Reading simulation input and applying optional settings. Built off of nlohmann json for c++.
+ * @details Read the job input once for a configuration operation, then apply optional keys to
+ * initialized settings. Collider chooses defaults, checks required keys and validates physical
+ * ranges. The template definition stays visible to callers for type instantiation.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

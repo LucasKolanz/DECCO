@@ -4,6 +4,9 @@
  * @details With MPI_ENABLE, call after MPI initialization and before finalization.
  * All ranks enter collectives in the same order with the same root.
  * Serial builds use one rank and leave broadcast values unchanged.
+ * Printing is local to rank zero. Broadcasts, barriers and agreement checks require participation
+ * from every rank. Keep those calls outside rank-specific branches.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

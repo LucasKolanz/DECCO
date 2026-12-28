@@ -4,11 +4,32 @@
  * @details Start with vec3 and rotation for coordinate transforms. The geometry namespace
  * constructs collision offsets. The random_sampling namespace uses random_engine for
  * reproducible draws. Each header documents units and calling requirements.
+ * @see @ref decco_utilities_guide
+ * @par Selected dependencies
+ * An arrow points from the caller to a utility it uses. A dashed edge marks a diagnostic path.
+ * @dot
+ * digraph dependencies {
+ *   rankdir=LR; bgcolor="transparent"; nodesep=0.23; ranksep=0.45;
+ *   node [shape=box, style="rounded,filled", fillcolor="#edf5fb", color="#416786", fontname="Helvetica", fontsize=11];
+ *   edge [color="#425b73", arrowsize=0.65];
+ *   random_sampling -> random_engine -> MPI_utilities;
+ *   random_sampling -> vec3;
+ *   geometry -> vec3;
+ *   connectivity -> vec3;
+ *   connectivity -> MPI_utilities [style=dashed];
+ *   matrix3 -> formatting [style=dashed];
+ *   matrix3 -> MPI_utilities [style=dashed];
+ * }
+ * @enddot
  */
 
 /**
  * @file vec3.hpp
  * @brief Cartesian vectors for particle and rigid-body calculations.
+ * @details Use this type for particle coordinates, forces and angular velocities. The caller
+ * supplies the units and reference frame. A change of frame belongs at the point where the
+ * physical quantity is known.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

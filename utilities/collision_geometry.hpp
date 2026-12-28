@@ -1,6 +1,10 @@
 /**
- * @file geometry.hpp
+ * @file collision_geometry.hpp
  * @brief Collision geometry and conversions between DECCO and linalg vectors.
+ * @details Collision setup chooses an offset in the plane normal to the approach velocity. These
+ * functions construct that plane and test a candidate path. Collider owns the search, particle
+ * radii and final translation.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

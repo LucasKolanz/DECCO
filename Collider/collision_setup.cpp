@@ -3,7 +3,7 @@
 #include "potential_energy.hpp"
 #include "ball_group.hpp"
 #include <iostream>
-#include "../utilities/geometry.hpp"
+#include "../utilities/collision_geometry.hpp"
 #include "../utilities/random_sampling.hpp"
 #include "../utilities/random_engine.hpp"
 #include "../utilities/formatting.hpp"

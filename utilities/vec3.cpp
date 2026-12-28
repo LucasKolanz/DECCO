@@ -1,6 +1,10 @@
 /**
  * @file vec3.cpp
  * @brief Implements component arithmetic, normalization and right-handed axis rotations.
+ * @details The same component operations serve host code and selected OpenACC routines. Keep
+ * arithmetic used on the device independent of host diagnostics. The checked normalization path
+ * can terminate the job.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

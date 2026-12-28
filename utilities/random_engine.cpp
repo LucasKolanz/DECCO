@@ -1,6 +1,10 @@
 /**
  * @file random_engine.cpp
  * @brief Encodes the versioned engine state and synchronizes draws across ranks.
+ * @details Each draw advances the local engine before rank zero broadcasts its value. Comparing
+ * serialized states catches divergence that a shared return value could conceal. Temporary
+ * distributions leave no cached sample outside the saved engine.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 
@@ -21,8 +25,11 @@ using Engine = std::mt19937_64;
 Engine random_generator;
 constexpr char rng_version[] = "DECCO-RNG-v1-mt19937_64";
 
-// Detect accidental edits, including truncation inside the last number.
-/// @brief Computes the 64-bit FNV-1a checksum of the serialized engine payload.
+/**
+ * @brief Detects accidental changes to a saved engine, including a truncated final number.
+ * @param[in] payload Serialized engine text without the version and checksum fields.
+ * @return The 64-bit FNV-1a checksum compared before parsing the engine state.
+ */
 std::uint64_t state_checksum(const std::string& payload)
 {
     std::uint64_t hash = 14695981039346656037ULL;

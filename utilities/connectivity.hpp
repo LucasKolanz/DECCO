@@ -1,6 +1,10 @@
 /**
  * @file connectivity.hpp
  * @brief Particle connectivity in aggregate acceptance and restart checks.
+ * @details Use this test to decide whether one chain of contacts can reach every particle.
+ * Callers supply positions and radii and decide whether to retain the stage. Pair distances use
+ * the supplied coordinates directly.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

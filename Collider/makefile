@@ -77,7 +77,7 @@ DATA_SOURCES = ../data/data_io.cpp ../data/DECCOData.cpp ../data/data_csv.cpp ..
 UTILITY_SOURCES = ../utilities/MPI_utilities.cpp ../utilities/vec3.cpp ../utilities/rotation.cpp \
                   ../utilities/formatting.cpp ../utilities/json_io.cpp ../utilities/random_engine.cpp \
                   ../utilities/random_sampling.cpp ../utilities/connectivity.cpp ../utilities/matrix3.cpp \
-                  ../utilities/geometry.cpp
+                  ../utilities/collision_geometry.cpp
 COMMON_SOURCES = ball_group.cpp ball_group_storage.cpp aggregate_growth.cpp particle_initialization.cpp \
                  initial_forces.cpp contact_forces.cpp motion_integration.cpp jkr_initialization.cpp \
                  aggregate_properties.cpp potential_energy.cpp aggregate_transformations.cpp timestep_control.cpp \

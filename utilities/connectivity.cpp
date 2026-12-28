@@ -1,6 +1,10 @@
 /**
  * @file connectivity.cpp
  * @brief Traverses contacts on demand to avoid storing a dense adjacency graph.
+ * @details Breadth-first traversal starts at particle zero. Testing neighbors as needed avoids
+ * storing a full contact graph. Visited flags and the queue require linear space, while scanning
+ * all candidates can require quadratic time.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 

@@ -1,6 +1,10 @@
 /**
  * @file random_sampling.cpp
  * @brief Preserves the draw order and proposal bounds of seeded simulations.
+ * @details The density helpers evaluate trial points without consuming random numbers. The
+ * samplers choose proposals and acceptance thresholds. Moving a draw across a rejection test
+ * changes the sequence used for subsequent particles.
+ * @see @ref decco_utilities_guide
  * @ingroup decco_utilities
  */
 
@@ -10,14 +14,25 @@
 
 namespace random_sampling {
 namespace {
-/// @brief Evaluates the Maxwell speed density at a trial speed.
+/**
+ * @brief Evaluates the Maxwell density used in the speed acceptance test.
+ * @param[in] a Positive thermal speed scale [cm/s].
+ * @param[in] speed Trial speed [cm/s].
+ * @return Probability density [s/cm], also evaluated at the mode to bound proposals.
+ */
 double maxwell_density(double a, double speed)
 {
     return std::sqrt(2 / M_PI) * (std::pow(speed, 2) / std::pow(a, 3))
         * std::exp(-std::pow(speed, 2) / (2 * std::pow(a, 2)));
 }
 
-/// @brief Evaluates the lognormal density using the mode and log-space width.
+/**
+ * @brief Evaluates the lognormal density used in the rejection test.
+ * @param[in] value Positive trial value on the same scale as the mode.
+ * @param[in] sigma Positive standard deviation of the natural logarithm [dimensionless].
+ * @param[in] mode Positive location of the density maximum.
+ * @return Density in reciprocal units of the sampled quantity.
+ */
 double lognormal_density(double value, double sigma, double mode)
 {
     return M_2_SQRTPI / (value * sigma * 2 * M_SQRT2)
