@@ -1,6 +1,10 @@
 // Analytic setup geometry; no force evaluation or simulation timesteps.
 #include "../Collider/ball_group.hpp"
 #include "../Collider/collision_setup.hpp"
+#include "../utilities/random_engine.hpp"
+#ifdef MPI_ENABLE
+#include <mpi.h>
+#endif
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -68,6 +72,45 @@ void overlap_query()
     check_other_state(p,1); check_other_state(t,0.5);
     p.freeMemory(); t.freeMemory(); empty.freeMemory();
 }
+void random_offset_intersects_target()
+{
+    Ball_group p(1,false), t(3,false);
+    setup(p,0.5);
+    setup(t,1.0);
+    const vec3 start = {-10,0,0};
+    p.pos[0] = start;
+    p.vel[0] = {1,0,0};
+    // A touching L entirely on the positive-y side. Even the closest center
+    // is 2 units from the initial path, beyond the combined radius of 1.5.
+    t.pos[0] = {0,2,0};
+    t.pos[1] = {0,4,0};
+    t.pos[2] = {0,4,2};
+    for (int j=0; j<3; ++j) {
+        t.m[j] = 1;
+        t.vel[j] = {0,0,0};
+    }
+    p.getMass();
+    t.getMass();
+
+    random_engine::seed_generators(1234);
+    const vec3 shift = collision_setup::random_offset(p,t);
+    near(p.pos[0],start-shift);
+    near(p.pos[0].x,start.x);
+
+    // For motion along +x the closest approach is at the target's x.
+    // Check the actual placement independently of the production line test.
+    auto hits = [&](const vec3& origin) {
+        for (int j=0; j<3; ++j) {
+            const vec3 d = t.pos[j]-origin;
+            if (d.x > 0 && std::hypot(d.y,d.z) <= p.R[0]+t.R[j]) return true;
+        }
+        return false;
+    };
+    assert(hits(p.pos[0]));
+    assert(!hits(start+shift)); // The opposite sign must miss for every accepted draw.
+    p.freeMemory();
+    t.freeMemory();
+}
 void separation(bool small_projectile, double direction_scale)
 {
     Ball_group p(2,false), t(2,false);
@@ -111,13 +154,20 @@ void exact_touch_and_empty()
     p.freeMemory(); t.freeMemory(); empty.freeMemory();
 }
 }
-int main()
+int main(int argc, char** argv)
 {
+#ifdef MPI_ENABLE
+    MPI_Init(&argc, &argv);
+#endif
     std::cout << "==============STARTING COLLISION PLACEMENT TESTS==============\n";
     overlap_query();
+    random_offset_intersects_target();
     for (bool small : {false,true})
         for (double scale : {1.0,2.0}) separation(small,scale);
     exact_touch_and_empty();
     std::cout << "Collision overlap and aggregate-placement checks passed.\n";
     std::cout << "==============END COLLISION PLACEMENT TESTS==============\n\n";
+#ifdef MPI_ENABLE
+    MPI_Finalize();
+#endif
 }
