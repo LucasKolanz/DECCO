@@ -29,7 +29,7 @@ vec3 collision_setup::random_offset(Ball_group& projectile, Ball_group& target)
 
         for (size_t i = 0; i < projectile.attrs.num_particles; ++i) {
             shift = geometry::perpendicular_shift(local_coords, rand_y, rand_z);
-            auto test_pos = projectile.pos[i] + shift;
+            auto test_pos = projectile.pos[i] - shift;
             for (size_t j = 0; j < target.attrs.num_particles; j++) {
                 // Check that velocity intersects one of the spheres:
                 if (geometry::line_sphere_intersect(test_pos, projectile_vcom, target.pos[j], target.R[j] + projectile.R[i])) {
