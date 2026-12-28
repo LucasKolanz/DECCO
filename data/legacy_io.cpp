@@ -1,3 +1,9 @@
+/**
+ * @file legacy_io.cpp
+ * @brief Maps wide CSV rows and flat HDF5 arrays to stage snapshots.
+ * @ingroup decco_data
+ */
+
 #include "legacy_io.hpp"
 #include "legacy_particle.hpp"
 #include "DECCOData.hpp"

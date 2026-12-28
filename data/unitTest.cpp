@@ -1,3 +1,9 @@
+/**
+ * @file unitTest.cpp
+ * @brief Contains the standalone historical handler tests. See VerificationTesting for the trajectory regression suite.
+ * @ingroup decco_data
+ */
+
 #include "DECCOData.hpp"
 #include <iostream>
 #include <vector>

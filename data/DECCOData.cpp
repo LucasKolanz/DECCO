@@ -1,3 +1,9 @@
+/**
+ * @file DECCOData.cpp
+ * @brief Dispatches legacy flat-buffer operations and creates completion markers.
+ * @ingroup decco_data
+ */
+
 #include <iostream>
 #include <fstream>
 #include <cmath>
@@ -39,15 +45,6 @@ int getDataIndexFromString(std::string data_type)
 }
 
 DECCOData::~DECCOData(){};
-/*
-Mandatory class input
-	storage_method: either "h5"/"hdf5" for an hdf5 file format or "csv" for a csv format. Will be whatever the file
-					extension is in "fname" variable
-Optional class input
-	num_particles : the number of particles in the DECCO simulation, only needed for a fixed hdf5 storage
-	writes        : the number of writes that will happen in the DECCO simulation, only needed for a fixed hdf5 storage
-	steps   	  : the number of sims for writing out timing
-*/
 DECCOData::DECCOData(std::string fname, int num_particles, int writes, int steps) :
 	filename(fname),
 	num_particles(num_particles),
@@ -112,7 +109,6 @@ DECCOData::DECCOData(std::string fname, int num_particles, int writes, int steps
 
 
 
-//copy constructor to handle the data handlers
 DECCOData& DECCOData::operator=(const DECCOData& rhs)
 {
 	C=rhs.C;
@@ -122,12 +118,6 @@ DECCOData& DECCOData::operator=(const DECCOData& rhs)
 	return *this;
 }
 
-//Write the data given with the method specified during class construction
-//This includes taking care of headers for csv and metadata for hdf5
-//@param data_type is one of "simData", "constants", "energy", "timing",
-//@param data is the data to be written. Can only be an std::stringstream
-//		(for csv data_type) or std::vector<double> (for hdf5 data_type)
-//@returns true if write succeeded, false otherwise
 bool DECCOData::Write(std::vector<double> &data, std::string data_type,int add_writes)
 {
 	bool retVal;
@@ -275,11 +265,6 @@ void DECCOData::WriteMeta(const std::string& metadata, const std::string& metada
 }
 
 
-//This function returns the status of how many writes have happened. It also sets the written_so_far values
-//	if there is more than zero and less then max_writes writes.
-//@return 0 if there is no writes so far (I don't think this should happen but if it does, more stuff needs to happen).
-//@return int >0 for how many writes there have been.
-//@return -1 if there are writes and the sim is already finished.
 #ifdef HDF5_ENABLE
 int DECCOData::setWrittenSoFar(const std::string path, const std::string file)
 {

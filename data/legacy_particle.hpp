@@ -1,3 +1,9 @@
+/**
+ * @file legacy_particle.hpp
+ * @brief Decodes packed legacy particle records into Cartesian state.
+ * @ingroup decco_data
+ */
+
 #pragma once
 
 #include "data_io.hpp"
@@ -5,9 +11,16 @@
 #include <limits>
 
 namespace decco::io {
+/// @brief Number of doubles per legacy particle, including spin magnitude and group label.
 constexpr std::size_t legacy_particle_width = 11;
 
-// Legacy rows store spin before velocity. Column 6 is the derived spin magnitude.
+/**
+ * @brief Decodes one packed particle, skipping its redundant spin magnitude.
+ * @param[in] row Borrowed array of at least 11 doubles starting at the particle x coordinate.
+ * @param[in] id Particle index implied by the record position.
+ * @return State with linear velocity before angular velocity.
+ * @throws std::runtime_error If the group value cannot represent an integer ID.
+ */
 inline ParticleState legacy_particle(const double* row, std::size_t id)
 {
     const double group = row[10];
@@ -18,6 +31,17 @@ inline ParticleState legacy_particle(const double* row, std::size_t id)
             {row[7],row[8],row[9]}, {row[3],row[4],row[5]}};
 }
 
+/**
+ * @brief Splits a complete legacy frame into caller-owned arrays.
+ * @param[in] row Packed records in particle order.
+ * @param[in] count Number of particles.
+ * @param[out] pos Particle centers [cm].
+ * @param[out] spin Angular velocities [rad/s].
+ * @param[out] vel Linear velocities [cm/s].
+ * @param[out] group Integer group labels.
+ * @pre Each output array has room for at least @p count entries.
+ * @throws std::runtime_error For an incorrect width or invalid group label.
+ */
 inline void unpack_legacy(const std::vector<double>& row, std::size_t count,
                           vec3* pos, vec3* spin, vec3* vel, int* group)
 {

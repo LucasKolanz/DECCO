@@ -1,3 +1,9 @@
+/**
+ * @file convert.cpp
+ * @brief Converts one closed stage into a new directory. See @ref decco_formats.
+ * @ingroup decco_data
+ */
+
 // Convert a single saved DECCO stage using the same backends as Collider.
 #include "data_io.hpp"
 #ifdef HDF5_ENABLE
@@ -148,6 +154,12 @@ void convert(int argc, char** argv)
 }
 }
 
+/**
+ * @brief Reports conversion failures to the command line.
+ * @param[in] argc Argument count including the executable.
+ * @param[in] argv Source trajectory, destination directory, schema, format and optional timeline arguments.
+ * @return Process exit status.
+ */
 int main(int argc, char** argv)
 {
     if (argc == 2 && std::string(argv[1]) == "--help") {

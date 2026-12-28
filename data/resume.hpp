@@ -1,17 +1,33 @@
+/**
+ * @file resume.hpp
+ * @brief Validates the last checkpointed v2 frame before reopening output.
+ * @ingroup decco_data
+ */
+
 #pragma once
 #include "data_io.hpp"
 #include <memory>
 #include <string>
 
 namespace decco::io {
+/// @brief Identifies the trajectory prefix covered by one Collider restart record.
 struct Boundary {
-    std::size_t frames = 0;
-    Step step = 0;
-    double time = 0;
-    std::uintmax_t trajectory_bytes = 0, energy_bytes = 0;
+    std::size_t frames = 0; ///< Number of retained frames, including the checkpointed frame.
+    Step step = 0; ///< Last retained integration step.
+    double time = 0; ///< Elapsed time at that step [s].
+    std::uintmax_t trajectory_bytes = 0, ///< Trajectory CSV length including header [bytes].
+                   energy_bytes = 0; ///< Energy CSV length including header [bytes].
 };
 
-// Compare the saved state with the output before dropping an uncommitted tail.
+/**
+ * @brief Checks the retained frame against the simulation restart state.
+ * @param[in] reader Existing v2 output with at least the retained prefix.
+ * @param[in] b Expected frame count, step and time.
+ * @param[in] constants Expected intrinsic properties in particle order.
+ * @param[in] expected Expected particle state in the same order.
+ * @details Compares the saved clock against @p b and particle values exactly. Energy is outside this check.
+ * @throws std::runtime_error If dimensions, clock, constants or particle states disagree.
+ */
 inline void verify_boundary(const Reader& reader, const Boundary& b,
                             const Constants& constants, const Frame& expected)
 {
@@ -36,8 +52,22 @@ inline void verify_boundary(const Reader& reader, const Boundary& b,
     }
 }
 
+/**
+ * @brief Reopens v2 CSV output for continued integration.
+ * @details Arguments in order are the trajectory path, checkpoint boundary, constants and expected frame.
+ * @return A writer ready for steps beyond the retained step.
+ * @warning Truncates trajectory and energy files to the saved byte lengths after validation.
+ * @see verify_boundary()
+ */
 std::unique_ptr<Writer> resume_csv(const std::string&, const Boundary&, const Constants&, const Frame&);
 #ifdef HDF5_ENABLE
+/**
+ * @brief Reopens v2 HDF5 output for continued integration.
+ * @details Arguments in order are the trajectory path, checkpoint boundary, constants and expected frame.
+ * @return A writer ready for steps beyond the retained step.
+ * @warning Resets frame_count after validation. Later rows can remain physically allocated.
+ * @see verify_boundary()
+ */
 std::unique_ptr<Writer> resume_hdf5(const std::string&, const Boundary&, const Constants&, const Frame&);
 #endif
 }

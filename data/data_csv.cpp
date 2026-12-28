@@ -1,3 +1,9 @@
+/**
+ * @file data_csv.cpp
+ * @brief Reads and appends legacy wide rows and their CSV companions.
+ * @ingroup decco_data
+ */
+
 #include <iostream>
 #include <fstream>
 #include <sstream>

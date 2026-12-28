@@ -1,3 +1,9 @@
+/**
+ * @file data_hdf5.cpp
+ * @brief Manages legacy flat datasets, write counters and string attributes.
+ * @ingroup decco_data
+ */
+
 #ifdef HDF5_ENABLE
 
 #include <iostream>
@@ -55,15 +61,6 @@ void HDF5Handler::createAppendFile(std::vector<double>& data,const std::string d
     }
 }
 
-//@params datasetName is the name of the dataset you want to read
-//@params offset specifies where to start reading in the dataset.
-//			If this value is negative, the offset is applied from the
-//			end of the dataset.
-//@param len specifies the length of data to read starting from the offset.
-//@returns the data requested as a 1d vector of doubles. If the returned vector
-//			is empty, then the read failed, or you specified len=0.
-// If you specify a length longer than the dataset, or an offset further away
-// from zero then the length of the dataset, the whole dataset is returned.
 std::vector<double> HDF5Handler::readFile(const std::string datasetName, hsize_t start=0, hsize_t len=0) {
     std::vector<double> data;
     if (fs::exists(filename)) {
@@ -89,13 +86,6 @@ std::vector<double> HDF5Handler::readFile(const std::string datasetName, hsize_t
 
         data.resize(len);
 
-        // std::cerr<<"START: "<<start<<std::endl;
-        // std::cerr<<"LEN: "<<len<<std::endl;
-        // std::cerr<<"data.size(): "<<data.size()<<std::endl;
-        // std::cerr<<"total_size: "<<total_size<<std::endl;
-        // //start should be
-        // //len should be 3
-
         hsize_t offset[1] = {start};
         hsize_t count[1] = {len};
         dataspace.selectHyperslab(H5S_SELECT_SET, count, offset);
@@ -116,16 +106,6 @@ std::vector<double> HDF5Handler::readFile(const std::string datasetName, hsize_t
     return data;
 }
 
-//@params datasetName is the name of the dataset you want to read
-//@params offset specifies where to start reading in the dataset.
-//			If this value is negative, the offset is applied from the
-//			end of the dataset.
-//@param len specifies the length of data to read starting from the offset.
-//@param file is the .h5 file you want to read
-//@returns the data requested as a 1d vector of doubles. If the returned vector
-//			is empty, then the read failed, or you specified len=0.
-// If you specify a length longer than the dataset, or an offset further away
-// from zero then the length of the dataset, the whole dataset is returned.
 std::vector<double> HDF5Handler::static_readFile(const std::string datasetName, hsize_t start, hsize_t len,bool neg_offset,std::string readfile)
 {
     std::vector<double> data;
@@ -156,13 +136,6 @@ std::vector<double> HDF5Handler::static_readFile(const std::string datasetName, 
         }
 
         data.resize(len);
-
-        // std::cerr<<"START: "<<start<<std::endl;
-        // std::cerr<<"LEN: "<<len<<std::endl;
-        // std::cerr<<"data.size(): "<<data.size()<<std::endl;
-        // std::cerr<<"total_size: "<<total_size<<std::endl;
-        // //start should be
-        // //len should be 3
 
         hsize_t offset[1] = {start};
         hsize_t count[1] = {len};

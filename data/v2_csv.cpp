@@ -1,3 +1,9 @@
+/**
+ * @file v2_csv.cpp
+ * @brief Indexes particle blocks by byte offset and matches optional energy rows by step and time.
+ * @ingroup decco_data
+ */
+
 #include "resume.hpp"
 #include "v2_csv.hpp"
 #include <type_traits>
@@ -296,6 +302,7 @@ std::unique_ptr<Writer> resume_csv(const std::string& path, const Boundary& b,
         throw std::runtime_error("Missing committed CSV data");
     CsvReader reader(path, b);
     if (reader.frame_count() != b.frames) throw std::runtime_error("CSV frame count mismatch");
+    // Validate the saved prefix before the append constructor shortens either file.
     verify_boundary(reader, b, constants, frame);
     return std::make_unique<CsvWriter>(path, constants.size(), b);
 }

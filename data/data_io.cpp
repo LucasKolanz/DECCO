@@ -1,3 +1,9 @@
+/**
+ * @file data_io.cpp
+ * @brief Selects a trajectory backend by extension, CSV suffix and HDF5 schema marker.
+ * @ingroup decco_data
+ */
+
 #include "data_io.hpp"
 #include "legacy_io.hpp"
 #include "v2_csv.hpp"

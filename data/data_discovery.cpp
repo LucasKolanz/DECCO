@@ -1,3 +1,9 @@
+/**
+ * @file data_discovery.cpp
+ * @brief Locates legacy stages and removes unsuitable restart candidates.
+ * @ingroup decco_data
+ */
+
 #include <iostream>
 #include <fstream>
 #include <charconv>

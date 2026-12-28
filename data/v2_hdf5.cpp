@@ -1,3 +1,9 @@
+/**
+ * @file v2_hdf5.cpp
+ * @brief Stores typed v2 arrays and advances the visible frame count after writing all fields.
+ * @ingroup decco_data
+ */
+
 #ifdef HDF5_ENABLE
 #include "resume.hpp"
 #include "v2_hdf5.hpp"
@@ -226,6 +232,7 @@ class HdfWriter final : public Writer {
                                  e.angular_momentum_magnitude};
         for (int i = 0; i < 5; ++i)
             tables.put(energy_names[i], Type::NATIVE_DOUBLE, &values[i]);
+        // Readers use this count to skip reserved rows until every field has been written.
         const Step next = tables.count + 1;
         tables.file.openDataSet("/frame_count").write(&next, Type::NATIVE_UINT64);
         ++tables.count;

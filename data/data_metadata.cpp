@@ -1,3 +1,9 @@
+/**
+ * @file data_metadata.cpp
+ * @brief Generates legacy column headers and HDF5 dataset descriptions.
+ * @ingroup decco_data
+ */
+
 #include <iostream>
 #include <fstream>
 #include <cmath>
