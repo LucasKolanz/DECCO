@@ -20,7 +20,6 @@ void setup(Ball_group& b, const std::string& folder, int steps, int skip)
     fs::create_directories(folder);
     b.attrs.output_folder=folder+"/";
     b.attrs.data_type=1;
-    b.attrs.filetype="csv";
     b.attrs.typeSim=collider;
     b.attrs.JKR=false;
     b.attrs.weld=false;
@@ -31,8 +30,7 @@ void setup(Ball_group& b, const std::string& folder, int steps, int skip)
     b.attrs.simTimeSeconds=steps*0.1;
     b.attrs.timeResolution=skip*0.1;
     b.attrs.simTimeElapsed=0;
-    b.attrs.MAXOMPthreads=1;
-    b.attrs.OMPthreads=99;
+    b.attrs.OMPthreads=2;
     b.attrs.num_writes=9;
     b.attrs.isConnectedFails=2;
     b.attrs.maxConnectedFails=5;
@@ -66,7 +64,7 @@ void cadence(const std::string& folder, unsigned long long start, int stop,
     b.attrs.simTimeElapsed=elapsed;
     const bool ok=debug ? simulation_runner::run(b,start) : b.sim_looper(start);
     assert(ok);
-    assert(b.attrs.OMPthreads==1 && b.attrs.world_rank==0 && b.attrs.world_size==1);
+    assert(b.attrs.OMPthreads==2 && b.attrs.world_rank==0 && b.attrs.world_size==1);
     assert(b.attrs.num_pairs==0 && b.attrs.isConnectedFails==0);
     assert(b.attrs.num_writes==recorded.size());
     const int width=b.data->getWidth("simData"), ew=b.data->getWidth("energy");

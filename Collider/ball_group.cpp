@@ -511,9 +511,9 @@ void Ball_group::updateDTK(const double& velocity)
 }
 
 
-void Ball_group::simInit_cond_and_center(bool add_prefix)
+void Ball_group::simInit_cond_and_center()
 {
-    simulation_initialization::simInit_cond_and_center(*this, add_prefix);
+    simulation_initialization::simInit_cond_and_center(*this);
 }
 
 
@@ -538,49 +538,6 @@ void Ball_group::sim_init_two_cluster(
 int Ball_group::check_restart(std::string folder,bool relax/*=false*/)
 {
     return simulation_io::check_restart(folder, relax);
-}
-
-//with a known slope and intercept, givin N, the number of particles, what is the 
-//optimum number of threads. The function then chooses the power of 2 that is closest
-//to this optimum
-// this function itself is active and returns attrs.MAXOMPthreads.
-int Ball_group::get_num_threads()
-{
-    // int N = attrs.num_particles;
-    // //This is from speed tests on COSINE
-    // double slope = ;
-    // double intercept = ;
-
-    // double interpolatedValue = slope * n + intercept; // Linear interpolation
-    // return std::min(closestPowerOf2(interpolatedValue),attrs.MAXOMPthreads);        // Find the closest power of 2
-
-    //I could only test up to 16 threads so far. Not enough data for linear interp
-    
-
-    int threads;
-    // if (N < 0)
-    // {
-    //     std::cerr<<"ERROR: negative number of particles."<<std::endl;
-    //     exit(-1);
-    // }
-    // else if (N < 80)
-    // {
-    //     threads = 1;
-    // }
-    // else if (N < 100)
-    // {
-    //     threads = 2;
-    // }
-    // else
-    // {
-    //     threads = 16;
-    // }
-
-    // if (threads > attrs.MAXOMPthreads)
-    // {
-        threads = attrs.MAXOMPthreads;
-    // }
-    return threads;
 }
 
 //This function sets rigid.pos and rigid.offset_body for each group
@@ -673,30 +630,10 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
     }
     // t.end_event("UpdateKinPar");
 
-    double Ha = attrs.Ha;
-    double u_r = attrs.u_r;
-    double u_s = attrs.u_s;
-    double kin = attrs.kin;
-    double kout = attrs.kout;
-
-    double h_min = attrs.h_min;
-    double dt = attrs.dt;
-    int num_parts = attrs.num_particles;
-    int threads = attrs.OMPthreads;
-    // bool write_step = attrs.write_step;
-
-    
     long long A;
     long long B;
     long long pc;
     long long lllen = attrs.num_particles;
-    double t0 = omp_get_wtime();
-    // #pragma omp declare reduction(vec3_sum : vec3 : omp_out += omp_in)
-    // #pragma omp parallel for num_threads(threads)\
-    //         reduction(vec3_sum:acc[:num_parts],aacc[:num_parts]) reduction(+:PE) \
-    //         shared(world_rank,world_size,Ha,write_step,lllen,R,pos,vel,m,w,\
-    //             u_r,u_s,moi,kin,kout,distances,h_min,dt)\
-    //         default(none) private(A,B,pc) 
     int touch_step = -1;
 
     for (pc = world_rank + 1; pc <= (((lllen*lllen)-lllen)/2); pc += world_size)
@@ -906,7 +843,7 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
             const double reducedReff = rAeff*rBeff/(rAeff+rBeff);
             // vec3 rollingDisp = reducedR[e]*(nA + nB);
             vec3 rollingDisp = reducedReff*(nA + nB);
-            const double critRollingDisp = 2e-8;
+            constexpr double critRollingDisp = jkr::critical_rolling_displacement;
             const double kr = 12.0*pi*reducedGamma[e];
             if (critRollingDisp < rollingDisp.norm())
             {
@@ -1030,25 +967,10 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
     // t.start_event("CalcVelocityforNextStep");
     for (int Ball = 0; Ball < attrs.num_particles; Ball++) 
     {
-        if (Ball != 0)
-        // if (1)
-        // {
-            // Velocity for next step:
-            vel[Ball] = velh[Ball] + .5 * acc[Ball] * attrs.dt;
-            w[Ball] = wh[Ball] + .5 * aacc[Ball] * attrs.dt;
-            
-        // }
-        // else 
-        // {
-        //     vel[Ball] = {0,0,0};
-        //     w[Ball] = {0,0,1000000};
-        //     // acc[Ball] = {0,0,0};
-        //     // aacc[Ball] = {0,0,0};
-        // } 
+        // Both members of each JKR pair receive the final half kick.
+        vel[Ball] = velh[Ball] + .5 * acc[Ball] * attrs.dt;
+        w[Ball] = wh[Ball] + .5 * aacc[Ball] * attrs.dt;
 
-        /////////////////////////////////
-        // if (true) {
-        /////////////////////////////////
         if (write_step && world_rank == 0)
         {
             simulation_io::record_particle(*this, Ball);
@@ -1436,7 +1358,7 @@ Ball_group::sim_looper(unsigned long long start_step=1)
 
 
 #ifdef GPU_ENABLE
-void
+bool
 Ball_group::sim_looper(unsigned long long start_step=1)
 {
 
@@ -1466,19 +1388,7 @@ Ball_group::sim_looper(unsigned long long start_step=1)
     //Set the number of threads to be appropriate
 
     //Copy the scalars to the GPU
-    Device_attributes local_d_attrs;
-
-    local_d_attrs.kout = attrs.kout;
-    local_d_attrs.kin = attrs.kin;
-    local_d_attrs.Ha = attrs.Ha;
-    local_d_attrs.u_s = attrs.u_s;
-    local_d_attrs.u_s = attrs.u_s;
-    local_d_attrs.h_min = attrs.h_min;
-    local_d_attrs.dt = attrs.dt;
-    local_d_attrs.num_particles = attrs.num_particles;
-    local_d_attrs.num_pairs = attrs.num_pairs;
-
-
+    auto local_d_attrs = make_device_attributes(attrs);
 
     //Copy the arrays to the GPU
     d_attrs = (Device_attributes*) acc_malloc(sizeof(Device_attributes));
@@ -1614,7 +1524,6 @@ Ball_group::sim_looper(unsigned long long start_step=1)
                         // ///////////////////TEMPORARY STOPGAP///////////////////
                     }  // Data export end
                     
-                    attrs.lastWrite = time(nullptr);
                 }
 
 
@@ -1698,7 +1607,8 @@ Ball_group::sim_looper(unsigned long long start_step=1)
         std::cerr << "\n===============================================================\n";
     }
 
-    data->write_checkpoint();
+    data->writeCheckpoint();
+    return true;
 }  // end simLooper
 #endif //GPU looper
 

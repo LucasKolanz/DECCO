@@ -138,12 +138,19 @@ void transfer(Archive& ar, Snapshot& snap, Ball_group& s)
     require(b.frames && b.step < std::numeric_limits<Step>::max() &&
             std::isfinite(b.time) && a.dt > 0 && std::isfinite(a.dt) && a.skip,
             "Invalid restart clock");
+    // V1 records are positional and checksummed. Read retired fields into
+    // local slots and emit their historical defaults on subsequent saves.
+    int legacy_groups_added = 0;
+    bool legacy_mu_scale = false;
+    double legacy_sigma = 0.29, legacy_young = 2e12;
+    double legacy_rolling = -1.0, legacy_sliding = -1.0;
     ar.row("stage", a.seed, a.start_index, a.relax_index, a.num_particles_added,
-           a.num_groups_added, a.isConnectedFails, a.v_custom, a.spaceRange);
+           legacy_groups_added, a.isConnectedFails, a.v_custom, a.spaceRange);
     ar.row("aggregate", a.r_min, a.r_max, a.m_total, a.initial_radius, a.v_collapse,
            a.v_max, a.v_max_prev, a.soc);
-    ar.row("physics", a.kin, a.kout, a.G, a.Ha, a.h_min, a.u_s, a.u_r, a.mu_scale,
-           a.sigma, a.Y, a.cor, a.density, a.critRollingDisp, a.critSlidingDisp);
+    ar.row("physics", a.kin, a.kout, a.G, a.Ha, a.h_min, a.u_s, a.u_r, legacy_mu_scale,
+           legacy_sigma, legacy_young, a.cor, a.density,
+           legacy_rolling, legacy_sliding);
     ar.row("rng", snap.rng);
     if (ar.in) {
         // Reject corrupt dimensions before allocating quadratic storage.
@@ -160,7 +167,6 @@ void transfer(Archive& ar, Snapshot& snap, Ball_group& s)
         a.mid_sim_restart = true;
         a.num_writes = 0;
         a.data_type = snap.csv ? 1 : 0;
-        a.filetype = snap.csv ? "csv" : "h5";
         a.world_rank = getRank();
         a.world_size = getSize();
     }

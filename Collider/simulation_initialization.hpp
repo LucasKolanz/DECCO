@@ -14,9 +14,8 @@ void relaxInit(Ball_group& state, const std::string path);
 void colliderInit(Ball_group& state, const std::string path);
 void aggregationInit(Ball_group& state, const std::string path, const int index);
 void customInit(Ball_group& state);
-/// Center multi-particle systems, initialize forces/diagnostics, optionally
-/// append output naming parameters. Does not reset diagnostic accumulators.
-void simInit_cond_and_center(Ball_group& state, bool add_prefix);
+/// Center multi-particle systems and initialize forces without resetting diagnostic totals.
+void simInit_cond_and_center(Ball_group& state);
 void sim_init_two_cluster(Ball_group& state, const std::string& path,
                           const std::string& projectileName,
                           const std::string& targetName);

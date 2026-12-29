@@ -59,7 +59,6 @@ if __name__ == '__main__':
 				input_json['simTimeSeconds'] = 1e-3
 				input_json['h_min'] = hmin[att]
 				# input_json['simTimeSeconds'] = 0.5e-3 # Original one
-				input_json['radiiFraction'] = rfrac[att]
 				input_json['note'] = 'b1r={}, b2r={}, h_min={}'.format(ri[att],ri[att]/rfrac[att],hmin[att])
 				####################################
 

@@ -17,7 +17,6 @@ static void check(const std::string& folder, bool welded)
     Ball_group balls(1, false);
     balls.attrs.output_folder = folder;
     balls.attrs.data_type = 1;
-    balls.attrs.filetype = "csv";
     balls.attrs.steps = 3;
     balls.attrs.skip = 1;
     balls.attrs.dt = 0;

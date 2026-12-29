@@ -103,7 +103,6 @@ if __name__ == '__main__':
 						input_json['dataFormat'] = "csv"
 						input_json['cor'] = (0.4)**(0.5)
 						input_json['OMPthreads'] = threadsPerTask
-						input_json['MPInodes'] = 1
 						# input_json['impactParameter'] = -1.0
 						# input_json['simTimeSeconds'] = 1e-4
 						# input_json['timeResolution'] = 1e-6

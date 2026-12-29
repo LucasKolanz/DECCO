@@ -121,7 +121,6 @@ if __name__ == '__main__':
 						input_json['M_range'] = f"{m_range[0]}:{m_range[1]}"
 						input_json['output_folder'] = job
 						input_json['OMPthreads'] = threadsPerTask
-						input_json['MPInodes'] = 1
 						input_json['impactParameter'] = -1.0
 
 						input_json['seed'] = u.rand_int()

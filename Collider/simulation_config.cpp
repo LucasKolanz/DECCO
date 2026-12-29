@@ -132,12 +132,10 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
     if (temp_dataFormat == "h5" || temp_dataFormat == "hdf5")
     {
         attrs.data_type = 0;
-        attrs.filetype = "h5";
     }
     else if (temp_dataFormat == "csv")
     {
         attrs.data_type = 1;
-        attrs.filetype = "csv";
     }
     else if (attrs.v2) {
         MPIsafe_print(std::cerr,"Expected csv, h5 or hdf5 for dataFormat.\n");
@@ -200,21 +198,14 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
     set_attribute(inputs,"density",attrs.density);
     set_attribute(inputs,"u_s",attrs.u_s);
     set_attribute(inputs,"u_r",attrs.u_r);
-    set_attribute(inputs,"sigma",attrs.sigma);
-    set_attribute(inputs,"Y",attrs.Y);
     set_attribute(inputs,"cor",attrs.cor);
     set_attribute(inputs,"simTimeSeconds",attrs.simTimeSeconds);
     set_attribute(inputs,"timeResolution",attrs.timeResolution);
     attrs.fourThirdsPiRho = 4. / 3. * pi * attrs.density;
     set_attribute(inputs,"scaleBalls",attrs.scaleBalls);
     set_attribute(inputs,"maxOverlap",attrs.maxOverlap);
-    set_attribute(inputs,"KEfactor",attrs.KEfactor);
 
-    set_attribute(inputs,"MPInodes",attrs.MAXMPInodes);
-    attrs.MPInodes = attrs.MAXMPInodes;
-    set_attribute(inputs,"OMPthreads",attrs.MAXOMPthreads);
-    attrs.MAXOMPthreads = inputs["OMPthreads"];
-    attrs.OMPthreads = attrs.MAXOMPthreads;
+    attrs.OMPthreads = inputs.at("OMPthreads").get<int>();
 
     //Specifying one of these will modify the velocity of the collision
     //If both are specified, then print out a warning and use eta.
@@ -242,17 +233,6 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
     double temp_h_min = -1.0;
     set_attribute(inputs,"h_min",temp_h_min);
     attrs.h_min = temp_h_min * attrs.scaleBalls;
-
-    std::string temp_cone = "default";
-    set_attribute(inputs,"cone",temp_cone);
-    if (temp_cone == std::string("default"))
-    {
-        attrs.cone = pi/2;
-    }
-    else
-    {
-        attrs.cone = std::stod(temp_cone);
-    }
 
     set_attribute(inputs,"properties",attrs.properties);
     set_attribute(inputs,"genBalls",attrs.genBalls);
@@ -287,24 +267,11 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
         attrs.spaceRangeIncrement = std::stod(temp_spaceRangeIncrement);
     }
 
-    set_attribute(inputs,"z0Rot",attrs.z0Rot);
-    set_attribute(inputs,"y0Rot",attrs.y0Rot);
-    set_attribute(inputs,"z1Rot",attrs.z1Rot);
-    set_attribute(inputs,"y1Rot",attrs.y1Rot);
 
     set_attribute(inputs,"simTimeElapsed",attrs.simTimeElapsed);
     set_attribute(inputs,"projectileName",attrs.projectileName);
     set_attribute(inputs,"targetName",attrs.targetName);
 
-    std::string temp_output_prefix = "default";
-    set_attribute(inputs,"output_prefix",temp_output_prefix);
-    if (temp_output_prefix == std::string("default"))
-    {
-        attrs.output_prefix = "";
-    }
-
-    set_attribute(inputs,"radiiFraction",attrs.radiiFraction);
-    attrs.output_width = attrs.num_particles;
 
 }
 

@@ -1,4 +1,4 @@
-// Analytic step fixtures: no contact solver or simulation files.
+// Analytic step fixtures: no simulation files.
 #include "../Collider/ball_group.hpp"
 #include "../Collider/motion_integration.hpp"
 #include <algorithm>
@@ -17,6 +17,26 @@ void near(const vec3& actual, const vec3& expected)
 {
     for (int k = 0; k < 3; ++k) near(actual[k], expected[k]);
 }
+
+#ifndef GPU_ENABLE
+void jkr_pair_velocity_update()
+{
+    // Equal masses with opposite initial accelerations. The particles move
+    // apart and remain outside contact, isolating the velocity update.
+    Ball_group b(2, true);
+    b.attrs.dt = 0.25;
+    b.JKRpropertiesInit(quartz);
+    b.JKRreducedInit();
+    b.pos[0] = {-2,0,0};
+    b.pos[1] = { 2,0,0};
+    b.acc[0] = {-2,0,0};
+    b.acc[1] = { 2,0,0};
+    b.sim_one_step_JKR(1, false);
+    near(b.vel[0], {-0.25,0,0});
+    near(b.vel[1], { 0.25,0,0});
+    near(b.vel[0] + b.vel[1], {0,0,0});
+}
+#endif
 
 void seed_recording(Ball_group& b)
 {
@@ -198,6 +218,9 @@ void zero_dt(bool welded)
 
 int main()
 {
+#ifndef GPU_ENABLE
+    jkr_pair_velocity_update();
+#endif
     particles();
     welded();
     zero_dt(false);

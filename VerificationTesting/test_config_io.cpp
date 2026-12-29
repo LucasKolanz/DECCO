@@ -87,7 +87,23 @@ int main(int argc, char** argv)
     options["output_folder"] = std::string(argv[1]);
     auto job = parse_job(options);
     assert(job.attrs.output_folder == folder && job.attrs.typeSim == BCCA);
-    assert(job.attrs.MAXOMPthreads == 2 && job.attrs.OMPthreads == 2);
+    assert(job.attrs.OMPthreads == 2);
+    // Old jobs can still supply retired keys. They no longer drive parsing.
+    auto legacy_options = options;
+    legacy_options["sigma"] = 0.29;
+    legacy_options["Y"] = 2e12;
+    legacy_options["dynamicTime"] = true;
+    legacy_options["MPInodes"] = 32;
+    legacy_options["radiiFraction"] = 2;
+    legacy_options["cone"] = "unused";
+    legacy_options["KEfactor"] = 0;
+    for (const char* key : {"z0Rot", "z1Rot", "y0Rot", "y1Rot"})
+        legacy_options[key] = 45;
+    const auto previous = parse_job(legacy_options);
+    assert(previous.attrs.dynamicTime);
+    assert(previous.attrs.OMPthreads == 2 && previous.attrs.N == 8);
+    assert(previous.attrs.scaleBalls == job.attrs.scaleBalls);
+
     options["dataSchema"] = "v2";
     assert(parse_job(options).attrs.output_buffer_frames == 10);
     options.erase("outputBufferFrames");
@@ -128,7 +144,7 @@ int main(int argc, char** argv)
     assert(source.attrs.radiiDistribution == logNorm);
     assert(source.attrs.M_min == 3 && source.attrs.M_max == 15);
     assert(source.attrs.v_custom == 2.5 && source.attrs.weld);
-    assert(source.attrs.data_type == 1 && source.attrs.filetype == "csv");
+    assert(source.attrs.data_type == 1);
     assert(!get_JKR(folder));
     assert(source.check_restart(folder) == 0);
     fs::create_directory(folder + "99_simData.csv"); // Directories are ignored.

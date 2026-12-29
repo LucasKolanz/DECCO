@@ -168,7 +168,6 @@ if __name__ == '__main__':
 					input_json['dataFormat'] = "h5"
 					input_json['output_folder'] = job
 					input_json['OMPthreads'] = threadsPerTask
-					input_json['MPInodes'] = totalMPITasks
 					input_json['v_custom'] = 1
 					
 					input_json['projectileName'] = f"/media/kolanzl/easystore/SpaceLab_data/jobsNovus/{job_set_name.split('_')[0]}_relax{rand_int(0,29)}/N_{ns[0]}/T_{'3'}/{ns[0]-3}_RELAXdata.h5"

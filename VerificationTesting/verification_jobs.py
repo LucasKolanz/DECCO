@@ -74,7 +74,7 @@ def base_input(args):
         raise ValueError("Verification plots require --data-schema v2 for HDF5 output")
     config.update(
         data_directory=str(root) + "/", project_directory=str(PROJECT) + "/",
-        seed=args.seed, OMPthreads=args.num_threads, MPInodes=1,
+        seed=args.seed, OMPthreads=args.num_threads,
         dataSchema=schema, dataFormat=fmt, JKR="false", weld="false", dynamicTime=False,
         simTimeSeconds=args.tot_time, timeResolution=args.tot_time / args.num_writes,
         v_custom=str(args.speed), temp=-1, eta=-1, dt=-1, kin=-1, kout=-1,

@@ -69,6 +69,15 @@ fields in this internal file are decimal integers representing the raw
 binary64 bits, including NaN contact sentinels. Only one generation is kept.
 Storage and write work scale as O(N²) for dense pair history.
 
+### V1 compatibility
+
+The stage record retains a slot for the former group append counter.
+The physics record retains slots for friction scaling, Poisson ratio,
+Young's modulus and the two former JKR displacement settings. The reader
+consumes these fields and includes them in checksum verification. The writer
+uses historical defaults for them. Custom values in retired slots are
+discarded on resume. The clock record still preserves dynamicTime.
+
 ## Continuing
 
 Start with the original input configuration, on the same build, with the

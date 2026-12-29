@@ -60,7 +60,6 @@ void attach_writer(Ball_group& b, const std::string& folder, int index)
 {
     b.attrs.output_folder = folder + "/";
     b.attrs.data_type = 1;
-    b.attrs.filetype = "csv";
     b.attrs.skip = 1;
     b.attrs.steps = 2;
     b.init_data(index);

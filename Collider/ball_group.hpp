@@ -91,30 +91,23 @@ struct Device_attributes
  */
 struct Ball_group_attributes
 {
-    std::string project_path = ""; ///< Project location for the job.
     std::string output_folder = ""; ///< Destination directory for stage files.
     std::string data_directory = ""; ///< Base path for simulation data.
     std::string projectileName = ""; ///< Projectile input identifier.
     std::string targetName = ""; ///< Target input identifier.
-    std::string output_prefix = ""; ///< Name fragment for generated output.
     std::string random_folder_template = ""; ///< Template for selecting a projectile directory.
 
-    double radiiFraction = -1; ///< Configured radius fraction [dimensionless].
     bool v2 = false; ///< Selects the v2 output style and restart option.
     static constexpr int default_output_buffer_frames = 10; ///< Default number of saved frames per v2 batch.
     int output_buffer_frames = default_output_buffer_frames; ///< V2 batch size in saves, independent of skip.
     bool debug = false; ///< Enables additional recording during integration.
-    bool write_all = false; ///< Output selection flag carried between stages.
     bool mid_sim_restart = false; ///< True when continuing inside a stage.
 
     // std::string out_folder;
     int num_particles = 0; ///< Number of particle slots in the current storage.
     int num_pairs = -1; ///< Number of unordered pairs, initially -1 before allocation.
     int num_particles_added = 0; ///< Next destination particle index during a merge.
-    int MAXOMPthreads = 1; ///< Configured OpenMP thread limit.
     int OMPthreads = 1; ///< OpenMP thread count for the job.
-    int MAXMPInodes = 1; ///< Configured upper bound for MPI execution.
-    int MPInodes = 1; ///< Configured MPI node count.
     int start_index = 0; ///< Starting stage index.
     unsigned long long start_step = 1; ///< First integration update to execute.
     int relax_index = 0; ///< Input stage selected for relaxation.
@@ -135,7 +128,6 @@ struct Ball_group_attributes
     const std::string sim_meta_data_name = "sim_info"; ///< Legacy simulation metadata attribute.
 
     int seed = -1; ///< Seed for a new random sequence.
-    int output_width = -1; ///< Legacy output width setting.
     distributions radiiDistribution = constant; ///< Radius sampling policy.
     simType typeSim = BPCA; ///< Selected simulation mode.
     double lnSigma = 0.2; ///< Standard deviation of the natural logarithm of radius [dimensionless].
@@ -146,7 +138,6 @@ struct Ball_group_attributes
     bool symmetric = true; ///< Selects symmetric growth when supported.
     bool weld = false; ///< Advances groups as rigid bodies when enabled.
     int num_groups = 1; ///< Number of declared groups, independent of the particle count.
-    int num_groups_added = 0; ///< Group counter carried during assembly.
 
     // Useful values:
     double r_min = -1; ///< Smallest particle radius [cm].
@@ -159,20 +150,17 @@ struct Ball_group_attributes
     double soc = -1; ///< Cached initial radius plus four maximum monomer radii [cm].
 
     ///none of these should be negative so verify they were set before using
-    bool dynamicTime = false; ///< Enables adaptive timestep selection.
-    double G = 6.67e-08; ///< Gravitational constant [cm³/(g s²)].
+    bool dynamicTime = false; ///< Preserved timestep option for branches with adaptive updates. Inactive on master.
+    double G = 6.67e-08; ///< Legacy gravitational constant [cm³/(g s²)]. Self-gravity is disabled.
     double density = -1.0; ///< Bulk material density [g/cm³].
     double u_s = -1.0; ///< Sliding friction coefficient [dimensionless].
     double u_r = -1.0; ///< Rolling friction coefficient [dimensionless].
-    double sigma = -1.0; ///< Configured Poisson ratio [dimensionless].
-    double Y = -1.0; ///< Young's modulus [dyn/cm²].
     double cor = -1.0; ///< Coefficient of restitution [dimensionless].
     double simTimeSeconds = -1.0; ///< Requested duration [s].
     double timeResolution = -1.0; ///< Requested interval between recorded states [s].
     double fourThirdsPiRho = -1.0; ///< Sphere mass prefactor, four thirds times pi times density [g/cm³].
     double scaleBalls = -1.0; ///< Reference monomer radius [cm].
     double maxOverlap = -1.0 ; ///< Allowed fractional overlap [dimensionless].
-    double KEfactor = -1.0; ///< Kinetic energy scale setting [dimensionless].
     double v_custom = -1.0; ///< Relative collision speed [cm/s].
     double temp = -1.0; ///< Temperature used for thermal speed selection [K].
     double eta = -1.0; ///< Requested collision energy ratio [dimensionless].
@@ -180,7 +168,6 @@ struct Ball_group_attributes
     double impactParameter = -1.0; ///< Normalized transverse offset. A negative value requests random placement.
     double Ha = -1.0; ///< Hamaker constant for van der Waals attraction [erg].
     double h_min = -1.0; ///< Minimum surface gap used by the interaction model [cm].
-    double cone = -1.0; ///< Configured cone half-angle [rad].
 
 
     // Simulation Structure
@@ -193,10 +180,6 @@ struct Ball_group_attributes
 
     double spaceRange = -1.0; ///< Radius of the placement region [cm].
     double spaceRangeIncrement = -1.0; ///< Growth increment for the placement region.
-    double z0Rot = -1.0; ///< First aggregate z rotation setting.
-    double y0Rot = -1.0; ///< First aggregate y rotation setting.
-    double z1Rot = -1.0; ///< Second aggregate z rotation setting.
-    double y1Rot = -1.0; ///< Second aggregate y rotation setting.
     double simTimeElapsed = -1.0; ///< Elapsed simulation time in this stage [s].
 
     int N=-1; ///< Target particle count for growth.
@@ -206,25 +189,14 @@ struct Ball_group_attributes
 
     const time_t start = time(nullptr); ///< Object creation time for wall-clock accounting.
     time_t startProgress = 0; ///< Wall-clock reference for progress reports.
-    time_t lastWrite = 0; ///< Wall-clock time of the last write update.
 
-    /////////////////////////////////
-    const double h_min_physical = 2.1e-8; ///< Reference physical surface separation [cm].
-    const double max_mu = 0.5; ///< Upper friction coefficient setting [dimensionless].
-    bool mu_scale = false; ///< Controls friction scaling.
-    /////////////////////////////////
-    // data_type 0 for hdf5 
-    // data_type 1 for csv 
     int data_type = 0; ///< Storage format code, zero for HDF5 and one for CSV.
-    std::string filetype = "h5"; ///< Filename extension for the selected format.
     int num_writes = 0; ///< Pending legacy write counter.
 
     bool allocated = false; ///< True once base host arrays are installed.
 
     //JKR stuff
     bool JKR = false; ///< Selects adhesive JKR contacts. Storage must also be allocated.
-    double critRollingDisp = -1.0; ///< Rolling displacement setting [cm].
-    double critSlidingDisp = -1.0; ///< Sliding displacement setting [cm].
     materials material = amorphousCarbon; ///< Material used to initialize JKR properties.
 
 
@@ -240,31 +212,22 @@ struct Ball_group_attributes
     {
         if (this != &other) // Protect against self-assignment 
         {  
-            project_path = other.project_path;
             output_folder = other.output_folder;
             data_directory = other.data_directory;
             projectileName = other.projectileName;
             targetName = other.targetName;
-            output_prefix = other.output_prefix;
             random_folder_template = other.random_folder_template;
-            filetype = other.filetype;
 
-            radiiFraction = other.radiiFraction;
             debug = other.debug;
             v2 = other.v2;
             output_buffer_frames = other.output_buffer_frames;
-            write_all = other.write_all;
             mid_sim_restart = other.mid_sim_restart;
             allocated = other.allocated;
 
             num_particles = other.num_particles;
             num_particles_added = other.num_particles_added;
             num_groups = other.num_groups;
-            num_groups_added = other.num_groups_added;
-            MAXOMPthreads = other.MAXOMPthreads;
             OMPthreads = other.OMPthreads;
-            MAXMPInodes = other.MAXMPInodes;
-            MPInodes = other.MPInodes;
             start_index = other.start_index;
             start_step = other.start_step;
             relax_index = other.relax_index;
@@ -278,7 +241,6 @@ struct Ball_group_attributes
 
 
             seed = other.seed;
-            output_width = other.output_width;
             radiiDistribution = other.radiiDistribution;
             typeSim = other.typeSim;
             symmetric = other.symmetric;
@@ -303,15 +265,12 @@ struct Ball_group_attributes
             weld = other.weld;
             u_s = other.u_s;
             u_r = other.u_r;
-            sigma = other.sigma;
-            Y = other.Y;
             cor = other.cor;
             simTimeSeconds = other.simTimeSeconds;
             timeResolution = other.timeResolution;
             fourThirdsPiRho = other.fourThirdsPiRho;
             scaleBalls = other.scaleBalls;
             maxOverlap = other.maxOverlap;
-            KEfactor = other.KEfactor;
             v_custom = other.v_custom;
             temp = other.temp;
             eta = other.eta;
@@ -319,7 +278,6 @@ struct Ball_group_attributes
             impactParameter = other.impactParameter;
             Ha = other.Ha;
             h_min = other.h_min;
-            cone = other.cone;
 
             properties = other.properties;
             genBalls = other.genBalls;
@@ -327,20 +285,11 @@ struct Ball_group_attributes
 
             spaceRange = other.spaceRange;
             spaceRangeIncrement = other.spaceRangeIncrement;
-            z0Rot = other.z0Rot;
-            y0Rot = other.y0Rot;
-            z1Rot = other.z1Rot;
-            y1Rot = other.y1Rot;
             simTimeElapsed = other.simTimeElapsed;
 
             // start is const, no need to copy
             startProgress = other.startProgress;
-            lastWrite = other.lastWrite;
-            simTimeElapsed = other.simTimeElapsed;
 
-            // h_min_physical and max_mu are const, no need to copy
-            mu_scale = other.mu_scale;
-            dynamicTime = other.dynamicTime;
 
             data_type = other.data_type;
             num_writes = other.num_writes;
@@ -349,8 +298,6 @@ struct Ball_group_attributes
 
             //JKR stuff
             JKR = other.JKR;
-            critRollingDisp = other.critRollingDisp;
-            critSlidingDisp = other.critSlidingDisp;
             material = other.material;
         }
         return *this;
@@ -358,6 +305,27 @@ struct Ball_group_attributes
 
 };
 
+
+/**
+ * @brief Packs the linear contact and integration parameters for the GPU.
+ * @param[in] attrs Host settings for the current stage.
+ * @return Host copy ready for transfer to the device.
+ * @ingroup decco_ball_group
+ */
+inline Device_attributes make_device_attributes(const Ball_group_attributes& attrs)
+{
+    Device_attributes device{};
+    device.kout = attrs.kout;
+    device.kin = attrs.kin;
+    device.Ha = attrs.Ha;
+    device.u_s = attrs.u_s;
+    device.u_r = attrs.u_r;
+    device.h_min = attrs.h_min;
+    device.dt = attrs.dt;
+    device.num_particles = attrs.num_particles;
+    device.num_pairs = attrs.num_pairs;
+    return device;
+}
 
 /**
  * @brief Owns the particles, pair history and optional welded state of one simulation stage.
@@ -425,6 +393,13 @@ public:
 
 
     #ifdef GPU_ENABLE
+        /**
+         * @brief Advances a linear contact step on the GPU.
+         * @param[in] step Current integration step.
+         * @param[in] write_step Whether to record this step.
+         */
+        void sim_one_step(int step, bool write_step);
+
         vec3* d_accsq = nullptr; ///< Device workspace for linear acceleration contributions.
         vec3* d_aaccsq = nullptr; ///< Device workspace for angular acceleration contributions.
 
@@ -856,8 +831,6 @@ public:
      */
     void parse_meta_data(std::string metadata);
 
-    /// @brief Returns the configured maximum OpenMP thread count.
-    int get_num_threads();
 
 
     //JKR stuff
@@ -950,9 +923,8 @@ public:
     void updateDTK(const double& velocity);
     /**
      * @brief Centers a multi-particle aggregate and initializes its forces.
-     * @param[in] add_prefix Controls generation of the output name prefix.
      */
-    void simInit_cond_and_center(bool add_prefix);
+    void simInit_cond_and_center();
     /**
      * @brief Loads and configures a two-aggregate collision.
      * @param[in] path Job directory.

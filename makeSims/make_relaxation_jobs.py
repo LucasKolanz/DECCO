@@ -115,7 +115,6 @@ if __name__ == '__main__':
 						input_json['temp'] = Temp
 						input_json['N'] = n
 						input_json['OMPthreads'] = 20
-						input_json['MPInodes'] = 1
 						input_json['simType'] = "relax"
 
 						# input_json['seed'] = rand_int()

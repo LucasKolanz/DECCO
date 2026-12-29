@@ -48,7 +48,6 @@ static void generation(bool jkr, int n)
     }
     near(b.attrs.m_total,n*b.m[0]);
     near(b.attrs.r_min,1e-5); near(b.attrs.r_max,1e-5);
-    assert(b.attrs.output_prefix.find(std::to_string(n)+"_R")==0);
     if (n==1) {
         near(b.pos[0],{0,1e-5,0});
     } else {

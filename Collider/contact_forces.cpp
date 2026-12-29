@@ -163,10 +163,6 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
             // Compute sliding friction force:
             const double rel_vel_mag = frame_A_vel_B.norm();
 
-            ////////////////////////////////////////// CALC THIS AT INITIALIZATION for all combos os Ra,Rb
-            // const double u_scale = calc_VDW_force_mag(Ra,Rb,h_min_physical)/
-            //                         vdwForceOnA.norm();         //Friction coefficient scale factor
-            //////////////////////////////////////////
             if (rel_vel_mag > 1e-13)  // NORMAL ONE Divide by zero protection.
             {
                 slideForceOnA = u_s * elastic_force_A_mag * (frame_A_vel_B / rel_vel_mag);

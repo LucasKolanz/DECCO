@@ -152,7 +152,7 @@ Ball_group collision()
     a.simTimeSeconds = final_step*timestep;
     a.timeResolution = cadence*timestep;
     a.simTimeElapsed = 0;
-    a.MAXOMPthreads = a.OMPthreads = 1;
+    a.OMPthreads = 1;
     a.num_particles_added = 2;
     a.Ha = a.u_r = a.u_s = a.G = 0;
     a.kin = 8;
@@ -340,7 +340,6 @@ void compare_schemas(const std::string& folder, Format format)
     auto state = collision();
     state.attrs.output_folder = dir;
     state.attrs.data_type = format == Format::csv ? 1 : 0;
-    state.attrs.filetype = format == Format::csv ? "csv" : "h5";
     state.sim_init_write(2);
     const bool completed = simulation_runner::run(state,1);
     assert(completed);

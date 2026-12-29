@@ -92,7 +92,6 @@ if __name__ == '__main__':
 		input_json['JKR'] = "false"
 		input_json['output_folder'] = job
 		input_json['OMPthreads'] = threadsPerTask
-		input_json['MPInodes'] = totalMPITasks
 
 		# input_json['simTimeSeconds'] = 0.001  
 		# input_json['timeResolution'] = 1e-5

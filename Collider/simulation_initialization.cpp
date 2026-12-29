@@ -101,7 +101,7 @@ void simulation_initialization::relaxInit(Ball_group& state, const std::string p
         }
         // calibrate_dt(0, attrs.v_custom);
     }
-    state.simInit_cond_and_center(false);
+    state.simInit_cond_and_center();
 
 }
 
@@ -111,7 +111,7 @@ void simulation_initialization::colliderInit(Ball_group& state, const std::strin
     state.sim_init_two_cluster(path, state.attrs.projectileName, state.attrs.targetName);
     state.calc_v_collapse(); //Move this into sim_init_two_clusters so it is run when aggregates are centered at origin. Use the larger of the two if different
     state.calibrate_dt(0, state.attrs.v_custom);
-    state.simInit_cond_and_center(true);
+    state.simInit_cond_and_center();
     state.attrs.start_index = state.attrs.num_particles;
 }
 
@@ -160,7 +160,7 @@ void simulation_initialization::aggregationInit(Ball_group& state, const std::st
         // getMass();
         if (state.attrs.dt < 0)
             state.calibrate_dt(0, state.attrs.v_custom);
-        state.simInit_cond_and_center(false);
+        state.simInit_cond_and_center();
     }
     else if (restart == 0 || just_restart)
     {
@@ -182,7 +182,7 @@ void simulation_initialization::aggregationInit(Ball_group& state, const std::st
         }
 
 
-        state.simInit_cond_and_center(true);
+        state.simInit_cond_and_center();
         state.calibrate_dt(0, state.attrs.v_custom);
 
 
@@ -304,7 +304,7 @@ void simulation_initialization::customInit(Ball_group& state)
     state.calc_helpfuls(true);
     state.attrs.m_total = state.getMass();
     state.calc_v_collapse();
-    state.simInit_cond_and_center(false);
+    state.simInit_cond_and_center();
     // if (attrs.dt < 0)
     if (1)
     {
@@ -320,7 +320,7 @@ void simulation_initialization::customInit(Ball_group& state)
     }
 }
 
-void simulation_initialization::simInit_cond_and_center(Ball_group& state, bool add_prefix)
+void simulation_initialization::simInit_cond_and_center(Ball_group& state)
 {
     std::string message("==================\ndt: "
                         + formatting::scientific(state.attrs.dt, 6) + '\n'
@@ -351,14 +351,6 @@ void simulation_initialization::simInit_cond_and_center(Ball_group& state, bool 
         state.init_conditions();
     }
 
-
-    // Name the file based on info above:
-    if (add_prefix)
-    {
-        state.attrs.output_prefix += "_k" + formatting::scientific(state.attrs.kin)
-            + "_Ha" + formatting::scientific(state.attrs.Ha)
-            + "_dt" + formatting::scientific(state.attrs.dt) + "_";
-    }
 
 }
 
@@ -476,7 +468,4 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
     //move center of mass to origin
     state.to_origin();
 
-    // attrs.output_prefix = projectileName + targetName + "T" + rounder(attrs.KEfactor, 4) + "_vBig" +
-    //                 scientific(vBig) + "_vSmall" + scientific(vSmall) + "_IP" +
-    //                 rounder(attrs.impactParameter * 180 / 3.14159, 2) + "_rho" + rounder(attrs.density, 4);
 }

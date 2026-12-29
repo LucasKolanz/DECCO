@@ -37,7 +37,7 @@ void simulation_io::init_data(Ball_group& state, int counter)
     std::string sav_file;
     if (state.attrs.data_type == 0) //h5
     {
-        sav_file = state.attrs.output_folder+std::to_string(counter)+"_"+type+"data."+state.attrs.filetype;
+        sav_file = state.attrs.output_folder+std::to_string(counter)+"_"+type+"data.h5";
     }
     else if (state.attrs.data_type == 1) //csv
     {
@@ -45,7 +45,7 @@ void simulation_io::init_data(Ball_group& state, int counter)
     }
     else
     {
-        std::string message("ERROR: data_type '"+state.attrs.filetype+"' not supported.\n");
+        std::string message("ERROR: data_type '"+std::to_string(state.attrs.data_type)+"' not supported.\n");
         MPIsafe_print(std::cerr,message);
         MPIsafe_exit(EXIT_FAILURE);
     }
@@ -769,7 +769,6 @@ void record_legacy(Ball_group& s, unsigned long long current)
                   << "\nData Write to " << s.data->getFileName() << "\n";
         flush(s);
     }
-    s.attrs.lastWrite = time(nullptr);
 }
 
 } // namespace

@@ -107,15 +107,16 @@ void noncontact_and_pair_history()
         near(b.PE, potential);
         near(b.distances[0], distance);
     }
-    // In contact the same clamped VDW attraction is combined with gravity
-    // and the spring. Preserve the existing PE convention (no gravity term).
+    // Match subsequent linear steps even when a legacy input supplies nonzero G.
     b.pos[1] = {1.5,0,0};
-    b.attrs.G = 9;
-    b.PE = 0;
-    b.init_conditions();
-    near(b.acc[0], {force + 2,0,0}); // VDW + 4 gravity - 2 spring.
-    near(b.acc[1], {-force - 2,0,0});
-    near(b.PE, potential + 1);
+    for (double gravity : {0.0, 9.0}) {
+        b.attrs.G = gravity;
+        b.PE = 0;
+        b.init_conditions();
+        near(b.acc[0], {force - 2,0,0});
+        near(b.acc[1], {2 - force,0,0});
+        near(b.PE, potential + 1);
+    }
     b.freeMemory();
 
     Ball_group three(3, false);

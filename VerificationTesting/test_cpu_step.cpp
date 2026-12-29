@@ -22,7 +22,7 @@ void run_case(const std::string& folder, bool welded, bool contact,
     Ball_group b(2,false);
     fs::create_directories(folder);
     b.attrs.output_folder=folder+"/";
-    b.attrs.data_type=1; b.attrs.filetype="csv";
+    b.attrs.data_type=1;
     b.attrs.typeSim=collider;
     b.attrs.steps=3; b.attrs.skip=1;
     b.attrs.JKR=false; b.attrs.weld=welded;

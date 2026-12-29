@@ -35,6 +35,16 @@ class ComparisonTests(unittest.TestCase):
     def compare(self, allow=False):
         return comparison.compare_stage(self.left, self.right, 1, 1e-10, 0, 1e-8, allow)
 
+    def test_retired_inputs(self):
+        diff = comparison.input_differences
+        old = {"sigma": 0.29, "seed": 101, "u_r": 0.01}
+        new = {"seed": 101, "u_r": 0.01}
+        self.assertEqual(diff(old, new), (["sigma"], []))
+        self.assertEqual(diff(old, new, True), ([], ["sigma"]))
+        self.assertEqual(diff(new, old, True), (["sigma"], []))
+        self.assertEqual(diff(old, dict(old, sigma=0.3), True), (["sigma"], []))
+        self.assertEqual(diff(old, {"seed": 102}, True), (["seed", "u_r"], ["sigma"]))
+
     def test_velocity(self):
         self.modern(self.left)
         self.modern(self.right, velocity=2)

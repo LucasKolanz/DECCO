@@ -9,6 +9,7 @@
 #include "../utilities/random_sampling.hpp"
 #include <iostream>
 #include "../utilities/MPI_utilities.hpp"
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <fstream>
@@ -52,6 +53,10 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
     const auto path = base + (h5 ? "data.h5" : "trajectory.csv");
     Ball_group original(2,false), restored;
     configure(original);
+    original.attrs.dynamicTime = true;
+    original.attrs.cor = 0.375;
+    original.attrs.density = 2.25;
+    original.attrs.isConnectedFails = 2;
     random_engine::seed_generators(101);
     std::unique_ptr<Writer> writer;
     if (!getRank()) {
@@ -69,6 +74,20 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
     save(original, 2, writer.get(), Energy{1,2,3,4,5});
     const auto expected = random_engine::random_gaussian();
     if (!getRank()) {
+        // Preserve V1 widths independently of the reader. The tag precedes
+        // eight stage fields and fourteen physics fields.
+        {
+            std::ifstream archive(base+"restart.csv");
+            std::string line;
+            for (const char* tag : {"DECCO_RESTART_V1", "output", "clock",
+                                    "stage", "aggregate", "physics"}) {
+                const bool read = bool(std::getline(archive, line));
+                assert(read && line.rfind(std::string(tag)+",", 0) == 0);
+                if (line.rfind("stage,", 0) == 0)
+                    assert(std::count(line.begin(), line.end(), ',') == 8);
+            }
+            assert(std::count(line.begin(), line.end(), ',') == 14);
+        }
         // A subsequent output reached disk but its checkpoint did not.
         Frame extra{4,0.5,{{0,0,{},{},{}},{1,0,{},{},{}}},std::nullopt};
         writer->append_frame(extra);
@@ -84,6 +103,8 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
     random_engine::seed_generators(999);
     writer = resume(restored, path);
     assert(random_engine::random_gaussian() == expected);
+    assert(restored.attrs.dynamicTime && restored.attrs.isConnectedFails == 2);
+    assert(restored.attrs.cor == 0.375 && restored.attrs.density == 2.25);
     assert(restored.attrs.start_step == 3 && restored.attrs.simTimeElapsed == 0.25);
     assert(restored.attrs.num_particles_added == 2 && restored.attrs.skip == 2);
     assert(restored.velh[1].y == -3 && restored.wh[1].x == 4);

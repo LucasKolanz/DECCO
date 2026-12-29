@@ -83,7 +83,6 @@ Counter integrate(Ball_group& s, Counter first, Output output, decco::io::Writer
     simulation_restart::FrameBuffer buffer(writer);
     a.world_rank = getRank();
     a.world_size = getSize();
-    a.OMPthreads = s.get_num_threads();
     if (!a.world_rank) a.startProgress = time(nullptr);
     if (v2 && !a.mid_sim_restart) simulation_io::record_frame(s, 0, output, buffer);
 

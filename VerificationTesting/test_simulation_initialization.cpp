@@ -1,7 +1,6 @@
 // Shared setup-stage regression fixtures; no files or simulation timesteps.
 #include "../Collider/ball_group.hpp"
 #include "../Collider/simulation_initialization.hpp"
-#include "../utilities/formatting.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -27,7 +26,6 @@ void setup(Ball_group& b, bool jkr, bool welded)
     b.attrs.dt=0.125;
     b.attrs.skip=2;
     b.attrs.steps=10;
-    b.attrs.output_prefix="fixture";
     b.attrs.num_writes=7;
     b.attrs.simTimeElapsed=0.25;
     b.KE=10; b.PE=5;
@@ -72,7 +70,7 @@ void centered_setup(bool jkr, bool welded)
         b.attrs.Ha=6; // JKR's separated-particle branch must not use VDW attraction.
         b.n_hats[0]=b.n_hats[1]={9,9,9};
     }
-    b.simInit_cond_and_center(false);
+    b.simInit_cond_and_center();
     near(b.pos[0],{-1,0,0}); near(b.pos[1],{2,0,0});
     near(b.getCOM(),{0,0,0});
     near(b.KE,11); near(b.PE,5);
@@ -80,7 +78,6 @@ void centered_setup(bool jkr, bool welded)
     // Centering must precede angular-momentum evaluation: contribution is -2z,
     // whereas evaluating at the original positions would give +6z.
     near(b.ang_mom,{0,1,-2});
-    assert(b.attrs.output_prefix=="fixture");
     for (int i=0; i<2; ++i) {
         near(b.acc[i],{0,0,0}); near(b.aacc[i],{0,0,0});
     }
@@ -95,14 +92,10 @@ void centered_setup(bool jkr, bool welded)
         near(b.rigid.vel[0],{0,1,0}); near(b.rigid.vel[1],{0,0,0});
         near(b.rigid.acc[0],{0,0,0}); near(b.rigid.acc[1],{0,0,0});
     }
-    const std::string suffix="_k"+formatting::scientific(b.attrs.kin)+"_Ha"+formatting::scientific(b.attrs.Ha)
-                             +"_dt"+formatting::scientific(b.attrs.dt)+"_";
-    simulation_initialization::simInit_cond_and_center(b,true);
-    assert(b.attrs.output_prefix=="fixture"+suffix);
+    simulation_initialization::simInit_cond_and_center(b);
     near(b.KE,12); near(b.PE,5);
     near(b.mom,{1,4,0}); near(b.ang_mom,{0,1,-4});
-    b.simInit_cond_and_center(true);
-    assert(b.attrs.output_prefix=="fixture"+suffix+suffix);
+    b.simInit_cond_and_center();
     near(b.KE,13); near(b.ang_mom,{0,1,-6});
     unchanged_output(b);
     b.freeMemory();
@@ -113,12 +106,11 @@ void single_particle(bool jkr)
     setup(b,jkr,false);
     b.attrs.m_total=1;
     b.pos[0]={2,0,0}; b.vel[0]={0,2,0}; b.w[0]={0,0,3};
-    b.simInit_cond_and_center(false);
+    b.simInit_cond_and_center();
     near(b.pos[0],{2,0,0}); // Existing single-particle exception: no centering.
     near(b.KE,13.8); near(b.PE,5);
     near(b.mom,{1,2,0}); near(b.ang_mom,{0,1,5.2});
     near(b.acc[0],{0,0,0}); near(b.aacc[0],{0,0,0});
-    assert(b.attrs.output_prefix=="fixture");
     unchanged_output(b);
     b.freeMemory();
 }

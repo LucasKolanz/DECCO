@@ -139,6 +139,20 @@ def plot(path, times, curves):
     plt.close(fig)
 
 
+# Only allow omissions from the candidate when crossing the Step 35.4 cleanup.
+RETIRED_35_4 = frozenset({
+    "KEfactor", "MPInodes", "Y", "cone", "output_prefix", "project_path",
+    "radiiFraction", "sigma", "y0Rot", "y1Rot", "z0Rot", "z1Rot",
+})
+
+
+def input_differences(baseline, candidate, allow_retired=False):
+    omitted = (baseline.keys() - candidate.keys()) & RETIRED_35_4 if allow_retired else set()
+    differences = sorted(k for k in (baseline.keys() | candidate.keys()) - omitted
+                         if k not in baseline or k not in candidate or baseline[k] != candidate[k])
+    return differences, sorted(omitted)
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("baseline", type=int)
@@ -152,6 +166,8 @@ def main():
                      help="Allow one additional trailing v2 save against legacy")
     cli.add_argument("--skip-jkr", action="store_true",
                      help="Exclude JKR cases from comparisons and validation plots")
+    cli.add_argument("--allow-retired-inputs", action="store_true",
+                     help="Allow Step 35.4 keys present only in the older baseline")
     cli.add_argument("--no-plots", action="store_true")
     args = cli.parse_args()
     if args.baseline == args.candidate:
@@ -186,8 +202,9 @@ def main():
                     for key in ("output_folder","note","dataFormat","dataSchema","outputBufferFrames","project_directory","data_directory"):
                         for config in configs:
                             config.pop(key, None)
-                    keys = sorted(k for k in configs[0].keys() | configs[1].keys()
-                                  if k not in configs[0] or k not in configs[1] or configs[0][k] != configs[1][k])
+                    keys, omitted = input_differences(configs[0], configs[1], args.allow_retired_inputs)
+                    if omitted:
+                        print(f"{label} — allowed retired baseline keys {omitted}")
                     if keys:
                         raise ValueError(f"Different inputs {keys}")
                     a, b = map(stage_indices, folders)

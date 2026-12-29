@@ -64,7 +64,7 @@ void runAggregation(std::string path, int num_balls, StateCheck check)
     if (check) check(O);
 
     std::string message;
-    message = "Asking for "+std::to_string(O.get_num_threads())+" threads.\n";
+    message = "Asking for "+std::to_string(O.attrs.OMPthreads)+" threads.\n";
     MPIsafe_print(std::cerr,message);
 
     if  (!O.attrs.mid_sim_restart && O.attrs.typeSim != BAPA)
@@ -87,7 +87,7 @@ void runAggregation(std::string path, int num_balls, StateCheck check)
         if (world_rank == 0)
         {
             O.sim_init_write(O.attrs.num_particles);
-            std::cerr<<"Asking for "<<O.get_num_threads()<<" thread(s)."<<std::endl;
+            std::cerr<<"Asking for "<<O.attrs.OMPthreads<<" thread(s)."<<std::endl;
         }
 
         bool success = O.sim_looper(1);

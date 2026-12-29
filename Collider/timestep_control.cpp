@@ -217,23 +217,13 @@ double timestep_control::getVelMax(Ball_group& state)
 
     // todo - make this a manual set true or false to use soc so we know if it is being used or not.
     if (state.attrs.soc > 0) {
-        int counter = 0;
         for (int Ball = 0; Ball < state.attrs.num_particles; Ball++) {
             if (state.vel[Ball].norm() > state.attrs.v_max)
             {
                 state.attrs.v_max = state.vel[Ball].norm();
             }
-            /////////////////SECTION COMMENTED FOR ACCURACY TESTS
-            // Only consider balls moving toward com and within 4x initial radius around it.
-            // const vec3 fromCOM = pos[Ball] - getCOM();
-            // if (acos(vel[Ball].normalized().dot(fromCOM.normalized())) > cone && fromCOM.norm() < soc) {
-            //     if (vel[Ball].norm() > v_max) { v_max = vel[Ball].norm(); }
-            // } else {
-            //     counter++;
-            // }
         }
 
-        // MPIsafe_print(std::cerr,'(' + std::to_string(counter) + " spheres ignored"+ ") \n");
     } else {
         for (int Ball = 0; Ball < state.attrs.num_particles; Ball++) {
 

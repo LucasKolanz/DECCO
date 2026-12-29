@@ -102,7 +102,6 @@ void fresh_case(const json& defaults, std::string folder,
     }
     assert(std::isfinite(b.attrs.dt) && b.attrs.dt>0);
     assert(b.attrs.steps>0 && b.attrs.skip>0);
-    assert(b.attrs.output_prefix.find("2_R")==0);
     b.freeMemory();
 }
 void invalid_relax(const json& defaults, std::string folder, int index, bool direct)

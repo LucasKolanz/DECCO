@@ -73,7 +73,6 @@ if __name__ == '__main__':
 				input_json['N'] = n
 				input_json['output_folder'] = job
 				input_json['OMPthreads'] = 1
-				input_json['MPInodes'] = 1
 
 				# input_json["timeResolution"] = 1e-05
 

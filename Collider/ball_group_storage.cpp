@@ -239,7 +239,6 @@ void Ball_group::reset_storage_counts() noexcept
     attrs.num_pairs = 0;
     attrs.num_particles_added = 0;
     attrs.num_groups = 0;
-    attrs.num_groups_added = 0;
     attrs.num_writes = 0;
 }
 

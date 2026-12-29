@@ -158,7 +158,6 @@ if __name__ == '__main__':
 					input_json['dataFormat'] = "h5"
 					input_json['output_folder'] = job
 					input_json['OMPthreads'] = threadsPerTask
-					input_json['MPInodes'] = totalMPITasks
 					input_json['v_custom'] = 1
 					
 					input_json['projectileName'] = f"/home/kolanzl/novus/kolanzl/SpaceLab_data/jobs/reference_jobs/{job_set_name.split('_')[0]}_relax{rand_int(0,30)}/N_{ns[0]}/T_{'3'}/"

@@ -19,6 +19,29 @@ void near(const vec3& actual, const vec3& expected)
 {
     for (int k = 0; k < 3; ++k) near(actual[k], expected[k]);
 }
+void device_parameters()
+{
+    Ball_group_attributes a;
+    a.kin = 8;
+    a.kout = 4;
+    a.Ha = 0.25;
+    a.u_s = 0.1;
+    a.u_r = 1e-5;
+    a.h_min = 1e-6;
+    a.dt = 1e-10;
+    a.num_particles = 4;
+    a.num_pairs = 6;
+    const auto device = make_device_attributes(a);
+    assert(device.u_s == a.u_s && device.u_r == a.u_r);
+    assert(device.kin == a.kin && device.kout == a.kout);
+    assert(device.Ha == a.Ha && device.h_min == a.h_min);
+    assert(device.dt == a.dt);
+    assert(device.num_particles == 4 && device.num_pairs == 6);
+    a.u_r = 0;
+    const auto sliding_only = make_device_attributes(a);
+    assert(sliding_only.u_r == 0 && sliding_only.u_s == a.u_s);
+}
+
 void setup(Ball_group& b)
 {
     b.attrs.weld = false;
@@ -213,6 +236,7 @@ void wrapper_and_single_particle()
 
 int main()
 {
+    device_parameters();
     loading_and_unloading();
     friction();
     attraction_and_contact();

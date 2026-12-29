@@ -60,7 +60,6 @@ if __name__ == '__main__': #Important for multiprocessing to put your main funct
 		input_json['genBalls'] = 2
 		input_json['radiiDistribution'] = 'constant'
 		input_json['simTimeSeconds'] = 1e-3
-		input_json['radiiFraction'] = value
 		####################################
 		with open(folders[index] + "input.json",'w') as fp:
 			json.dump(input_json,fp,indent=4)

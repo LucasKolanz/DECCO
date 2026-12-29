@@ -11,7 +11,7 @@ in `Collider/simulation_initialization.hpp/.cpp`:
 - `colliderInit`: two-cluster preparation, calibration, and shared setup.
 - `aggregationInit`: new-growth versus loaded/restarted aggregate setup.
 - `customInit`: the existing hardcoded three-particle setup.
-- `simInit_cond_and_center`: centering, initial-force dispatch, and output prefix.
+- `simInit_cond_and_center`: centering and initial-force dispatch.
 - `sim_init_two_cluster`: loading, group assignment, positioning, and merging.
 
 The module owns no storage. Constructors, allocation/copy/merge methods, the
@@ -43,7 +43,7 @@ reference. In particular:
 through its public wrapper and module entry point. Fixtures cover unequal-mass
 centering, centering before angular-momentum accumulation, ordinary and welded
 spring/VDW initialization, existing non-welded JKR dispatch, the single-particle
-no-centering exception, prefix enable/disable/repetition, accumulation on repeated
+no-centering exception, accumulation on repeated
 calls, and unchanged timestep/output bookkeeping and half-step arrays.
 
 These fixtures do not run file-based relax, collision, aggregation, or custom

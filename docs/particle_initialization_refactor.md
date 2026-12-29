@@ -10,7 +10,7 @@ Five existing Ball_group methods delegate to particle_initialization.hpp/.cpp:
 - sphereInit: intrinsic inertia, zero spin, initial random positions and placement.
 - placeBalls: one/two-particle seed layouts and larger-field overlap rejection.
 - generate_ball_field: coordinate allocation, material setup, radii, masses,
-  pair properties, placement, cached properties and output prefix generation.
+  pair properties, placement and cached properties.
 
 The module owns no storage. Public Ball_group signatures and all call sites stay
 unchanged. Formulas, random-draw order, diagnostics and initialization order are

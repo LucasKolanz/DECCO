@@ -32,14 +32,6 @@ void particle_initialization::generate_ball_field(Ball_group& state, const int n
 
     state.calc_helpfuls();
 
-    state.attrs.output_prefix = std::to_string(nBalls)
-        + "_R" + formatting::scientific(state.getRadius(state.getCOM()))
-        + "_v" + formatting::scientific(state.attrs.v_custom)
-        + "_cor" + formatting::decimal_prefix(sqrtf(state.attrs.cor), 4)
-        + "_mu" + formatting::decimal_prefix(state.attrs.u_s, 3)
-        + "_rho" + formatting::decimal_prefix(state.attrs.density, 4);
-
-
 }
 
 void particle_initialization::sphereInit(Ball_group& state)

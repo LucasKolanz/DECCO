@@ -92,11 +92,9 @@ if __name__ == '__main__':
 				input_json['N'] = n
 				input_json['output_folder'] = job
 				input_json['OMPthreads'] = 1
-				input_json['MPInodes'] = 1
 
 				input_json['seed'] = 100
 				input_json['radiiDistribution'] = 'constant'
-				input_json['radiiFraction'] = 2
 				input_json['genBalls'] = 2
 
 				input_json['impactParameter'] = -1.0

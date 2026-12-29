@@ -126,7 +126,7 @@ void initial_forces::init_conditions_JKR(Ball_group& state)
 
                 //rolling
                 const vec3 rollingDisp = state.reducedR[e]*(nA + nB);
-                const double critRollingDisp = 2e-8;
+                constexpr double critRollingDisp = jkr::critical_rolling_displacement;
                 if (critRollingDisp < rollingDisp.norm())
                 {
                     std::cerr<<"ROLLING DISP GREATER THAN CRIT DISP in init_conditions_JKR"<<std::endl;
@@ -274,9 +274,7 @@ void initial_forces::init_conditions(Ball_group& state)
                 // Elastic force:
                 const vec3 elasticForceOnA = -k * overlap * .5 * (rVecab / dist);
 
-                // Gravity force:
-                const vec3 gravForceOnA = (state.attrs.G * state.m[A] * state.m[B] / (dist * dist)) * (rVecab / dist);
-
+                // Match the linear integration loop, which omits self-gravity.
                 // Sliding and Rolling Friction:
                 vec3 slideForceOnA{0, 0, 0};
                 vec3 rollForceA{0, 0, 0};
@@ -311,7 +309,7 @@ void initial_forces::init_conditions(Ball_group& state)
                 }
 
                 // Total forces on a:
-                totalForceOnA = gravForceOnA + elasticForceOnA + slideForceOnA + vdwForceOnA;
+                totalForceOnA = elasticForceOnA + slideForceOnA + vdwForceOnA;
 
                 // Total torque a and b:
                 // torqueA = r_a.cross(slideForceOnA + rollForceA);
@@ -343,8 +341,7 @@ void initial_forces::init_conditions(Ball_group& state)
 
             } else  // Non-contact forces:
             {
-                // No collision: Include gravity and vdw:
-                // const vec3 gravForceOnA = (G * m[A] * m[B] / (dist * dist)) * (rVecab / dist);
+                // Separated particles interact through van der Waals attraction.
 
                 // Cohesion (non-contact) h must be positive or h + Ra + Rb becomes catastrophic
                 // cancellation:
@@ -365,7 +362,7 @@ void initial_forces::init_conditions(Ball_group& state)
                       (h2 + twoRah + twoRbh + 4 * Ra * Rb) * (h2 + twoRah + twoRbh + 4 * Ra * Rb))) *
                     rVecab.normalized();
 
-                totalForceOnA = vdwForceOnA;  // +gravForceOnA;
+                totalForceOnA = vdwForceOnA;
 
                 // PE += -G * m[A] * m[B] / dist; // Gravitational
 
