@@ -6,7 +6,7 @@
 #include "simulation_io.hpp"
 #include <iostream>
 #include "../utilities/random_engine.hpp"
-#include "../utilities/json_io.hpp"
+#include "../external/json/single_include/nlohmann/json.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include <ctime>
 #include <fstream>
@@ -16,12 +16,7 @@ namespace simulation_workflow {
 
 int set_seed_from_input(const std::string& directory, const std::string& seed_file)
 {
-    const auto inputs = json_io::read_input(directory);
-    if (!inputs.contains("seed")) {
-        MPIsafe_print(std::cerr, "ERROR: no 'seed' in input file. Now exiting . . .\n");
-        MPIsafe_exit(-1);
-    }
-
+    const auto inputs = simulation_config::resolved_input(directory);
     const auto& requested = inputs.at("seed");
     int seed = requested == "default" ? static_cast<unsigned int>(std::time(nullptr))
                                       : requested.get<unsigned int>();

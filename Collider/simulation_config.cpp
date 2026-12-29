@@ -5,174 +5,143 @@
 #include "../utilities/json_io.hpp"
 #include "../utilities/formatting.hpp"
 #include <algorithm>
+#include <cstdlib>
+#include <fstream>
+#include <cctype>
 #include <cmath>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <limits>
 
+namespace {
+using nlohmann::json;
+
+json load_defaults()
+{
+    const char* path = std::getenv("DECCO_DEFAULT_INPUT");
+    if (!path || !*path) {
+#ifdef DECCO_DEFAULT_INPUT_PATH
+        path = DECCO_DEFAULT_INPUT_PATH;
+#else
+        path = "../default_files/default_input.json";
+#endif
+    }
+    std::ifstream stream(path);
+    if (!stream) throw std::runtime_error(std::string("Cannot open DECCO defaults: ") + path);
+    try {
+        auto defaults = json::parse(stream);
+        if (!defaults.is_object()) throw std::invalid_argument("expected a JSON object");
+        return defaults;
+    } catch (const std::exception& error) {
+        throw std::runtime_error(std::string("Invalid defaults in ") + path + ": " + error.what());
+    }
+}
+
+int positive_integer(const json& inputs, const char* key)
+{
+    const auto& value = inputs.at(key);
+    if (!value.is_number_integer() || value <= 0 || value > std::numeric_limits<int>::max())
+        throw std::invalid_argument(std::string(key) + " must be a positive integer");
+    return value.get<int>();
+}
+
+bool flag(const json& inputs, const char* key)
+{
+    const auto& value = inputs.at(key);
+    if (value.is_boolean()) return value.get<bool>();
+    if (value == "true" || value == "True" || value == "1") return true;
+    if (value == "false" || value == "False" || value == "0") return false;
+    throw std::invalid_argument(std::string("Expected true or false for ") + key);
+}
+} // namespace
+
+nlohmann::json simulation_config::resolved_input(const std::string& directory, bool job)
+{
+    // Hold one defaults snapshot across all stages. Read each requested job separately.
+    static const auto defaults = load_defaults();
+    const auto input = json_io::read_input(directory);
+    if (!input.is_object()) throw std::invalid_argument("Expected an input.json object");
+    if (job && (!input.contains("simType") || !input.contains("output_folder")))
+        throw std::invalid_argument("Job requires explicit simType and output_folder");
+
+    auto merged = defaults;
+    merged.update(input); // A supplied null is an invalid value, never a request to inherit.
+    for (auto it = merged.begin(); it != merged.end(); ) {
+        if (!it.key().empty() && it.key().front() == '_') it = merged.erase(it);
+        else ++it;
+    }
+    return merged;
+}
+
 void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::string location, bool job)
 {
-    MPIsafe_print(std::cerr,std::string("Parsing input file: "+location+"input.json\n"));
-    using json_io::set_attribute;
-    auto inputs = json_io::read_input(location);
-    if (job) {
-        if (inputs.value("output_folder", std::string{}).empty())
-            throw std::invalid_argument("Missing output_folder");
-        if (!inputs.contains("simType"))
-            throw std::invalid_argument("Missing simType");
-        if (!inputs.contains("OMPthreads") || !inputs["OMPthreads"].is_number_integer() ||
-            inputs["OMPthreads"] <= 0 || inputs["OMPthreads"] > std::numeric_limits<int>::max())
-            throw std::invalid_argument("OMPthreads must be a positive integer");
-    }
-    set_attribute(inputs,"output_folder",attrs.output_folder);
-    if (attrs.output_folder == "")
-    {
-        MPIsafe_print(std::cerr,"ERROR: output_folder not specified in input.json. This cannot be left blank.");
-        MPIsafe_exit(-1);
-    }
-
+    MPIsafe_print(std::cerr, "Parsing input file: " + location + "input.json\n");
+    const auto inputs = resolved_input(location, job);
+    if (!inputs.at("output_folder").is_string() || inputs.at("output_folder") == "" ||
+        inputs.at("output_folder") == "default")
+        throw std::invalid_argument("Expected an explicit output_folder");
+    inputs.at("output_folder").get_to(attrs.output_folder);
     if (job && attrs.output_folder.back() != '/') attrs.output_folder += '/';
-    set_attribute(inputs,"data_directory",attrs.data_directory);
-    set_attribute(inputs,"random_folder_template",attrs.random_folder_template);
-    std::string temp_sim_type = "";
-    set_attribute(inputs,"simType",temp_sim_type);
-    std::string temp_symmetric = "";
-    set_attribute(inputs,"symmetric",temp_symmetric);
-    if (temp_sim_type == "BPCA")
-    {
-        attrs.typeSim = BPCA;
-    }
-    else if (temp_sim_type == "BCCA")
-    {
-        attrs.typeSim = BCCA;
-        if (temp_symmetric == "True" || temp_symmetric == "true" || temp_symmetric == "1")
-        {
-            attrs.symmetric = true;
-        }
-        else if (temp_symmetric == "False" || temp_symmetric == "false" || temp_symmetric == "0")
-        {
-            attrs.symmetric = false;
-        }
-        else
-        {
-            MPIsafe_print(std::cerr,"Simulation input 'symmetric' must be either true or false. Setting to 'true' as default.");
-            attrs.symmetric = true;
-        }
-    }
-    else if (temp_sim_type == "BAPA")
-    {
-        attrs.typeSim = BAPA;
-    }
-    else if (temp_sim_type == "collider")
-    {
-        attrs.typeSim = collider;
-    }
-    else if (temp_sim_type == "relax")
-    {
-        attrs.typeSim = relax;
-        set_attribute(inputs,"relaxIndex",attrs.relax_index);
-        // attrs.relax_index = inputs["relaxIndex"];
-    }
-    else if (temp_sim_type == "custom")
-    {
-        attrs.typeSim = custom;
-    }
-    else if (job) {
-        throw std::invalid_argument("Unknown simType: " + temp_sim_type);
+    inputs.at("data_directory").get_to(attrs.data_directory);
+    attrs.random_folder_template = inputs.value("random_folder_template", std::string{});
+    const auto kind = inputs.at("simType").get<std::string>();
+    if (kind == "BPCA") attrs.typeSim = BPCA;
+    else if (kind == "BCCA") attrs.typeSim = BCCA;
+    else if (kind == "BAPA") attrs.typeSim = BAPA;
+    else if (kind == "collider") attrs.typeSim = collider;
+    else if (kind == "relax") attrs.typeSim = relax;
+    else if (kind == "custom") attrs.typeSim = custom;
+    else if (job) throw std::invalid_argument("Unknown simType: " + kind);
+
+    attrs.symmetric = flag(inputs, "symmetric");
+    attrs.weld = flag(inputs, "weld");
+    if (attrs.typeSim == relax) inputs.at("relaxIndex").get_to(attrs.relax_index);
+    attrs.JKR = flag(inputs, "JKR");
+    if (attrs.JKR) {
+        const auto material = inputs.value("material", std::string{});
+        if (material == "amorphousCarbon") attrs.material = amorphousCarbon;
+        else if (material == "quartz") attrs.material = quartz;
+        else throw std::invalid_argument("JKR requires material amorphousCarbon or quartz");
     }
 
-    attrs.JKR = get_JKR(location);
-    if (attrs.JKR)
-    {
-        std::string temp_material = "";
-        set_attribute(inputs,"material",temp_material);
-        if (temp_material == "amorphousCarbon")
-        {
-            attrs.material = amorphousCarbon;
-        }
-        else if (temp_material == "quartz")
-        {
-            attrs.material = quartz;
-        }
-        else
-        {
-            MPIsafe_print(std::cerr,"attribute 'material' with value '"+temp_material+"' is not valid.\n");
-            MPIsafe_exit(-1);
-        }
-    }
-
-    std::string temp_weld = "";
-    set_attribute(inputs,"weld", temp_weld);
-    if (temp_weld == "True" || temp_weld == "true" || temp_weld == "1")
-    {
-        attrs.weld = true;
-    }
-    else if (temp_weld == "False" || temp_weld == "false" || temp_weld == "0")
-    {
-        attrs.weld = false;
-    }
-
-
-    const auto schema = inputs.value("dataSchema", std::string("legacy"));
-    if (schema != "legacy" && schema != "v2") {
-        MPIsafe_print(std::cerr,"Expected legacy or v2 for dataSchema.\n");
-        MPIsafe_exit(EXIT_FAILURE);
-    }
+    const auto& schema = inputs.at("dataSchema");
+    if (schema != "legacy" && schema != "v2")
+        throw std::invalid_argument("Expected legacy or v2 for dataSchema");
     attrs.v2 = schema == "v2";
-    attrs.output_buffer_frames = Ball_group_attributes::default_output_buffer_frames;
-    if (attrs.v2 && inputs.contains("outputBufferFrames")) {
-        const auto& frames = inputs.at("outputBufferFrames");
-        if (!frames.is_number_integer() || frames <= 0 || frames > std::numeric_limits<int>::max())
-            throw std::invalid_argument("outputBufferFrames must be a positive integer");
-        attrs.output_buffer_frames = frames.get<int>();
-    }
-    std::string temp_dataFormat = "";
-    set_attribute(inputs,"dataFormat",temp_dataFormat);
-    if (temp_dataFormat == "h5" || temp_dataFormat == "hdf5")
-    {
-        attrs.data_type = 0;
-    }
-    else if (temp_dataFormat == "csv")
-    {
-        attrs.data_type = 1;
-    }
-    else if (attrs.v2) {
-        MPIsafe_print(std::cerr,"Expected csv, h5 or hdf5 for dataFormat.\n");
-        MPIsafe_exit(EXIT_FAILURE);
-    }
+    if (attrs.v2) attrs.output_buffer_frames = positive_integer(inputs, "outputBufferFrames");
+    const auto& format = inputs.at("dataFormat");
+    if (format == "h5" || format == "hdf5") attrs.data_type = 0;
+    else if (format == "csv") attrs.data_type = 1;
+    else throw std::invalid_argument("Expected csv, h5 or hdf5 for dataFormat");
 
+    auto distribution = inputs.at("radiiDistribution").get<std::string>();
+    std::transform(distribution.begin(), distribution.end(), distribution.begin(),
+                   [](unsigned char ch) { return std::tolower(ch); });
+    if (distribution == "lognormal" || distribution == "lognorm") attrs.radiiDistribution = logNorm;
+    else if (distribution == "const" || distribution == "constant") attrs.radiiDistribution = constant;
+    else throw std::invalid_argument("Unknown radiiDistribution: " + distribution);
 
+    const auto& width = inputs.at("lnSigma");
+    if (!width.is_number() || !std::isfinite(width.get<double>()) || width < 0 ||
+        (attrs.radiiDistribution == logNorm && width == 0))
+        throw std::invalid_argument("lnSigma must be nonnegative and positive for lognormal radii");
+    attrs.lnSigma = width.get<double>();
+    attrs.maxConnectedFails = positive_integer(inputs, "maxConnectedFails");
+    attrs.OMPthreads = positive_integer(inputs, "OMPthreads");
 
-
-    std::string temporary_distribution = "";
-    set_attribute(inputs,"radiiDistribution",temporary_distribution);
-    std::transform(temporary_distribution.begin(), temporary_distribution.end(), temporary_distribution.begin(), ::tolower);
-    if (temporary_distribution == "lognormal" || temporary_distribution == "lognorm")
-    {
-        attrs.radiiDistribution = logNorm;
-    }
-    else if (temporary_distribution == "const" || temporary_distribution == "constant")
-    {
-        attrs.radiiDistribution = constant;
-    }
-    else
-    {
-        MPIsafe_print(std::cerr, "WARNING: radiiDistribution not specified. Defaulting to 'constant'.\n");
-        attrs.radiiDistribution = constant;
-    }
-
-    set_attribute(inputs,"N",attrs.N);
+    inputs.at("N").get_to(attrs.N);
     if (job && (attrs.typeSim == BPCA || attrs.typeSim == BCCA || attrs.typeSim == BAPA)
             && (attrs.N < 0 || (attrs.v2 && attrs.N == 0)))
         throw std::invalid_argument("Invalid growth target N");
     if (job && attrs.typeSim == relax && attrs.relax_index <= 0)
         throw std::invalid_argument("Expected positive relaxIndex");
-    set_attribute(inputs,"M",attrs.M);
+    inputs.at("M").get_to(attrs.M);
+    attrs.M_min = attrs.M_max = -1;
     if (attrs.M < 0)
     {
         std::string temp_m_range;
-        set_attribute(inputs,"M_range",temp_m_range);
+        inputs.at("M_range").get_to(temp_m_range);
         if (temp_m_range != "")
         {
             char colon;
@@ -180,42 +149,30 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
             ss >> attrs.M_min >> colon >> attrs.M_max;
 
             if (!(ss && colon == ':'))
-            {
-                MPIsafe_print(std::cerr, "ERROR: Format error in M_range. Should be two integers separated by a colon.\n");
-                MPIsafe_exit(-1);
-            }
+                throw std::invalid_argument("Expected two integers separated by a colon in M_range");
         }
-        // else
-        // {
-        //     MPIsafe_print(std::cerr,"ERROR: attribute M < 0 but M_range not specified in input file.\n");
-        //     MPIsafe_exit(-1);
-        // }
     }
 
-
-    set_attribute(inputs,"dynamicTime",attrs.dynamicTime);
-    set_attribute(inputs,"G",attrs.G);
-    set_attribute(inputs,"density",attrs.density);
-    set_attribute(inputs,"u_s",attrs.u_s);
-    set_attribute(inputs,"u_r",attrs.u_r);
-    set_attribute(inputs,"cor",attrs.cor);
-    set_attribute(inputs,"simTimeSeconds",attrs.simTimeSeconds);
-    set_attribute(inputs,"timeResolution",attrs.timeResolution);
+    attrs.dynamicTime = flag(inputs, "dynamicTime");
+    inputs.at("G").get_to(attrs.G);
+    inputs.at("density").get_to(attrs.density);
+    inputs.at("u_s").get_to(attrs.u_s);
+    inputs.at("u_r").get_to(attrs.u_r);
+    inputs.at("cor").get_to(attrs.cor);
+    inputs.at("simTimeSeconds").get_to(attrs.simTimeSeconds);
+    inputs.at("timeResolution").get_to(attrs.timeResolution);
     attrs.fourThirdsPiRho = 4. / 3. * pi * attrs.density;
-    set_attribute(inputs,"scaleBalls",attrs.scaleBalls);
-    set_attribute(inputs,"maxOverlap",attrs.maxOverlap);
+    inputs.at("scaleBalls").get_to(attrs.scaleBalls);
+    inputs.at("maxOverlap").get_to(attrs.maxOverlap);
+    if (!(attrs.maxOverlap > 0) || !std::isfinite(attrs.maxOverlap))
+        throw std::invalid_argument("maxOverlap must be positive");
 
-    attrs.OMPthreads = inputs.at("OMPthreads").get<int>();
-
-    //Specifying one of these will modify the velocity of the collision
-    //If both are specified, then print out a warning and use eta.
-    //However, v_custom can't be set until you know the mass of the projectile
-    //if you are setting based on temp, so we do this in the init functions.
-    set_attribute(inputs,"temp",attrs.temp);
-    set_attribute(inputs,"eta",attrs.eta);
+    // Collision setup resolves eta and temperature after the masses are known.
+    inputs.at("temp").get_to(attrs.temp);
+    inputs.at("eta").get_to(attrs.eta);
 
     std::string temp_v_custom = "";
-    set_attribute(inputs,"v_custom",temp_v_custom);
+    inputs.at("v_custom").get_to(temp_v_custom);
     if (temp_v_custom == std::string("default") || temp_v_custom == "")
     {
         attrs.v_custom = -1;
@@ -226,25 +183,25 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
     }
 
     double temp_kConst = -1.0;
-    set_attribute(inputs,"kConsts",temp_kConst);
+    inputs.at("kConsts").get_to(temp_kConst);
     attrs.kConsts = temp_kConst * (attrs.fourThirdsPiRho / (attrs.maxOverlap * attrs.maxOverlap));
-    set_attribute(inputs,"impactParameter",attrs.impactParameter);
-    set_attribute(inputs,"Ha",attrs.Ha);
+    inputs.at("impactParameter").get_to(attrs.impactParameter);
+    inputs.at("Ha").get_to(attrs.Ha);
     double temp_h_min = -1.0;
-    set_attribute(inputs,"h_min",temp_h_min);
+    inputs.at("h_min").get_to(temp_h_min);
     attrs.h_min = temp_h_min * attrs.scaleBalls;
 
-    set_attribute(inputs,"properties",attrs.properties);
-    set_attribute(inputs,"genBalls",attrs.genBalls);
-    set_attribute(inputs,"attempts",attrs.attempts);
-    set_attribute(inputs,"skip",attrs.skip);
-    set_attribute(inputs,"steps",attrs.steps);
-    set_attribute(inputs,"dt",attrs.dt);
-    set_attribute(inputs,"kin",attrs.kin);
-    set_attribute(inputs,"kout",attrs.kout);
+    inputs.at("properties").get_to(attrs.properties);
+    inputs.at("genBalls").get_to(attrs.genBalls);
+    inputs.at("attempts").get_to(attrs.attempts);
+    inputs.at("skip").get_to(attrs.skip);
+    inputs.at("steps").get_to(attrs.steps);
+    inputs.at("dt").get_to(attrs.dt);
+    inputs.at("kin").get_to(attrs.kin);
+    inputs.at("kout").get_to(attrs.kout);
 
-    std::string temp_spaceRange = "default";
-    set_attribute(inputs,"spaceRange",temp_spaceRange);
+    std::string temp_spaceRange;
+    inputs.at("spaceRange").get_to(temp_spaceRange);
     if (temp_spaceRange == std::string("default"))
     {
         attrs.spaceRange = 4 * std::pow(
@@ -256,8 +213,8 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
         attrs.spaceRange = std::stod(temp_spaceRange);
     }
 
-    std::string temp_spaceRangeIncrement = "default";
-    set_attribute(inputs,"spaceRangeIncrement",temp_spaceRangeIncrement);
+    std::string temp_spaceRangeIncrement;
+    inputs.at("spaceRangeIncrement").get_to(temp_spaceRangeIncrement);
     if (temp_spaceRangeIncrement == std::string("default"))
     {
         attrs.spaceRangeIncrement = attrs.scaleBalls * 3;
@@ -267,30 +224,14 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
         attrs.spaceRangeIncrement = std::stod(temp_spaceRangeIncrement);
     }
 
-
-    set_attribute(inputs,"simTimeElapsed",attrs.simTimeElapsed);
-    set_attribute(inputs,"projectileName",attrs.projectileName);
-    set_attribute(inputs,"targetName",attrs.targetName);
-
-
+    inputs.at("simTimeElapsed").get_to(attrs.simTimeElapsed);
+    inputs.at("projectileName").get_to(attrs.projectileName);
+    inputs.at("targetName").get_to(attrs.targetName);
 }
 
 bool simulation_config::get_JKR(const std::string folder)
 {
-    using json_io::set_attribute;
-    auto inputs = json_io::read_input(folder);
-    bool JKR = false;
-    std::string temp_JKR = "";
-    set_attribute(inputs,"JKR", temp_JKR);
-    if (temp_JKR == "True" || temp_JKR == "true" || temp_JKR == "1")
-    {
-        JKR = true;
-    }
-    else if (temp_JKR == "False" || temp_JKR == "false" || temp_JKR == "0")
-    {
-        JKR = false;
-    }
-    return JKR;
+    return flag(resolved_input(folder), "JKR");
 }
 
 void simulation_config::validate_state(Ball_group& O)

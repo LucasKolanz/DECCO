@@ -1,17 +1,17 @@
 """Generate the physics validation figures and CSVs for a verification attempt."""
 import argparse
-import json
 from pathlib import Path
 import subprocess
 import sys
+
+from verification_jobs import default_settings
 
 SCRIPTS = Path(__file__).resolve().parent
 
 
 def test_jobs(data_dir=None):
     if data_dir is None:
-        config = SCRIPTS.parent / "default_files/default_input.json"
-        data_dir = Path(json.loads(config.read_text())["data_directory"])
+        data_dir = Path(default_settings()["data_directory"])
     return data_dir.expanduser() / "testJobs"
 
 

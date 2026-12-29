@@ -59,6 +59,7 @@ int main(int argc, char** argv)
     const std::string folder = std::string(argv[1]) + "/";
     json input;
     std::ifstream(argv[2]) >> input;
+    const auto defaults = input;
     input["output_folder"] = folder;
     input["dataFormat"] = "csv";
     input["simType"] = "BCCA";
@@ -81,6 +82,54 @@ int main(int argc, char** argv)
         catch (const std::invalid_argument&) { return true; }
         return false;
     };
+    // Exercise actual job parsing with a sparse historical input.
+    json sparse = {{"simType", "collider"}, {"output_folder", folder},
+                   {"dataSchema", "v2"}, {"dataFormat", "csv"}, {"JKR", false},
+                   {"_test", "ignored"}, {"scaleBalls", 2e-5}, {"density", 3.0}};
+    auto inherited = parse_job(sparse);
+    const auto& a = inherited.attrs;
+    assert(a.v2 && !a.JKR && a.data_type == 1);
+    assert(a.OMPthreads == defaults.at("OMPthreads"));
+    assert(a.output_buffer_frames == defaults.at("outputBufferFrames"));
+    assert(a.lnSigma == defaults.at("lnSigma"));
+    assert(a.maxConnectedFails == defaults.at("maxConnectedFails"));
+    assert(a.h_min == defaults.at("h_min").get<double>() * 2e-5);
+    assert(a.fourThirdsPiRho == (4. / 3.) * pi * 3.0);
+    const auto resolved = simulation_config::resolved_input(folder, true);
+    assert(!resolved.contains("_comment") && !resolved.contains("_test"));
+    assert(resolved.at("seed") == defaults.at("seed"));
+    assert(json_io::read_input(folder) == sparse);
+    assert(!get_JKR(folder));
+
+    sparse["JKR"] = true;
+    assert(rejected(sparse)); // JKR material must be explicit with the supplied template.
+    sparse["material"] = "quartz";
+    sparse["lnSigma"] = 0.35;
+    sparse["maxConnectedFails"] = 7;
+    sparse["OMPthreads"] = 3;
+    sparse["outputBufferFrames"] = 5;
+    auto overridden = parse_job(sparse);
+    assert(overridden.attrs.JKR && get_JKR(folder) && overridden.attrs.material == quartz);
+    assert(overridden.attrs.lnSigma == 0.35 && overridden.attrs.maxConnectedFails == 7);
+    assert(overridden.attrs.OMPthreads == 3 && overridden.attrs.output_buffer_frames == 5);
+    for (const char* key : {"lnSigma", "maxConnectedFails", "OMPthreads", "outputBufferFrames"}) {
+        auto invalid = sparse;
+        invalid[key] = nullptr;
+        assert(rejected(invalid));
+        invalid[key] = -1;
+        assert(rejected(invalid));
+    }
+    auto invalid = sparse;
+    invalid["maxConnectedFails"] = 2.5;
+    assert(rejected(invalid));
+    invalid = sparse;
+    invalid["radiiDistribution"] = "lognormal";
+    invalid["lnSigma"] = 0;
+    assert(rejected(invalid));
+    invalid = sparse;
+    invalid["output_folder"] = "default";
+    assert(rejected(invalid));
+
     auto options = input;
     options["N"] = 8;
     options["OMPthreads"] = 2;
@@ -105,9 +154,9 @@ int main(int argc, char** argv)
     assert(previous.attrs.scaleBalls == job.attrs.scaleBalls);
 
     options["dataSchema"] = "v2";
-    assert(parse_job(options).attrs.output_buffer_frames == 10);
+    assert(parse_job(options).attrs.output_buffer_frames == defaults.at("outputBufferFrames"));
     options.erase("outputBufferFrames");
-    assert(parse_job(options).attrs.output_buffer_frames == 10);
+    assert(parse_job(options).attrs.output_buffer_frames == defaults.at("outputBufferFrames"));
     for (const auto& invalid : json::array({0, -1, 1.5, true, "10", nullptr, 2147483648LL})) {
         options["outputBufferFrames"] = invalid;
         assert(rejected(options));

@@ -25,8 +25,8 @@ def run_job(location):
 if __name__ == '__main__':
 
 	#load default input file
-	with open(f"{project_path}/default_files/default_input.json",'r') as fp:
-		input_json = json.load(fp)
+	from verification_jobs import default_settings
+	input_json = default_settings()
 	parser = argparse.ArgumentParser(
 	description="Prepare DEM jobs and optionally submit them via Slurm."
 	)

@@ -2,6 +2,8 @@
 #include "../Collider/simulation_restart.hpp"
 #include "../Collider/simulation_io.hpp"
 #include "../Collider/simulation_workflow.hpp"
+#include "../Collider/simulation_config.hpp"
+#include "../utilities/json_io.hpp"
 #include "../Collider/simulation_runner.hpp"
 #include "../data/v2_csv.hpp"
 #include "../utilities/random_engine.hpp"
@@ -57,11 +59,17 @@ void continuation(const std::string& folder, bool h5)
     simulation_restart::save(initial,2,writer.get(),Energy{});
     writer.reset();
     MPIsafe_barrier();
+    // Resume from a job predating outputBufferFrames, in either storage format.
+    if (!getRank()) {
+        const nlohmann::json input = {{"simType", "collider"}, {"output_folder", folder},
+            {"dataSchema", "v2"}, {"dataFormat", h5 ? "h5" : "csv"},
+            {"JKR", false}, {"weld", false}};
+        std::ofstream(folder+"input.json") << input;
+    }
+    MPIsafe_barrier();
     Ball_group job;
-    job.attrs.typeSim = collider;
-    job.attrs.v2 = true;
-    job.attrs.output_folder = folder;
-    job.attrs.data_type = a.data_type;
+    simulation_config::parse_input_file(job.attrs, folder, true);
+    assert(job.attrs.output_buffer_frames > 0 && job.attrs.data_type == a.data_type);
     assert(simulation_io::find_stage(folder,-1) == path);
     assert(simulation_io::find_stage(folder,2,true).empty());
     simulation_workflow::run_v2(job,folder);

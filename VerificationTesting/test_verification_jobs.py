@@ -42,6 +42,22 @@ class VerificationJobsTest(unittest.TestCase):
         return {path.parent.name: json.loads(path.read_text())
                 for path in (self.root / "testJobs" / f"{suite}_0").glob("*/input.json")}
 
+    def test_custom_defaults_are_saved_without_metadata(self):
+        template = SCRIPTS.parent / "default_files/default_input.json"
+        settings = json.loads(template.read_text())
+        settings.update(lnSigma=0.31, maxConnectedFails=6, outputBufferFrames=4,
+                        _private="documentation only")
+        custom = self.root / "custom defaults.json"
+        custom.write_text(json.dumps(settings))
+        env = dict(os.environ, DECCO_DEFAULT_INPUT=str(custom))
+        self.invoke("make_growth_verification.py", env=env)
+        jobs = self.configs("growthVerification")
+        self.assertEqual(set(jobs), {"BPCA", "BCCA"})
+        for job in jobs.values():
+            self.assertFalse(any(key.startswith("_") for key in job))
+            for key in ("lnSigma", "maxConnectedFails", "outputBufferFrames"):
+                self.assertEqual(job[key], settings[key])
+
     def test_prepare_then_launch_and_keep_completed_results(self):
         self.invoke("make_growth_verification.py")
         self.assertEqual(set(self.configs("growthVerification")), {"BPCA", "BCCA"})

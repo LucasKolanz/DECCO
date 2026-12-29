@@ -1,4 +1,9 @@
 {
+    "_comment": [
+        "Older input.json files inherit omitted settings from this file.",
+        "Changing defaults can affect backward compatibility and reproducibility.",
+        "Save explicit values in each job before changing defaults."
+    ],
     "JKR": "false",
     "relaxIndex": -1,
     "dataSchema": "legacy",
@@ -11,6 +16,7 @@
     "N": -1,
     "M": -1,
     "M_range": "-1:-1",
+    "lnSigma": 0.2,
     "radiiDistribution": "constant",
     "dynamicTime": false,
     "G": 6.67e-08,
@@ -33,6 +39,7 @@
     "h_min": 0.1,
     "properties": 11,
     "genBalls": 2,
+    "maxConnectedFails": 10,
     "attempts": 200,
     "skip": 0,
     "steps": 0,

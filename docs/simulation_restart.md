@@ -2,8 +2,7 @@
 
 Set `"dataSchema": "v2"` in input.json to use the CPU stage runner.
 Choose `"dataFormat": "csv"` or `"dataFormat": "h5"`. The latter requires
-a build with HDF5_TEST=1. Missing dataSchema and explicit legacy both select
-legacy recording. The two CPU paths share the integration loop. GPU output
+a build with HDF5_TEST=1. Missing dataSchema inherits the shared default, currently legacy. The two CPU paths share the integration loop. GPU output
 remains legacy. The existing MPI launch
 guard in Collider.cpp remains in place.
 
@@ -36,7 +35,7 @@ See @ref decco_data_guide "How Collider reads and saves a stage" for the save an
 ## Output buffering
 
 For v2 CSV and HDF5, `"outputBufferFrames": 10` sets the number of saved
-frames per batch. Missing values default to 10. Choose a positive integer
+frames per batch. Missing values inherit `default_files/default_input.json`. Choose a positive integer
 up to 2147483647. Set 1 for a checkpoint on every save. Legacy ignores it.
 
 Step zero is written immediately. Subsequent saves capture particle and

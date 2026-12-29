@@ -64,9 +64,24 @@ def collision_arguments(result):
     result.add_argument("--target", type=Path, help="Override target trajectory.")
 
 
-def base_input(args):
-    with (PROJECT / "default_files/default_input.json").open() as stream:
+def default_settings():
+    """Use the same defaults override as Collider, without copying documentation into jobs."""
+    path = os.environ.get("DECCO_DEFAULT_INPUT") or PROJECT / "default_files/default_input.json"
+    with Path(path).open() as stream:
         config = json.load(stream)
+    return {k: v for k, v in config.items() if not k.startswith("_")}
+
+
+def comparable_settings(config):
+    """Recover the implicit settings of verification jobs generated before Step 35.5."""
+    # Frozen historical values, independent of the current defaults file.
+    settings = {"lnSigma": 0.2, "maxConnectedFails": 10}
+    settings.update((k, v) for k, v in config.items() if not k.startswith("_"))
+    return settings
+
+
+def base_input(args):
+    config = default_settings()
     root = (args.data_dir or Path(config["data_directory"])).expanduser().resolve()
     schema = getattr(args, "data_schema", "legacy")
     fmt = getattr(args, "data_format", "csv")
@@ -141,7 +156,7 @@ def prepare_jobs(args, suite, cases, checks):
             # Older jobs used immediate v2 saves. Their completed output remains usable.
             if "outputBufferFrames" in config:
                 existing.setdefault("outputBufferFrames", config["outputBufferFrames"])
-            if existing != config:
+            if comparable_settings(existing) != comparable_settings(config):
                 raise ValueError(f"Existing job has different inputs: {folder}; use a new --attempt-id")
             if (folder / "timing.txt").exists() or (folder / "submitted_job_id.txt").exists():
                 print(f"Skipping completed/submitted job: {folder}")

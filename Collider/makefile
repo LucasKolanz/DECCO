@@ -130,6 +130,10 @@ $(EXEC): $(OBJECTS) $(HPP)
 $(TEST_EXEC): $(TEST_OBJECTS)
 	$(CXX) $(CXXFLAGS) -o $(TEST_EXEC) $(TEST_OBJECTS) $(LIBS)
 
+# Collider.x is often copied into a job directory. Anchor defaults at the
+# build checkout, independent of the executable and working directories.
+$(OBJDIR)/simulation_config.o: private override CXXFLAGS += -DDECCO_DEFAULT_INPUT_PATH='"$(CURDIR)/../default_files/default_input.json"'
+
 # Compile rule
 # $(OBJDIR)/%.o: %.cpp $(HPP)
 $(OBJDIR)/%.o: %.cpp $(HPP) | $(OBJDIR)
@@ -147,7 +151,7 @@ $(OBJDIR)/config_io_test: ../VerificationTesting/test_config_io.cpp $(CONFIG_IO_
 	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
 
 check-config-io: $(OBJDIR)/config_io_test
-	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; ./$(OBJDIR)/config_io_test "$$tmp" ../default_files/default_input.json
+	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; ./$(OBJDIR)/config_io_test "$$tmp" "$${DECCO_DEFAULT_INPUT:-../default_files/default_input.json}"
 
 # Rigid-body ownership and public-interface motion regression tests.
 .PHONY: check-rigid-body
@@ -295,7 +299,7 @@ $(OBJDIR)/constructor_dispatch_test: ../VerificationTesting/test_constructor_dis
 	$(CXX) $(CXXFLAGS) -UNDEBUG -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
 
 check-constructor-dispatch: $(OBJDIR)/constructor_dispatch_test
-	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; ./$(OBJDIR)/constructor_dispatch_test "$$tmp" ../default_files/default_input.json
+	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; ./$(OBJDIR)/constructor_dispatch_test "$$tmp" "$${DECCO_DEFAULT_INPUT:-../default_files/default_input.json}"
 
 .PHONY: check-ball-group-storage
 $(OBJDIR)/ball_group_storage_test: ../VerificationTesting/test_ball_group_storage.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)

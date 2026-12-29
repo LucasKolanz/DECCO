@@ -9,6 +9,7 @@ import numpy as np
 from verification_physics_plots import stage_indices, stage_constants, v2_reader
 
 import validation_plots
+from verification_jobs import comparable_settings
 SUITES = {
     "weldCollisionVerification": [""],
     "collisionVerification": ["head_on", "off_axis"],
@@ -147,6 +148,8 @@ RETIRED_35_4 = frozenset({
 
 
 def input_differences(baseline, candidate, allow_retired=False):
+    baseline = comparable_settings(baseline)
+    candidate = comparable_settings(candidate)
     omitted = (baseline.keys() - candidate.keys()) & RETIRED_35_4 if allow_retired else set()
     differences = sorted(k for k in (baseline.keys() | candidate.keys()) - omitted
                          if k not in baseline or k not in candidate or baseline[k] != candidate[k])

@@ -20,6 +20,9 @@ void near(double actual, double expected)
 json input_for(json input, const std::string& folder, const std::string& kind)
 {
     fs::create_directories(folder);
+    // Exercise inheritance through both the constructor and direct initialization.
+    for (const char* key : {"density", "OMPthreads", "maxConnectedFails", "lnSigma"})
+        input.erase(key);
     input["output_folder"]=folder;
     input["simType"]=kind;
     input["dataFormat"]="csv";

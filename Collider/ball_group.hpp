@@ -98,8 +98,7 @@ struct Ball_group_attributes
     std::string random_folder_template = ""; ///< Template for selecting a projectile directory.
 
     bool v2 = false; ///< Selects the v2 output style and restart option.
-    static constexpr int default_output_buffer_frames = 10; ///< Default number of saved frames per v2 batch.
-    int output_buffer_frames = default_output_buffer_frames; ///< V2 batch size in saves, independent of skip.
+    int output_buffer_frames = 1; ///< V2 saves per batch. Unconfigured groups flush immediately.
     bool debug = false; ///< Enables additional recording during integration.
     bool mid_sim_restart = false; ///< True when continuing inside a stage.
 
@@ -130,7 +129,7 @@ struct Ball_group_attributes
     int seed = -1; ///< Seed for a new random sequence.
     distributions radiiDistribution = constant; ///< Radius sampling policy.
     simType typeSim = BPCA; ///< Selected simulation mode.
-    double lnSigma = 0.2; ///< Standard deviation of the natural logarithm of radius [dimensionless].
+    double lnSigma = 0.0; ///< Standard deviation of the natural logarithm of radius [dimensionless].
 
     //Variable only has an effect for BCCA simulations (typeSim = BCCA)
     //if true, projectile is copy of target, if false, projectile is taken from a 
@@ -151,7 +150,7 @@ struct Ball_group_attributes
 
     ///none of these should be negative so verify they were set before using
     bool dynamicTime = false; ///< Preserved timestep option for branches with adaptive updates. Inactive on master.
-    double G = 6.67e-08; ///< Legacy gravitational constant [cm³/(g s²)]. Self-gravity is disabled.
+    double G = 0.0; ///< Legacy gravitational constant [cm³/(g s²)]. Self-gravity is disabled.
     double density = -1.0; ///< Bulk material density [g/cm³].
     double u_s = -1.0; ///< Sliding friction coefficient [dimensionless].
     double u_r = -1.0; ///< Rolling friction coefficient [dimensionless].
@@ -175,7 +174,7 @@ struct Ball_group_attributes
     int genBalls = -1; ///< Requested number of particles to generate.
     int attempts = -1.0; ///< Placement retry setting for overlapping particles.
     int isConnectedFails = 0; ///< Number of failed connectivity checks.
-    int maxConnectedFails = 10; ///< Limit on unsuccessful aggregate attempts.
+    int maxConnectedFails = 1; ///< Limit on unsuccessful aggregate attempts.
 
 
     double spaceRange = -1.0; ///< Radius of the placement region [cm].
@@ -766,7 +765,7 @@ public:
      */
     void sim_init_write(int counter=0);
     /**
-     * @brief Populates simulation settings from input.json.
+     * @brief Applies job settings over the shared defaults without reallocating particles.
      * @param[in] location Directory containing the input file.
      */
     void parse_input_file(std::string location);
@@ -956,7 +955,7 @@ private:
 /**
  * @brief Reads the JKR setting from the job configuration.
  * @param[in] folder Directory containing input.json.
- * @return True for an enabled JKR string setting.
+ * @return True when the resolved JKR flag is enabled.
  */
 bool get_JKR(const std::string folder);
 

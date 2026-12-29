@@ -35,6 +35,15 @@ class ComparisonTests(unittest.TestCase):
     def compare(self, allow=False):
         return comparison.compare_stage(self.left, self.right, 1, 1e-10, 0, 1e-8, allow)
 
+    def test_historical_configuration(self):
+        old = {"seed": 101}
+        new = dict(old, lnSigma=0.2, maxConnectedFails=10, _comment="metadata")
+        diff = comparison.input_differences
+        self.assertEqual(diff(old, new), ([], []))
+        self.assertEqual(diff(old, dict(new, lnSigma=0.4)), (["lnSigma"], []))
+        self.assertEqual(diff(old, dict(new, maxConnectedFails=8)), (["maxConnectedFails"], []))
+        self.assertEqual(old, {"seed": 101})
+
     def test_retired_inputs(self):
         diff = comparison.input_differences
         old = {"sigma": 0.29, "seed": 101, "u_r": 0.01}

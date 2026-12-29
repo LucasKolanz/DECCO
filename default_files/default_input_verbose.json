@@ -1,11 +1,15 @@
 {
+// Annotated reference only. Edit default_input.json to change runtime defaults.
 ////////////////////////////////////
 // Initialization (Units are CGS) //
 ////////////////////////////////////
 	//Do you want a JKR contact model type simulation?
 	//True for yes, false for no (simplistic model)
 	"JKR": "false",
-	//What format should the data be saved in? default to "h5", other options: "csv" (not implimented)
+	//Storage schema and v2 batch size in saved frames
+    "dataSchema": "legacy",
+    "outputBufferFrames": 10,
+    //Storage format, either h5 or csv
 	"dataFormat": "h5",
 	//Only for relax jobs, which index of the data do you want to relax? Must be positive number.
 	"relaxIndex": -1,
@@ -30,6 +34,8 @@
     "M_range":"-1:-1",
 	//distribution of radii, default to "constant", other options: "logNormal"
 	"radiiDistribution": "constant",
+    //Standard deviation of ln(radius) for lognormal sampling
+    "lnSigma": 0.2,
 	//Retained for branches with adaptive timesteps. Inactive on master.
 	"dynamicTime": false,
 	//Legacy gravitational constant. Collider omits self-gravity.
@@ -80,7 +86,9 @@
 	//Number of balls the sim starts with
 	"genBalls": 2, 
 	//How many times to try moving every ball touching another in generator.
-	"attempts": 200, 
+	"attempts": 200,
+    //Maximum failed connectivity checks for an aggregate
+    "maxConnectedFails": 10,
 
 	"skip": 0, 
 	//Steps thrown away before recording a step to the buffer. 500*.04 is every 20 seconds in sim.

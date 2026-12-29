@@ -19,11 +19,11 @@ The @ref decco_utilities "utilities API" contains a dependency diagram and links
 
 ## From input to the first draw
 
-In `Collider/simulation_workflow.cpp`, `set_seed_from_input()` asks json_io::read_input() for the parsed object. The workflow requires a seed key. When the user requests the default seed, two ranks can read the clock on opposite sides of a second boundary. The workflow broadcasts rank zero's value before each rank calls random_engine::seed_generators(). Rank zero records that initial seed for provenance.
+In `Collider/simulation_workflow.cpp`, `set_seed_from_input()` uses `simulation_config::resolved_input()` so an omitted seed inherits the setting from `default_files/default_input.json`. When the user requests the default seed, two ranks can read the clock on opposite sides of a second boundary. The workflow broadcasts rank zero's value before each rank calls random_engine::seed_generators(). Rank zero records that initial seed for provenance.
 
 For an optional key, initialize the destination before using json_io::set_attribute(). An absent key preserves the existing value. A present JSON null still requests a conversion. The template lives in the header so callers can instantiate it for their destination types. Keep physical validation in the configuration code, where the units and simulation mode are known.
 
-When reporting a setting, formatting::scientific() builds a string on a temporary stream. A diagnostic printed with three decimal places therefore leaves later output precision unchanged. In `Collider/particle_initialization.cpp`, formatting::decimal_prefix() instead takes a character count for a name fragment. The sign and decimal point consume characters. Two inputs can share a fragment, so recover settings from the job input.
+When reporting a setting, formatting::scientific() builds a string on a temporary stream. A diagnostic printed with three decimal places therefore leaves later output precision unchanged. The utility formatting::decimal_prefix() takes a character count for a name fragment. The sign and decimal point consume characters. Two inputs can share a fragment, so recover settings from the job input.
 
 ## From scalar draws to particle positions
 
