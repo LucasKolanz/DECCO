@@ -2,6 +2,8 @@
 
 A **trajectory** is the sequence of saved particle states for one growth or relaxation stage. Each stage has a fixed particle count `N`. Its constants describe each particle once. Its trajectory records how the particles move. Its energy records describe the system as a whole.
 
+For reader selection, buffering and restart flowcharts, see @ref decco_data_guide "How Collider reads and saves a stage".
+
 ## Open a stage
 
 Pass the primary file to `decco::io::open_trajectory()`. Keep all CSV files with the same prefix together. For a 300-particle stage, the conventional names are as follows.

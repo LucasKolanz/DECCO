@@ -1,6 +1,10 @@
 /**
  * @file convert.cpp
  * @brief Converts one closed stage into a new directory. See @ref decco_formats.
+ * @details The converter reads constants once and transfers one frame at a time. Timeline supplies
+ * missing steps or exports them separately. A sibling staging directory keeps partial conversions
+ * out of the requested destination.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 
@@ -22,18 +26,25 @@ namespace fs = std::filesystem;
 namespace {
 using namespace decco::io;
 
+/// @brief Command syntax shared by help and argument errors.
 constexpr auto usage =
     "decco_convert INPUT NEW_DIRECTORY {legacy|v2} {csv|h5} "
     "[--skip POSITIVE_INTEGER | --timeline FILE]\n"
     "For legacy to v2, supply the integration steps per save (starting at 0) "
     "or a CSV with header step,time and one row per snapshot.\n";
 
+/// @brief Checks a stage suffix when preserving the RELAX naming convention.
 bool ends_with(const std::string& name, const std::string& suffix)
 {
     return name.size() >= suffix.size() &&
            name.compare(name.size()-suffix.size(), suffix.size(), suffix) == 0;
 }
 
+/**
+ * @brief Parses a step or save interval as an unsigned integer.
+ * @param[in] text Complete numeric field.
+ * @return Parsed integer after checking that the entire field was consumed.
+ */
 Step number(const std::string& text)
 {
     Step value{};
@@ -44,11 +55,20 @@ Step number(const std::string& text)
     return value;
 }
 
+/**
+ * @brief Supplies or preserves integration clocks when crossing the legacy schema boundary.
+ * @details Legacy records have no step field. A regular schedule uses the save ordinal and stride. An
+ * explicit timeline also represents irregular saves and missing times.
+ */
 struct Timeline {
-    Step skip = 0;
-    std::ifstream input;
-    std::ofstream output;
+    Step skip = 0; ///< Integration steps between saves, or zero when unused.
+    std::ifstream input; ///< Optional source of explicit step and time pairs.
+    std::ofstream output; ///< Optional timeline accompanying a legacy export.
 
+    /**
+     * @brief Opens a timeline and checks its two-column header.
+     * @param[in] path Source timeline CSV path.
+     */
     void read_table(const std::string& path)
     {
         input.open(path);
@@ -57,6 +77,13 @@ struct Timeline {
             throw std::runtime_error("Expected a timeline beginning with step,time in "+path);
     }
 
+    /**
+     * @brief Transfers timing information for one save.
+     * @param[in,out] frame Snapshot whose clock is reconstructed or exported.
+     * @param[in] index Zero-based ordinal for a fixed-stride reconstruction.
+     * @details When exporting to legacy, preserve the clock in the companion before clearing time on
+     * energy-free frames. A supplied timeline must match any existing energy time exactly.
+     */
     void apply(Frame& frame, std::size_t index)
     {
         if (skip) {
@@ -86,6 +113,13 @@ struct Timeline {
     }
 };
 
+/**
+ * @brief Converts a closed stage and publishes the destination after closing the writer.
+ * @param[in] argc Number of command-line arguments including the program name.
+ * @param[in] argv Input, destination, target schema and format, and optional clock settings.
+ * @details The temporary directory is a sibling of the destination. On failure the converter attempts
+ * to remove it before propagating the error.
+ */
 void convert(int argc, char** argv)
 {
     if (argc != 5 && argc != 7) throw std::invalid_argument(usage);

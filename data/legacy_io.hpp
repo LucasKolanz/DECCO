@@ -1,6 +1,9 @@
 /**
  * @file legacy_io.hpp
  * @brief Legacy wide CSV and flat HDF5 trajectories.
+ * @details Use these factories to access wide CSV rows or flat HDF5 arrays through the same frame
+ * interface as v2. Collider also has a separate legacy simulation output path through DECCOData.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 

@@ -1,6 +1,9 @@
 /**
  * @file v2_csv.hpp
  * @brief Version 2 CSV particle, trajectory and energy tables.
+ * @details Pass the primary trajectory name so the backend can derive its particle and energy
+ * companions. The reader indexes complete blocks and permits sparse energy samples.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 

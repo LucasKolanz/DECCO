@@ -1,6 +1,10 @@
 /**
  * @file resume.hpp
  * @brief Validates the last checkpointed v2 frame before reopening output.
+ * @details Collider restores the simulation in temporary storage. The data layer checks that the
+ * recorded step, time, constants and particle state identify the same save on disk before allowing
+ * output to continue.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 

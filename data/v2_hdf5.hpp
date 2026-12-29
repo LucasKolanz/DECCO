@@ -1,6 +1,9 @@
 /**
  * @file v2_hdf5.hpp
  * @brief Version 2 typed HDF5 datasets, available with HDF5_ENABLE.
+ * @details A single file holds the stage. Choose a positive capacity only when the maximum number
+ * of saves is known. The stored frame count determines which rows a reader may use.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 

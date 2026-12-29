@@ -2,12 +2,17 @@
  * @defgroup decco_data DECCO data I/O
  * @brief Reads and writes the saved states of one growth or relaxation stage.
  * @details Start with decco::io::open_trajectory() or decco::io::create_trajectory().
- * See @ref decco_formats for file layouts, frame indexing and restart boundaries.
+ * See @ref decco_data_guide for the implementation flow and @ref decco_formats for file layouts,
+ * frame indexing and restart boundaries.
  */
 
 /**
  * @file data_io.hpp
  * @brief Shared stage data, validation and trajectory factories.
+ * @details A stage fixes the particle count and ID order. Reader and Writer check those invariants
+ * at the public boundary. Private virtual methods translate between the shared records and the
+ * selected storage layout.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 

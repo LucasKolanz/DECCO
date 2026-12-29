@@ -1,6 +1,10 @@
 /**
  * @file DECCOData.hpp
  * @brief Legacy handlers, flat-buffer compatibility interface and stage discovery.
+ * @details The original simulation output path passes flat numeric buffers to the CSV or HDF5
+ * handler. Use decco::io::open_trajectory() when a caller needs the same frame representation for
+ * both schemas.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 

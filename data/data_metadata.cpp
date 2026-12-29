@@ -1,6 +1,9 @@
 /**
  * @file data_metadata.cpp
  * @brief Generates legacy column headers and HDF5 dataset descriptions.
+ * @details The legacy writers and readers share column descriptions. Changing the generated CSV
+ * header also changes which files pass the exact header check in legacy_io.cpp.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 

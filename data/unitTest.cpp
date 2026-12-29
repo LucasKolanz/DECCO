@@ -1,6 +1,10 @@
 /**
  * @file unitTest.cpp
  * @brief Contains the standalone historical handler tests. See VerificationTesting for the trajectory regression suite.
+ * @details This historical standalone program exercises low-level handlers. Current frame,
+ * conversion and restart regression tests live in VerificationTesting and run through the data
+ * suite.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 

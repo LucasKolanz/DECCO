@@ -1,6 +1,10 @@
 /**
  * @file legacy_particle.hpp
  * @brief Decodes packed legacy particle records into Cartesian state.
+ * @details The frame reader and the older array loaders share this decoder. Record position
+ * supplies the particle ID. The final numeric column carries the group label and needs an integer
+ * range check before conversion.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 

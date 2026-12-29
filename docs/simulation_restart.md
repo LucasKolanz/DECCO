@@ -2,8 +2,9 @@
 
 Set `"dataSchema": "v2"` in input.json to use the CPU stage runner.
 Choose `"dataFormat": "csv"` or `"dataFormat": "h5"`. The latter requires
-a build with HDF5_TEST=1. Missing dataSchema and explicit legacy both retain
-the previous runner. GPU output remains legacy. The existing MPI launch
+a build with HDF5_TEST=1. Missing dataSchema and explicit legacy both select
+legacy recording. The two CPU paths share the integration loop. GPU output
+remains legacy. The existing MPI launch
 guard in Collider.cpp remains in place.
 
 Start a new v2 job in its own output directory. A collision may load legacy
@@ -29,6 +30,8 @@ argument still selects a saved snapshot by ordinal, including negative
 indices. Use the trajectory step field to obtain the integration step.
 
 Legacy files alone cannot reconstruct RNG and contact history.
+
+See @ref decco_data_guide "How Collider reads and saves a stage" for the save and recovery flowcharts.
 
 ## Output buffering
 
@@ -75,7 +78,7 @@ All ranks call auto writer = simulation_restart::resume(state, trajectory).
 Only rank zero receives a writer. Continue at state.attrs.start_step, the
 completed step plus one. Skip generation, initial force evaluation, reseeding
 and the initial frame write. The legacy state.data pointer is detached.
-Do not pass this state directly to the old recording loop.
+Continue with the v2 recording path so subsequent saves update the restart.
 
 The checkpoint stores the active integration settings and physical arrays.
 It does not replace input.json or verify every input parameter. CSV recovery

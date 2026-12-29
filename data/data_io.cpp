@@ -1,6 +1,10 @@
 /**
  * @file data_io.cpp
  * @brief Selects a trajectory backend by extension, CSV suffix and HDF5 schema marker.
+ * @details The extension selects a storage format. The CSV suffix or HDF5 schema marker identifies
+ * the record layout. Readers inspect existing output while writers use the layout supplied by the
+ * caller.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 
@@ -14,12 +18,20 @@
 
 namespace decco::io {
 namespace {
+/// @brief Tests an exact, case-sensitive suffix without allocating a substring.
 bool ends_with(const std::string& path, const std::string& suffix)
 {
     return path.size() >= suffix.size() &&
            path.compare(path.size()-suffix.size(), suffix.size(), suffix) == 0;
 }
 
+/**
+ * @brief Determines storage support before selecting a schema.
+ * @param[in] path Primary trajectory path.
+ * @return CSV or HDF5 according to the extension.
+ * @throws std::invalid_argument For an unsupported extension.
+ * @throws std::runtime_error For HDF5 input or output in a CSV-only build.
+ */
 Format format_of(const std::string& path)
 {
     if (ends_with(path, ".csv")) return Format::csv;

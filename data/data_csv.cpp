@@ -1,6 +1,9 @@
 /**
  * @file data_csv.cpp
  * @brief Reads and appends legacy wide rows and their CSV companions.
+ * @details These compatibility routines append packed rows and load the final legacy snapshot into
+ * caller-owned arrays. The indexed reader in legacy_io.cpp provides access to earlier frames.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 

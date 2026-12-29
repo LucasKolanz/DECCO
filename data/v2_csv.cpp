@@ -1,6 +1,10 @@
 /**
  * @file v2_csv.cpp
  * @brief Indexes particle blocks by byte offset and matches optional energy rows by step and time.
+ * @details The reader caches constants and one offset per saved step. A second scan joins optional
+ * diagnostics by clock. During resume the scans stop at the two checkpointed byte offsets before
+ * any file is shortened.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 
@@ -23,13 +27,21 @@ namespace fs = std::filesystem;
 
 namespace decco::io {
 namespace {
+/// @brief Required column order for v2 constants.
 constexpr auto particles_header = "particle_id,radius,mass,moment_of_inertia";
+/// @brief Required column order for a v2 particle state.
 constexpr auto trajectory_header = "step,time,particle_id,group_id,x,y,z,vx,vy,vz,wx,wy,wz";
+/// @brief Required column order for v2 diagnostics.
 constexpr auto energy_header =
     "step,time,potential,kinetic,total,momentum_magnitude,angular_momentum_magnitude";
 
+/// @brief Derives all three companion paths from the primary trajectory filename.
 struct Paths {
-    std::string particles, trajectory, energy;
+    std::string particles, ///< Particle constants path.
+                trajectory, ///< Primary trajectory path.
+                energy; ///< Energy table path.
+
+    /// @brief Checks the trajectory suffix and preserves the prefix for each companion.
     explicit Paths(const std::string& path) : trajectory(path)
     {
         const std::string suffix = "trajectory.csv";
@@ -42,6 +54,12 @@ struct Paths {
     }
 };
 
+/**
+ * @brief Reserves a new file exclusively and writes the exact column header.
+ * @param[out] out Stream opened for subsequent numeric rows.
+ * @param[in] name Unused path.
+ * @param[in] header Column names without a trailing newline.
+ */
 void output(std::ofstream& out, const std::string& name, const char* header)
 {
     out.exceptions(std::ios::badbit | std::ios::failbit);
@@ -54,10 +72,20 @@ void output(std::ofstream& out, const std::string& name, const char* header)
     out << std::setprecision(std::numeric_limits<double>::max_digits10) << header << '\n';
 }
 
+/**
+ * @brief Writes v2 particle blocks and optional diagnostics as separate CSV tables.
+ * @details Fresh stages initialize all three tables. A resumed writer preserves constants and reopens
+ * the two growing files at verified offsets.
+ */
 class CsvWriter final : public Writer {
-    Paths paths;
-    std::ofstream trajectory, energy;
+    Paths paths; ///< Paths for this stage.
+    std::ofstream trajectory, ///< Stream for particle states.
+                  energy; ///< Stream for diagnostics.
 
+    /**
+     * @brief Writes the particle table and creates both time-dependent headers.
+     * @param[in] rows Intrinsic properties in ID order.
+     */
     void store_constants(const Constants& rows) override
     {
         std::ofstream file;
@@ -70,6 +98,10 @@ class CsvWriter final : public Writer {
         output(energy, paths.energy, energy_header);
     }
 
+    /**
+     * @brief Writes one block with a common clock and at most one diagnostic row.
+     * @param[in] f Complete v2 snapshot in particle order.
+     */
     void store_frame(const Frame& f) override
     {
         for (const auto& p : f.particles) {
@@ -88,6 +120,7 @@ class CsvWriter final : public Writer {
     }
 
 public:
+    /// @brief Rejects an empty stage or existing companion before the first write.
     CsvWriter(const std::string& path, std::size_t n)
         : Writer({Format::csv, Schema::v2, n}), paths(path)
     {
@@ -96,8 +129,16 @@ public:
             if (fs::exists(name)) throw std::runtime_error("Output already exists: " + name);
     }
 
+    /// @brief Returns the primary filename used to derive restart paths.
     std::string output_path() const override { return paths.trajectory; }
 
+    /**
+     * @brief Reopens both growing CSV files at the checkpoint boundary.
+     * @param[in] path Primary CSV filename.
+     * @param[in] n Particle count.
+     * @param[in] b Previously validated checkpoint boundary.
+     * @warning Resizes the files before opening them for append. Validate the prefix first.
+     */
     CsvWriter(const std::string& path, std::size_t n, const Boundary& b)
         : Writer({Format::csv, Schema::v2, n}, b.step, b.frames), paths(path)
     {
@@ -112,6 +153,7 @@ public:
         reopen(energy, paths.energy, b.energy_bytes);
     }
 
+    /// @brief Flushes both streams before Collider measures their byte lengths.
     void flush() override
     {
         if (trajectory.is_open()) trajectory.flush();
@@ -121,13 +163,24 @@ public:
 
 // These tables contain only numeric fields. Parse integers directly so step
 // numbers above 2^53 never pass through a floating-point conversion.
+/**
+ * @brief Parses numeric records with file and line diagnostics.
+ * @details Binary stream positions provide stable offsets for indexed reads. A nonzero limit bounds a
+ * restart scan to the committed prefix.
+ */
 class Input {
-    std::string path, line;
-    std::ifstream file;
-    std::size_t number = 0;
-    std::istringstream fields;
-    std::uintmax_t limit;
+    std::string path, ///< Source filename for diagnostics.
+                line; ///< Current record without the line terminator.
+    std::ifstream file; ///< Binary input stream used for byte positioning.
+    std::size_t number = 0; ///< Current source line for diagnostics.
+    std::istringstream fields; ///< Reusable parser imbued with the classic locale.
+    std::uintmax_t limit; ///< Exclusive byte boundary, or zero to read the entire file.
 
+    /**
+     * @brief Reads a numeric field and rejects a leading minus for unsigned values.
+     * @tparam T Destination numeric type.
+     * @param[out] value Parsed value.
+     */
     template<class T> void field(T& value)
     {
         if constexpr (std::is_unsigned_v<T>) {
@@ -136,6 +189,11 @@ class Input {
         if (!(fields >> value)) fail("Invalid numeric field");
     }
 
+    /**
+     * @brief Consumes a required comma and parses the next numeric field.
+     * @tparam T Destination numeric type.
+     * @param[out] value Parsed value.
+     */
     template<class T> void next_field(T& value)
     {
         if (fields.get() != ',') fail("Expected comma");
@@ -143,6 +201,12 @@ class Input {
     }
 
 public:
+    /**
+     * @brief Checks the header before exposing data rows.
+     * @param[in] name Source filename.
+     * @param[in] header Exact column names.
+     * @param[in] end Exclusive byte limit for recovery, or zero for normal reads.
+     */
     Input(const std::string& name, const char* header, std::uintmax_t end = 0)
         : path(name), file(path, std::ios::binary), limit(end)
     {
@@ -151,11 +215,17 @@ public:
         if (!next() || line != header) fail("Missing or invalid header");
     }
 
+    /// @brief Throws a parse error with the source path and current line.
     [[noreturn]] void fail(const char* message) const
     {
         throw std::runtime_error(path + ":" + std::to_string(number) + ": " + message);
     }
 
+    /**
+     * @brief Advances to the next record within the selected prefix.
+     * @return False at the saved boundary or clean end of file.
+     * @throws std::runtime_error For a read failure or an invalid saved offset.
+     */
     bool next()
     {
         if (limit) {
@@ -172,7 +242,13 @@ public:
         return false;
     }
 
+    /// @brief Returns the byte position to remember before reading a particle block.
     std::streampos position() { return file.tellg(); }
+    /**
+     * @brief Repositions the stream and restores the diagnostic line counter.
+     * @param[in] pos Offset of the next row.
+     * @param[in] rows Number of preceding data rows, excluding the header.
+     */
     void seek(std::streampos pos, std::size_t rows)
     {
         file.clear();
@@ -181,6 +257,14 @@ public:
         if (!file) fail("Seek failed");
     }
 
+    /**
+     * @brief Parses the current record into a fixed sequence of destinations.
+     * @tparam T Type of the first field.
+     * @tparam Rest Remaining field types.
+     * @param[out] first First column.
+     * @param[out] rest Remaining columns in file order.
+     * @details Trailing fields are rejected to detect incompatible layouts.
+     */
     template<class T, class... Rest> void parse(T& first, Rest&... rest)
     {
         fields.clear();
@@ -191,13 +275,22 @@ public:
     }
 };
 
+/// @brief Represents an indexed particle block and its optional diagnostics.
 struct Save {
-    std::streampos offset;
-    Step step;
-    double time;
-    std::optional<Energy> energy;
+    std::streampos offset; ///< Location of the first particle row.
+    Step step; ///< Integration step used to match diagnostics.
+    double time; ///< Elapsed simulation time [s].
+    std::optional<Energy> energy; ///< Diagnostics present at this clock, if any.
 };
 
+/**
+ * @brief Parses one particle and returns its repeated clock fields.
+ * @param[in,out] input Parser positioned on the current record.
+ * @param[out] step Integration step.
+ * @param[out] time Elapsed time [s].
+ * @param[in] id Expected particle index in this block.
+ * @return Decoded particle with matching ID.
+ */
 ParticleState particle(Input& input, Step& step, double& time, std::size_t id)
 {
     ParticleState p{};
@@ -210,11 +303,22 @@ ParticleState particle(Input& input, Step& step, double& time, std::size_t id)
     return p;
 }
 
+/**
+ * @brief Indexes blocks once and reads particle values on demand.
+ * @details The index holds one entry per save. Particle rows are reread from the file when requested,
+ * so the source must remain unchanged.
+ */
 class CsvReader final : public Reader {
-    Paths paths;
-    Constants constants;
-    std::vector<Save> saves;
+    Paths paths; ///< Input filenames derived from the primary path.
+    Constants constants; ///< Cached stage constants.
+    std::vector<Save> saves; ///< Block positions and clocks in save order.
 
+    /**
+     * @brief Validates each full particle block before recording its offset.
+     * @param[in] limit Committed trajectory length [bytes], or zero for all records.
+     * @details IDs restart at zero in each block. Step and time must agree within a block and steps
+     * must increase between blocks.
+     */
     void index_trajectory(std::uintmax_t limit)
     {
         Input input(paths.trajectory, trajectory_header, limit);
@@ -236,6 +340,12 @@ class CsvReader final : public Reader {
         }
     }
 
+    /**
+     * @brief Joins sparse energy rows to matching trajectory clocks in one forward pass.
+     * @param[in] limit Committed energy length [bytes], or zero for all records.
+     * @details Advancing past each match rejects duplicates and out-of-order entries. An absent file
+     * leaves all energy values unset.
+     */
     void load_energy(std::uintmax_t limit)
     {
         if (!fs::exists(paths.energy)) return;
@@ -254,8 +364,14 @@ class CsvReader final : public Reader {
         }
     }
 
+    /// @brief Copies the particle table already checked at open time.
     Constants load_constants() const override { return constants; }
 
+    /**
+     * @brief Seeks to one save and checks the clock again while decoding the block.
+     * @param[in] index Validated save ordinal.
+     * @return Full snapshot including diagnostics when available.
+     */
     Frame load_frame(std::size_t index) const override
     {
         const auto& save = saves.at(index);
@@ -274,6 +390,7 @@ class CsvReader final : public Reader {
     }
 
 public:
+    /// @brief Reads constants and indexes the trajectory and optional energy prefix.
     explicit CsvReader(const std::string& path, Boundary b = {}) : paths(path)
     {
         Input input(paths.particles, particles_header);
@@ -288,7 +405,9 @@ public:
         load_energy(b.energy_bytes);
     }
 
+    /// @brief Reports v2 CSV storage and the particle count from the constants table.
     Layout layout() const override { return {Format::csv, Schema::v2, constants.size()}; }
+    /// @brief Counts validated particle blocks independently of energy availability.
     std::size_t frame_count() const override { return saves.size(); }
 };
 } // namespace

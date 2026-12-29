@@ -1,6 +1,9 @@
 /**
  * @file data_discovery.cpp
  * @brief Locates legacy stages and removes unsuitable restart candidates.
+ * @details The legacy restart search can remove incomplete files while selecting a candidate. Use
+ * a reader for inspection when the original output must remain untouched.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 
@@ -32,6 +35,11 @@
 #endif
 
 namespace {
+/**
+ * @brief Reads the requested storage format for legacy stage discovery.
+ * @param[in] location Directory containing input.json.
+ * @return Configured format string or a warning string that triggers filename probing.
+ */
 std::string data_type_from_input(const std::string& location)
 {
     auto inputs = json_io::read_input(location);

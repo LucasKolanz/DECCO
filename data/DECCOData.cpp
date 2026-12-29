@@ -1,6 +1,10 @@
 /**
  * @file DECCOData.cpp
  * @brief Dispatches legacy flat-buffer operations and creates completion markers.
+ * @details Filename and capacity settings select the legacy handler. The caller supplies packed
+ * rows and the number of saves added by a write. The empty completion marker carries no integrator
+ * state.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 

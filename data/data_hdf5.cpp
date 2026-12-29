@@ -1,6 +1,10 @@
 /**
  * @file data_hdf5.cpp
  * @brief Manages legacy flat datasets, write counters and string attributes.
+ * @details The legacy handler addresses flat datasets in elements. Fixed storage uses explicit
+ * offsets, while extensible storage grows at the end. The writes counter tracks saves separately
+ * from dataset length.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 

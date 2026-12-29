@@ -1,6 +1,10 @@
 /**
  * @file v2_hdf5.cpp
  * @brief Stores typed v2 arrays and advances the visible frame count after writing all fields.
+ * @details Tables centralizes dataset shapes, types and open handles. The writer fills all arrays
+ * at the same ordinal before publishing the new count. Recovery can shorten the visible prefix
+ * without reallocating every dataset.
+ * @see @ref decco_data_guide
  * @ingroup decco_data
  */
 
@@ -14,36 +18,44 @@
 
 namespace decco::io {
 namespace {
+/// @brief HDF5 type descriptor for file and memory representations.
 using Type = H5::PredType;
+/// @brief Dataset dimensions in HDF5 axis order.
 using Shape = std::vector<hsize_t>;
+/// @brief Paths in the same order as the five numerical Energy fields.
 constexpr const char* energy_names[] = {
     "/energy/potential", "/energy/kinetic", "/energy/total",
     "/energy/momentum_magnitude", "/energy/angular_momentum_magnitude"
 };
 
+/// @brief Converts a failed storage invariant into a runtime error.
 void require(bool ok, const std::string& message)
 {
     if (!ok) throw std::runtime_error(message);
 }
 
+/// @brief Ensures that the particle count is nonzero and three components per particle fit in memory indices.
 void check_count(Step n)
 {
     require(n && n <= std::numeric_limits<std::size_t>::max()/3,
             "Invalid particle count");
 }
 
+/// @brief Checks the exact file datatype before HDF5 can silently convert it.
 void check_type(const H5::DataSet& data, const Type& type, const std::string& path)
 {
     require(H5Tequal(data.getDataType().getId(), type.getId()) > 0,
             "Wrong dataset type: " + path);
 }
 
+/// @brief Creates a root scalar using the unsigned 64-bit little-endian file representation.
 void scalar(H5::H5File& file, const char* name, Step value)
 {
     auto data = file.createDataSet(name, Type::STD_U64LE, H5::DataSpace(H5S_SCALAR));
     data.write(&value, Type::NATIVE_UINT64);
 }
 
+/// @brief Validates the type and scalar dataspace before reading a root value.
 Step read_scalar(const H5::H5File& file, const char* name)
 {
     auto data = file.openDataSet(name);
@@ -56,13 +68,28 @@ Step read_scalar(const H5::H5File& file, const char* name)
 
 // Keep handles open across frames. The first dimension of each time-dependent
 // dataset counts saves, independent of the integration step.
+/**
+ * @brief Owns the HDF5 file and its open dataset handles.
+ * @details A single schema describes both creation and validation. Time-dependent datasets share a
+ * logical save count, even when their physical extents are larger.
+ */
 class Tables {
 public:
-    H5::H5File file;
+    H5::H5File file; ///< File owning the dataset handles.
 private:
-    std::map<std::string, H5::DataSet> datasets;
-    std::size_t capacity;
+    std::map<std::string, H5::DataSet> datasets; ///< Handles keyed by absolute dataset path.
+    std::size_t capacity; ///< Fixed number of slots for writing, or zero for extensible storage.
 
+    /**
+     * @brief Creates or validates one field of the schema.
+     * @param[in] path Dataset path within the file.
+     * @param[in] type Required on-disk element type.
+     * @param[in] shape Expected dimensions with a placeholder first axis for a series.
+     * @param[in] series True when the first axis indexes saves.
+     * @param[in] create True for creation and false for validation.
+     * @details A reader accepts extra allocated slots on the first axis. All particle and component
+     * dimensions must match exactly.
+     */
     void add(const char* path, const Type& type, Shape shape, bool series, bool create)
     {
         if (create) {
@@ -96,6 +123,10 @@ private:
         }
     }
 
+    /**
+     * @brief Applies the same dataset definitions to new and existing files.
+     * @param[in] create True to allocate storage, false to open and validate it.
+     */
     void setup(bool create)
     {
         add("/particles/particle_id", Type::STD_U64LE, {n}, false, create);
@@ -112,8 +143,10 @@ private:
     }
 
 public:
-    std::size_t n, count = 0;
+    std::size_t n, ///< Number of particles in this stage.
+                count = 0; ///< Number of visible saves.
 
+    /// @brief Creates the groups and initializes the root counters for a fresh stage.
     Tables(const std::string& path, std::size_t particles, std::size_t cap)
         : file(path, H5F_ACC_EXCL), capacity(cap), n(particles)
     {
@@ -126,6 +159,12 @@ public:
         setup(true);
     }
 
+    /**
+     * @brief Opens an existing stage and checks its version, dimensions and visible prefix.
+     * @param[in] path Stage filename.
+     * @param[in] writable True to reopen for append and recover the allocation mode.
+     * @param[in] prefix Checkpointed frame count, or zero to use the stored count.
+     */
     explicit Tables(const std::string& path, bool writable = false, std::size_t prefix = 0)
         : file(path, writable ? H5F_ACC_RDWR : H5F_ACC_RDONLY), capacity(0)
     {
@@ -145,9 +184,17 @@ public:
         }
     }
 
+    /// @brief Returns the cached dataset handle for a schema path.
     const H5::DataSet& operator[](const char* name) const { return datasets.at(name); }
 
     // Select one complete save, including all particles and vector components.
+    /**
+     * @brief Selects exactly one save along the first axis.
+     * @param[in] data Open time-dependent dataset.
+     * @param[in] index Zero-based save ordinal.
+     * @param[in] width Expected scalar element count across all remaining axes.
+     * @return A file dataspace with the selected hyperslab.
+     */
     static H5::DataSpace select(const H5::DataSet& data, hsize_t index, hsize_t width)
     {
         auto space = data.getSpace();
@@ -160,6 +207,15 @@ public:
         return space;
     }
 
+    /**
+     * @brief Writes one dataset at the current save ordinal.
+     * @param[in] name Dataset path.
+     * @param[in] type In-memory element type.
+     * @param[in] values Contiguous input buffer.
+     * @param[in] width Number of scalar elements in this field.
+     * @details Extensible datasets grow as needed. The caller advances the shared count only after
+     * completing all fields.
+     */
     void put(const char* name, const Type& type, const void* values, hsize_t width = 1)
     {
         auto& data = datasets.at(name);
@@ -173,6 +229,14 @@ public:
         data.write(values, type, H5::DataSpace(1, &width), select(data, count, width));
     }
 
+    /**
+     * @brief Reads one field of a saved frame into a contiguous buffer.
+     * @param[in] name Dataset path.
+     * @param[in] index Zero-based save ordinal.
+     * @param[in] type In-memory element type.
+     * @param[out] values Caller-owned destination.
+     * @param[in] width Number of scalar elements to read.
+     */
     void get(const char* name, std::size_t index, const Type& type, void* values,
              hsize_t width = 1) const
     {
@@ -180,14 +244,21 @@ public:
         data.read(values, type, H5::DataSpace(1, &width), select(data, index, width));
     }
 
+    /// @brief Rejects a write beyond the fixed capacity before modifying any fields.
     void check_capacity() const
     {
         if (capacity && count >= capacity) throw std::length_error("HDF5 capacity exhausted");
     }
 };
 
+/// @brief Packs shared frame records into the typed datasets of a v2 stage.
 class HdfWriter final : public Writer {
-    Tables tables;
+    Tables tables; ///< Output handles and next save ordinal.
+
+    /**
+     * @brief Splits the particle table into ID, radius, mass and inertia arrays.
+     * @param[in] rows Validated constants in ID order.
+     */
     void store_constants(const Constants& rows) override
     {
         std::vector<Step> ids;
@@ -204,6 +275,12 @@ class HdfWriter final : public Writer {
         tables["/particles/moment_of_inertia"].write(inertia.data(), Type::NATIVE_DOUBLE);
     }
 
+    /**
+     * @brief Writes every field before publishing the next frame count.
+     * @param[in] frame Snapshot at the next strictly increasing step.
+     * @details Missing diagnostics have a zero presence flag and zero placeholders. The count covers
+     * trajectory data only. Collider publishes the restart separately.
+     */
     void store_frame(const Frame& frame) override
     {
         tables.check_capacity();
@@ -238,8 +315,16 @@ class HdfWriter final : public Writer {
         ++tables.count;
     }
 public:
+    /// @brief Opens a new file with fixed or extensible time series.
     HdfWriter(const std::string& path, std::size_t n, std::size_t cap)
         : Writer({Format::hdf5, Schema::v2, n}), tables(path, n, cap) {}
+    /**
+     * @brief Restores the logical count of an already verified stage.
+     * @param[in] path Existing filename.
+     * @param[in] n Stage particle count.
+     * @param[in] b Retained checkpoint boundary.
+     * @warning Subsequent appends can overwrite rows beyond this prefix.
+     */
     HdfWriter(const std::string& path, std::size_t n, const Boundary& b)
         : Writer({Format::hdf5, Schema::v2, n}, b.step, b.frames), tables(path, true, b.frames)
     {
@@ -248,15 +333,25 @@ public:
         tables.file.openDataSet("/frame_count").write(&committed, Type::NATIVE_UINT64);
         flush();
     }
+    /// @brief Returns the stage path used to derive companion filenames.
     std::string output_path() const override { return tables.file.getFileName(); }
+    /// @brief Requests a global HDF5 flush before Collider publishes the restart.
     void flush() override { tables.file.flush(H5F_SCOPE_GLOBAL); }
 };
 
+/// @brief Reads typed arrays by ordinal and assembles shared frame records.
 class HdfReader final : public Reader {
-    Tables tables;
-    Constants constants;
+    Tables tables; ///< Validated input datasets and logical extent.
+    Constants constants; ///< Intrinsic particle data cached at open time.
+
+    /// @brief Copies the cached particle table.
     Constants load_constants() const override { return constants; }
 
+    /**
+     * @brief Reassembles vector components and optional diagnostics for one save.
+     * @param[in] index Validated save ordinal.
+     * @return Snapshot with energy only when the presence flag is one.
+     */
     Frame load_frame(std::size_t index) const override
     {
         Step step;
@@ -290,6 +385,12 @@ class HdfReader final : public Reader {
     }
 
 public:
+    /**
+     * @brief Opens a readable prefix and validates IDs and step order.
+     * @param[in] path Existing stage filename.
+     * @param[in] prefix Retained frame count, or zero for all published frames.
+     * @details Step values are checked in blocks while retaining the previous block's last step.
+     */
     explicit HdfReader(const std::string& path, std::size_t prefix = 0) : tables(path, false, prefix)
     {
         const auto n = tables.n;
@@ -319,7 +420,9 @@ public:
             start += len;
         }
     }
+    /// @brief Reports v2 HDF5 storage and the validated particle count.
     Layout layout() const override { return {Format::hdf5, Schema::v2, tables.n}; }
+    /// @brief Returns the logical count independently of the allocated extent.
     std::size_t frame_count() const override { return tables.count; }
 };
 } // namespace
