@@ -1,4 +1,12 @@
-// Host ownership, copying, allocation, and merging for Ball_group.
+/**
+ * @file ball_group_storage.cpp
+ * @brief Manages host arrays and remaps pair history when joining aggregates.
+ * @details The tuples below group pointers by extent. Allocation and copying use each extent
+ * separately. Moving and releasing storage use their union.
+ * @ingroup decco_ball_group
+ * @see @ref decco_storage_guide
+ */
+
 #include "ball_group.hpp"
 #include <algorithm>
 #include <limits>
@@ -10,27 +18,47 @@
 namespace {
 // These lists describe storage layout, not force laws. Keep each owned array
 // in exactly one list so copy, move, and cleanup use the same inventory.
+/// @brief Base fields with one entry per particle.
 constexpr auto particles = std::make_tuple(
     &Ball_group::pos, &Ball_group::vel, &Ball_group::velh, &Ball_group::acc,
     &Ball_group::w, &Ball_group::wh, &Ball_group::aacc,
     &Ball_group::R, &Ball_group::m, &Ball_group::moi, &Ball_group::group);
+/// @brief Distance history with one entry per unordered pair.
 constexpr auto pairs = std::make_tuple(&Ball_group::distances);
+/// @brief Material and orientation fields for each JKR particle.
 constexpr auto jkr_particles = std::make_tuple(
     &Ball_group::nu, &Ball_group::G, &Ball_group::E,
     &Ball_group::gamma, &Ball_group::density, &Ball_group::q);
+/// @brief Contact coefficients for each unordered JKR pair.
 constexpr auto jkr_pairs = std::make_tuple(
     &Ball_group::a0, &Ball_group::reducedE, &Ball_group::reducedG,
     &Ball_group::reducedGstar, &Ball_group::reducedR, &Ball_group::reducedGamma);
+/// @brief Two body-frame normals per JKR pair.
 constexpr auto contact_normals = std::make_tuple(&Ball_group::n_hats);
+/// @brief Complete inventory of owned raw host arrays.
 constexpr auto host_arrays = std::tuple_cat(
     particles, pairs, jkr_particles, jkr_pairs, contact_normals);
 
+/**
+ * @brief Visits each pointer-to-member in an inventory.
+ * @tparam Tuple Inventory type.
+ * @tparam Function Visitor type.
+ * @param[in] members Fields to visit.
+ * @param[in] fn Visitor called once per field.
+ */
 template<class Tuple, class Function>
 void each(const Tuple& members, Function fn)
 {
     std::apply([&](auto... member) { (fn(member), ...); }, members);
 }
 
+/**
+ * @brief Computes a pair count that also permits signed indexing of twice that count.
+ * @param[in] n Particle count.
+ * @return Number of unordered pairs.
+ * @throws std::invalid_argument For a negative count.
+ * @throws std::length_error If twice the pair count would exceed INT_MAX.
+ */
 int pair_count(int n)
 {
     if (n < 0) throw std::invalid_argument("Negative particle count");
@@ -41,11 +69,25 @@ int pair_count(int n)
     return static_cast<int>(count);
 }
 
+/**
+ * @brief Maps a pair into the packed lower triangle.
+ * @param[in] a Larger particle index.
+ * @param[in] b Smaller particle index.
+ * @pre 0 <= b < a within the allocated group.
+ * @return Zero-based slot a*(a-1)/2 + b.
+ */
 int pair_index(int a, int b)
 {
     return static_cast<int>(static_cast<long long>(a) * (a - 1) / 2 + b);
 }
 
+/**
+ * @brief Allocates value-initialized arrays in a temporary owner.
+ * @tparam Tuple Inventory type.
+ * @param[in,out] dst Owner with empty slots for these fields.
+ * @param[in] members Fields of equal length.
+ * @param[in] count Elements per field.
+ */
 template<class Tuple>
 void allocate_arrays(Ball_group& dst, const Tuple& members, std::size_t count)
 {
@@ -56,6 +98,14 @@ void allocate_arrays(Ball_group& dst, const Tuple& members, std::size_t count)
     });
 }
 
+/**
+ * @brief Copies each present array into independent storage.
+ * @tparam Tuple Inventory type.
+ * @param[in,out] dst Owner with empty slots for these fields.
+ * @param[in] src Owner to read.
+ * @param[in] members Fields of equal length.
+ * @param[in] count Elements per field.
+ */
 template<class Tuple>
 void copy_arrays(Ball_group& dst, const Ball_group& src,
                  const Tuple& members, std::size_t count)
@@ -68,6 +118,13 @@ void copy_arrays(Ball_group& dst, const Ball_group& src,
     });
 }
 
+/**
+ * @brief Transfers each pointer and clears its source slot.
+ * @tparam Tuple Inventory type.
+ * @param[in,out] dst New owner with empty slots.
+ * @param[in,out] src Owner relinquishing the fields.
+ * @param[in] members Fields to transfer.
+ */
 template<class Tuple>
 void take_arrays(Ball_group& dst, Ball_group& src, const Tuple& members)
 {
@@ -76,6 +133,13 @@ void take_arrays(Ball_group& dst, Ball_group& src, const Tuple& members)
     });
 }
 
+/**
+ * @brief Checks required storage before a merge writes any elements.
+ * @tparam Tuple Inventory type.
+ * @param[in] state Group to inspect.
+ * @param[in] members Required fields.
+ * @throws std::logic_error If a required pointer is null.
+ */
 template<class Tuple>
 void require_arrays(const Ball_group& state, const Tuple& members)
 {

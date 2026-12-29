@@ -1,3 +1,12 @@
+/**
+ * @file ball_group.cpp
+ * @brief Constructs aggregates and connects the Ball_group API to Collider modules.
+ * @details See ball_group.hpp for public contracts and ball_group_storage.cpp for host ownership
+ * and merge operations.
+ * @ingroup decco_ball_group
+ * @see @ref decco_storage_guide
+ */
+
 //TODO: 
 //  Check type being passed to each input parameter to give better info if a 
 //      wrong type is passed.
@@ -37,10 +46,6 @@
 
 
 
-/// @brief For creating a new ballGroup of size nBalls
-/// @param nBalls Number of balls to allocate.
-/// @param input_file_path is the global path to the input file for this simulation so we can get JKR and material
-///         If left blank, this isnt a JKR job so we don't need input_file_path 
 Ball_group::Ball_group(const int nBalls, const bool JKR) : Ball_group()
 {
     allocate_group(nBalls);
@@ -57,12 +62,6 @@ Ball_group::Ball_group(const int nBalls, const bool JKR) : Ball_group()
     
 }
 
-/// @brief For generating a new ballGroup of any simTypes
-/// @param path is a path to the job folder
-/// @param index is the index of the file to load. If index is less than 0
-///        then the code will check if this is a restart and delete partial files if applicable
-///        If index is greater than or equal to 0 these checks are bypassed and
-///        the specified index is simply loaded (for BCCA projectile loading)
 Ball_group::Ball_group(std::string& path, const int index) : Ball_group()
 {
     parse_input_file(path);
@@ -170,7 +169,6 @@ void Ball_group::calc_v_collapse()
     timestep_control::calc_v_collapse(*this);
 }
 
-/// get max velocity
 [[nodiscard]] double Ball_group::getVelMax()
 {
     return timestep_control::getVelMax(*this);
@@ -247,7 +245,6 @@ void Ball_group::offset(
 }
 
 
-/// Approximate the radius of the ballGroup.
 [[nodiscard]] double Ball_group::getRadius(const vec3& center) const
 {
     return aggregate_properties::getRadius(*this, center);
@@ -408,7 +405,6 @@ void Ball_group::init_conditions()
 }
 
 
-/// Get previous sim constants by filename.
 void Ball_group::loadConsts(const std::string& path, const std::string& filename)
 {
     simulation_io::loadConsts(*this, path, filename);
@@ -427,7 +423,6 @@ void Ball_group::generate_ball_field(const int nBalls)
 
 
 
-/// Make ballGroup from file data.
 void Ball_group::loadSim(const std::string& path, const std::string& filename,const bool verbose)
 {
     simulation_io::loadSim(*this, path, filename, verbose);

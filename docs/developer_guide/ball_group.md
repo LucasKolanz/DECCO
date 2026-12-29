@@ -1,0 +1,150 @@
+# How Ball_group owns and merges particle state {#decco_storage_guide}
+
+A collision starts with two independent aggregates. Collider places both in a common
+coordinate system and builds a third Ball_group for the collision. Particle records
+can be appended in order. Contact history needs a different treatment because each
+entry belongs to **two** particles.
+
+See @ref decco_ball_group for the API. The declarations live in `Collider/ball_group.hpp`,
+the forwarding methods in `Collider/ball_group.cpp` and the ownership rules in
+`Collider/ball_group_storage.cpp`.
+
+## Choose an operation
+
+@dot
+digraph ownership {
+  graph [bgcolor="transparent", nodesep=0.24, ranksep=0.36, pad=0.09];
+  node [shape=box, style="rounded,filled", fillcolor="#eef5fc", color="#416785", fontname="Helvetica", fontsize=11, margin="0.14,0.08"];
+  edge [color="#415975", fontname="Helvetica", fontsize=10, arrowsize=0.62];
+  goal [shape=diamond,fillcolor="#fff1ce",label="Combine aggregates?"];
+  keep [shape=diamond,fillcolor="#fff1ce",label="Keep using the source?"];
+  join [label="Allocate the combined size\nAppend each aggregate"];
+  copy [label="Copy physical state\nStart with empty output"];
+  move [label="Move ownership\nTransfer pending output"];
+  init [label="Initialize the new stage",fillcolor="#dbf1ec"];
+  goal -> join [label="yes"];
+  goal -> keep [label="no"];
+  keep -> copy [label="yes"];
+  keep -> move [label="no"];
+  join -> init;
+}
+@enddot
+
+**Copy** when making a symmetric projectile. The two groups can then rotate independently.
+Each allocated array, the rigid state and the momentum and energy diagnostics are copied.
+The source keeps its legacy writer. The copy has a null `data` pointer, empty `buffers`
+and zero `attrs.num_writes`. Copy assignment builds a temporary copy first.
+
+**Move** to hand an existing group to another owner. The destination takes the arrays,
+rigid state, diagnostics, legacy writer and buffered output. The source releases its
+claim on the arrays and resets its counts. Some configuration remains. Both forms of
+self-assignment leave the group alone.
+
+**Finish output before replacing or releasing a group.** Assignment replaces the old
+destination state. Ball_group::freeMemory() discards pending buffers, resets sizes
+and clears diagnostics. It can be called repeatedly. Destruction releases host resources.
+The v2 writer and frame buffer live outside the group and follow the stage I/O lifecycle.
+GPU mappings also have their own lifetime. A kernel borrowing `pos` must stop using it
+before the owner releases or replaces the allocation.
+
+## Read the storage layout
+
+Let `N = attrs.num_particles` and `P = N*(N-1)/2`. All unordered pairs have slots,
+including particles that have never touched. For zero or one particle there are no pair
+entries. Doubling a large particle count roughly quadruples pair storage.
+
+Inventory | Length per array | Members
+--------- | ---------------- | -------
+`particles` | N | `pos`, `vel`, `velh`, `acc`, `w`, `wh`, `aacc`, `R`, `m`, `moi`, `group`
+`pairs` | P | `distances`
+`jkr_particles` | N | `nu`, `G`, `E`, `gamma`, `density`, `q`
+`jkr_pairs` | P | `a0`, `reducedE`, `reducedG`, `reducedGstar`, `reducedR`, `reducedGamma`
+`contact_normals` | 2P | `n_hats`
+
+Ball_group::allocate_group() checks that twice the pair count fits in a signed
+integer, even for a run without JKR. It value-initializes the arrays in a temporary
+owner before transferring them. A repeated request of the same size preserves the data.
+Release existing storage before changing its size. The count constructor also sets
+each radius and mass to one and calculates the corresponding moment of inertia.
+
+Ball_group::allocate_group_JKR() requires matching base storage and preserves existing
+JKR history on a repeated call. Setting `attrs.JKR` alone allocates nothing.
+
+For welded motion, `group[i]` selects a rigid body. The offset `rigid.offset_body[i]`
+belongs to particle `i`. The orientation `rigid.q[g]` belongs to body `g`, while
+`q[i]` describes an individual JKR particle. Size the rigid vectors and assign dense
+group IDs with positive mass in every group before calling Ball_group::init_weld_vectors().
+
+## Trace a two-particle target and a two-particle projectile
+
+Suppose the target lies at x = 0 and 3, and the projectile at x = 6 and 9.
+All other coordinates are zero. Each source has a stored separation of 3.
+Allocate four particles and call Ball_group::merge_ball_group() twice, target first.
+
+`attrs.num_particles` stays at four. The append cursor `attrs.num_particles_added`
+advances from zero to two to four. A group initialized directly through its arrays
+can have a zero cursor and still be a valid source. The merge reads the full source
+particle count. It checks capacity and required arrays before copying.
+
+For `a > b`, pair `(a,b)` occupies slot `e = a*(a-1)/2 + b`.
+There are `a*(a-1)/2` entries in the preceding rows of the lower triangle.
+
+@dot
+digraph pair_history {
+  graph [bgcolor="transparent", nodesep=0.32, ranksep=0.35, pad=0.09];
+  node [shape=box, style="rounded,filled", fillcolor="#eef5fc", color="#416785", fontname="Helvetica", fontsize=11, margin="0.14,0.08"];
+  edge [color="#415975", fontname="Helvetica", fontsize=10, arrowsize=0.62];
+  start [label="Append source particles at offset k"];
+  pair [shape=diamond,fillcolor="#fff1ce",label="Where is the partner?"];
+  internal [label="Shift both indices by k\nCopy stored distance and JKR history"];
+  cross [label="Measure current separation\nZero new JKR coefficients and normals"];
+  end [label="Advance the cursor after all pairs",fillcolor="#dbf1ec"];
+  start -> pair;
+  pair -> internal [label="same source"];
+  pair -> cross [label="earlier aggregate"];
+  internal -> end;
+  cross -> end;
+}
+@enddot
+
+Slot | Pair | Distance | Origin
+---- | ---- | -------- | ------
+0 | (1,0) | 3 | Target slot 0
+1 | (2,0) | 6 | New cross pair
+2 | (2,1) | 3 | New cross pair
+3 | (3,0) | 9 | New cross pair
+4 | (3,1) | 6 | New cross pair
+5 | (3,2) | 3 | Projectile slot 0
+
+The projectile's particle offset is two, yet its first pair lands in **slot five**.
+For JKR, the two body-frame normals at source indices 0 and 1 move to indices
+10 and 11 in the destination. Copying the old separation preserves the history
+even when the current positions would give a different value.
+
+## Finish the stage before integration
+
+The last append calls `calc_helpfuls(includeRadius)` when the cursor reaches capacity.
+Group IDs pass through unchanged. Give unrelated welded bodies distinct IDs before
+assembly. The zeros for new cross pairs are temporary values.
+
+In `Collider/aggregate_growth.cpp`, the growth path rebuilds JKR material and reduced
+properties when enabled, copies target settings and restores the combined counts.
+It then calibrates the timestep, initializes forces and shifts to the origin.
+The force initialization establishes the contact state, including NaN normals for
+inactive JKR contacts. A raw merge alone does not perform these steps.
+
+## Add a field safely
+
+1. Identify its owner and length. Register an owned raw array in exactly one inventory.
+   Check that allocation and deep copying cover that inventory.
+2. Define how an append handles existing history and newly formed pairs. Decide
+   whether zero is a valid physical value or just an initialization placeholder.
+3. For metadata, inspect attribute assignment and the explicit count and MPI fields
+   restored during copy and move. Check cleanup and reuse as well as construction.
+4. Check whether restarts, CSV or HDF5 output, MPI exchange or GPU transfers need the field.
+5. Extend `VerificationTesting/test_ball_group_storage.cpp`. Cover independent copies,
+   moved ownership, repeated growth, allocation guards and a merge with internal pairs
+   on both sides. Use distinct history values so recomputation would fail the test.
+
+Run the focused check with `make -C Collider check-ball-group-storage`.
+For the wider Collider suite use `bash VerificationTesting/unit_tests.sh collider`.
