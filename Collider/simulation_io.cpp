@@ -67,7 +67,9 @@ std::string simulation_io::get_data_info(Ball_group& state)
     out_stream << std::setprecision(std::numeric_limits<double>::max_digits10);
 
     out_stream<<"steps:"<<state.attrs.steps<<",skip:"<<state.attrs.skip;
-    out_stream<<",kin:"<<state.attrs.kin<<",kout:"<<state.attrs.kout<<",dt:"<<state.attrs.dt;
+    const auto& linear = state.attrs.interactions.linear;
+    out_stream << ",kin:" << linear.loading_stiffness
+               << ",kout:" << linear.unloading_stiffness << ",dt:" << state.attrs.dt;
 
     return out_stream.str();
 }
@@ -275,14 +277,14 @@ void simulation_io::parse_meta_data(Ball_group& state, std::string metadata)
             std::istringstream in_stream(intstr);
             double retrieved_double;
             in_stream >> retrieved_double;
-            state.attrs.kin = retrieved_double;
+            state.attrs.interactions.linear.loading_stiffness = retrieved_double;
         }
         else if (data_t == "kout")
         {
             std::istringstream in_stream(intstr);
             double retrieved_double;
             in_stream >> retrieved_double;
-            state.attrs.kout = retrieved_double;
+            state.attrs.interactions.linear.unloading_stiffness = retrieved_double;
         }
         else if (data_t == "dt")
         {
@@ -718,9 +720,9 @@ void load_snapshot(Ball_group& state, const std::string& path)
     state.attrs.num_groups = groups;
     state.attrs.num_particles_added = n;
     state.attrs.start_index = n;
-    if (state.attrs.interactions.uses_wada()) {
+    if (state.attrs.interactions.models.uses_wada()) {
         state.allocate_group_JKR(n);
-        state.JKRpropertiesInit(state.attrs.material);
+        state.JKRpropertiesInit(state.attrs.interactions.wada.material);
         state.JKRreducedInit();
     }
     if (state.attrs.weld) state.allocate_weld_group(groups);

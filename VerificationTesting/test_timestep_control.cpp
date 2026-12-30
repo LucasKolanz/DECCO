@@ -16,11 +16,11 @@ static void run(bool jkr, bool dynamic)
     b.attrs.dynamicTime = dynamic;
     b.attrs.density = 2.25;
     b.attrs.fourThirdsPiRho = 4.0/3.0*pi*b.attrs.density;
-    b.attrs.kConsts = 1e8;
-    b.attrs.maxOverlap = 0.1;
-    b.attrs.h_min = 1e-6;
-    b.attrs.Ha = 0; // Isolate the elastic timestep criterion in the first checks.
-    b.attrs.cor = 0.4;
+    b.attrs.interactions.linear.stiffness_prefactor = 1e8;
+    b.attrs.interactions.linear.max_overlap_fraction = 0.1;
+    b.attrs.interactions.vdw.min_effective_separation = 1e-6;
+    b.attrs.interactions.vdw.hamaker_constant = 0; // Isolate the elastic timestep criterion in the first checks.
+    b.attrs.interactions.linear.coefficient_of_restitution = 0.4;
     b.attrs.simTimeSeconds = 1e-7;
     b.attrs.timeResolution = 1e-8;
     for (int i = 0; i < 2; ++i) {
@@ -40,10 +40,10 @@ static void run(bool jkr, bool dynamic)
     assert(std::isfinite(b.attrs.dt) && b.attrs.dt > 0);
     assert(b.attrs.steps > 0 && b.attrs.skip > 0);
     if (!jkr) {
-        relative_near(b.attrs.kin, 1e8*2e-5*4);
-        relative_near(b.attrs.kout, 0.16*b.attrs.kin);
+        relative_near(b.attrs.interactions.linear.loading_stiffness, 1e8*2e-5*4);
+        relative_near(b.attrs.interactions.linear.unloading_stiffness, 0.16*b.attrs.interactions.linear.loading_stiffness);
         // Elastic criterion reduces to dt=0.01*sqrt(m_min/kin).
-        relative_near(b.attrs.dt, 0.01*std::sqrt(b.m[0]/b.attrs.kin));
+        relative_near(b.attrs.dt, 0.01*std::sqrt(b.m[0]/b.attrs.interactions.linear.loading_stiffness));
     }
     if (jkr) {
         // Critical contact timescale: t_c^2 = m * delta_c / F_c.
@@ -86,16 +86,16 @@ static void run(bool jkr, bool dynamic)
     b.attrs.v_collapse = 3;
     b.attrs.v_max_prev = HUGE_VAL;
     b.calibrate_dt(0, -1.0);
-    if (!jkr) relative_near(b.attrs.kin, 1e8*2e-5*9);
+    if (!jkr) relative_near(b.attrs.interactions.linear.loading_stiffness, 1e8*2e-5*9);
     if (!jkr) {
         b.attrs.v_max_prev = 0; // No speed-driven recalibration on this path.
         const double saved_dt = b.attrs.dt;
         b.calibrate_dt(0, -1.0);
         assert(b.attrs.dt == saved_dt);
-        b.attrs.Ha = 4.7e-12; // Exercise adhesion contribution as well.
+        b.attrs.interactions.vdw.hamaker_constant = 4.7e-12; // Exercise adhesion contribution as well.
         b.updateDTK(0.01);
         const double adhesion_dt = b.attrs.dt;
-        assert(adhesion_dt < 0.01*std::sqrt(b.m[0]/b.attrs.kin));
+        assert(adhesion_dt < 0.01*std::sqrt(b.m[0]/b.attrs.interactions.linear.loading_stiffness));
         b.updateDTK(0.005); // Adhesion dominates at both speeds: dt should not change.
         relative_near(b.attrs.dt, adhesion_dt);
         assert(std::isfinite(b.attrs.dt) && b.attrs.dt > 0);
@@ -115,11 +115,14 @@ static void dry_rebound(double cor)
     auto& a = b.attrs;
     a.weld = false;
     a.OMPthreads = 1;
-    a.Ha = a.G = a.u_s = a.u_r = 0;
-    a.h_min = 0.01;
-    a.maxOverlap = 0.1;
-    a.cor = cor;
-    a.kConsts = 100;
+    a.G = 0;
+    a.interactions.vdw.hamaker_constant = 0;
+    a.interactions.linear.sliding_friction = 0;
+    a.interactions.linear.rolling_friction = 0;
+    a.interactions.vdw.min_effective_separation = 0.01;
+    a.interactions.linear.max_overlap_fraction = 0.1;
+    a.interactions.linear.coefficient_of_restitution = cor;
+    a.interactions.linear.stiffness_prefactor = 100;
     a.fourThirdsPiRho = 1;
     b.PE = 0;
     for (int i = 0; i < 2; ++i) {

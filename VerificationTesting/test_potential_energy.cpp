@@ -15,13 +15,13 @@ void near(double actual, double expected)
 }
 void setup(Ball_group& b)
 {
-    b.attrs.interactions = interactions::linear_vdw;
+    b.attrs.interactions.models = interactions::linear_vdw;
     b.attrs.weld=false;
-    b.attrs.Ha=6;
-    b.attrs.kin=8;
-    b.attrs.kout=99;
+    b.attrs.interactions.vdw.hamaker_constant=6;
+    b.attrs.interactions.linear.loading_stiffness=8;
+    b.attrs.interactions.linear.unloading_stiffness=99;
     b.attrs.G=123; // These legacy energy helpers omit gravity.
-    b.attrs.h_min=1;
+    b.attrs.interactions.vdw.min_effective_separation=1;
     b.PE=77; b.KE=88;
     b.mom={1,2,3}; b.ang_mom={4,5,6};
     for (int i=0; i<b.attrs.num_particles; ++i) {

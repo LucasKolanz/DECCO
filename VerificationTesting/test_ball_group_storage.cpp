@@ -50,7 +50,7 @@ void initialize(Ball_group& b, double start)
     for (int a = 1; a < b.attrs.num_particles; ++a)
         for (int c = 0; c < a; ++c)
             b.distances[a * (a - 1) / 2 + c] = 3 * (a - c);
-    if (b.attrs.interactions.uses_wada()) {
+    if (b.attrs.interactions.models.uses_wada()) {
         b.JKRpropertiesInit(quartz);
         b.JKRreducedInit();
     }
@@ -72,6 +72,9 @@ void copy_and_move(const std::string& folder, bool jkr)
 {
     Ball_group source(3, jkr ? interactions::wada : interactions::linear_vdw);
     initialize(source, 0);
+    source.attrs.interactions.linear.coefficient_of_restitution = 0.6;
+    source.attrs.interactions.wada.material = quartz;
+    source.attrs.interactions.vdw.hamaker_constant = 2.5e-12;
     source.attrs.world_rank = 2;
     source.attrs.world_size = 4;
     source.attrs.num_particles_added = 3;
@@ -89,6 +92,11 @@ void copy_and_move(const std::string& folder, bool jkr)
     const std::string filename = writer->getFileName();
     Ball_group copy(source);
     assert(copy.attrs.num_pairs == 3 && copy.attrs.num_particles == 3);
+    assert(copy.attrs.interactions.linear.coefficient_of_restitution == 0.6);
+    assert(copy.attrs.interactions.wada.material == quartz);
+    assert(copy.attrs.interactions.vdw.hamaker_constant == 2.5e-12);
+    copy.attrs.interactions.vdw.hamaker_constant = 0;
+    assert(source.attrs.interactions.vdw.hamaker_constant == 2.5e-12);
     assert(copy.attrs.world_rank == 2 && copy.attrs.world_size == 4);
     assert(copy.data == nullptr && copy.attrs.num_writes == 0);
     assert(copy.buffers.particles.empty() && copy.buffers.energy.empty());
@@ -130,7 +138,7 @@ void copy_and_move(const std::string& folder, bool jkr)
     attach_writer(assigned, folder, 2);
     assigned = source; // Releases differently sized/modelled storage and writer.
     assert(assigned.attrs.num_particles == 3 && assigned.attrs.num_pairs == 3);
-    assert(assigned.attrs.interactions.uses_wada() == jkr && assigned.data == nullptr);
+    assert(assigned.attrs.interactions.models.uses_wada() == jkr && assigned.data == nullptr);
     assert(assigned.pos != source.pos);
     assigned = assigned;
     near(assigned.pos[2].x, 6);
@@ -234,11 +242,14 @@ void repeated_growth(const std::string& folder, bool welded)
     target.attrs.weld = welded;
     target.attrs.v_custom = 1;
     target.attrs.impactParameter = 0;
-    target.attrs.Ha = target.attrs.G = target.attrs.u_s = target.attrs.u_r = 0;
-    target.attrs.h_min = 0.1;
-    target.attrs.kConsts = 100;
-    target.attrs.maxOverlap = 0.1;
-    target.attrs.cor = 0.4;
+    target.attrs.G = 0;
+    target.attrs.interactions.vdw.hamaker_constant = 0;
+    target.attrs.interactions.linear.sliding_friction = 0;
+    target.attrs.interactions.linear.rolling_friction = 0;
+    target.attrs.interactions.vdw.min_effective_separation = 0.1;
+    target.attrs.interactions.linear.stiffness_prefactor = 100;
+    target.attrs.interactions.linear.max_overlap_fraction = 0.1;
+    target.attrs.interactions.linear.coefficient_of_restitution = 0.4;
     target.attrs.fourThirdsPiRho = 2;
     target.attrs.simTimeSeconds = 1;
     target.attrs.timeResolution = 0.1;
@@ -272,7 +283,7 @@ void repeated_growth(const std::string& folder, bool welded)
 void allocation_guards()
 {
     Ball_group b(2, interactions::wada);
-    assert(b.attrs.interactions.uses_wada() && b.q && b.n_hats);
+    assert(b.attrs.interactions.models.uses_wada() && b.q && b.n_hats);
     b.reducedR[0] = 12;
     auto* q = b.q;
     b.allocate_group_JKR(2);
@@ -290,13 +301,13 @@ void allocation_guards()
     rejects<std::logic_error>([&] { destination.merge_ball_group(no_jkr); });
     assert(destination.attrs.num_particles_added == 0);
     // Cleanup follows pointers, even if configuration flags have changed.
-    b.attrs.interactions = interactions::linear_vdw;
+    b.attrs.interactions.models = interactions::linear_vdw;
     b.freeMemory();
     assert(b.q == nullptr && b.nu == nullptr && b.n_hats == nullptr);
     assert(!b.attrs.allocated && b.attrs.num_particles == 0);
     b.allocate_group(1);
     b.allocate_group_JKR(1);
-    assert(b.attrs.interactions.uses_wada() && b.attrs.num_pairs == 0);
+    assert(b.attrs.interactions.models.uses_wada() && b.attrs.num_pairs == 0);
     Ball_group zero(0, interactions::wada);
     Ball_group zero_copy(zero);
     zero_copy.freeMemory();

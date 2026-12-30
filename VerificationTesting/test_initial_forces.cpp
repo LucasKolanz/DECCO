@@ -20,11 +20,14 @@ void near(const vec3& actual, const vec3& expected, double scale = 1.0)
 
 void setup(Ball_group& b, bool jkr = false)
 {
-    b.attrs.interactions = jkr ? interactions::wada : interactions::linear_vdw;
+    b.attrs.interactions.models = jkr ? interactions::wada : interactions::linear_vdw;
     b.attrs.weld = false;
-    b.attrs.kin = 8;
-    b.attrs.Ha = b.attrs.G = b.attrs.u_s = b.attrs.u_r = 0;
-    b.attrs.h_min = 1;
+    b.attrs.interactions.linear.loading_stiffness = 8;
+    b.attrs.G = 0;
+    b.attrs.interactions.vdw.hamaker_constant = 0;
+    b.attrs.interactions.linear.sliding_friction = 0;
+    b.attrs.interactions.linear.rolling_friction = 0;
+    b.attrs.interactions.vdw.min_effective_separation = 1;
     b.KE = b.PE = 0;
     b.mom = b.ang_mom = {0,0,0};
     for (int i = 0; i < b.attrs.num_particles; ++i) {
@@ -48,7 +51,7 @@ void contact_and_friction()
     b.m[1] = 3;
     b.moi[0] = 0.8;
     b.moi[1] = 1.2;
-    b.attrs.u_s = 0.3;
+    b.attrs.interactions.linear.sliding_friction = 0.3;
     b.vel[0] = {0,2,0};
     b.KE = 10;
     b.PE = 5;
@@ -76,8 +79,8 @@ void contact_and_friction()
     near(b.PE, 7);
     near(b.mom, {1,8,0});
     // Isolate rolling: opposite spin torques without a rolling linear force.
-    b.attrs.u_s = 0;
-    b.attrs.u_r = 0.2;
+    b.attrs.interactions.linear.sliding_friction = 0;
+    b.attrs.interactions.linear.rolling_friction = 0.2;
     b.w[1] = {0,0,2};
     b.init_conditions();
     near(b.acc[0], {-1,0,0});
@@ -91,7 +94,7 @@ void noncontact_and_pair_history()
 {
     Ball_group b(2, interactions::linear_vdw);
     setup(b);
-    b.attrs.Ha = 6;
+    b.attrs.interactions.vdw.hamaker_constant = 6;
     // Unit spheres at distance 3: gap 1, VDW force=64/675.
     // A smaller gap is clamped to h_min=1 by the existing initializer.
     const double force = 64.0/675;

@@ -77,6 +77,34 @@ InteractionModels parse_models(const json& input)
     return models;
 }
 
+// Keep the established input keys and convert scale factors once at job setup.
+void parse_interactions(const json& inputs, Ball_group_attributes& attrs)
+{
+    auto& params = attrs.interactions;
+    params.models = parse_models(inputs);
+    if (params.models.uses_wada()) {
+        const auto material = inputs.value("material", std::string{});
+        if (material == "amorphousCarbon") params.wada.material = amorphousCarbon;
+        else if (material == "quartz") params.wada.material = quartz;
+        else throw std::invalid_argument("wada requires material amorphousCarbon or quartz");
+    }
+
+    auto& linear = params.linear;
+    inputs.at("u_s").get_to(linear.sliding_friction);
+    inputs.at("u_r").get_to(linear.rolling_friction);
+    inputs.at("cor").get_to(linear.coefficient_of_restitution);
+    inputs.at("kin").get_to(linear.loading_stiffness);
+    inputs.at("kout").get_to(linear.unloading_stiffness);
+    inputs.at("maxOverlap").get_to(linear.max_overlap_fraction);
+    const double fraction = linear.max_overlap_fraction;
+    if (!(fraction > 0) || !std::isfinite(fraction))
+        throw std::invalid_argument("maxOverlap must be positive");
+    linear.stiffness_prefactor = inputs.at("kConsts").get<double>() *
+                                 (attrs.fourThirdsPiRho / (fraction * fraction));
+
+    inputs.at("Ha").get_to(params.vdw.hamaker_constant);
+    params.vdw.min_effective_separation = inputs.at("h_min").get<double>() * attrs.scaleBalls;
+}
 } // namespace
 
 nlohmann::json simulation_config::resolved_input(const std::string& directory, bool job)
@@ -120,14 +148,6 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
     attrs.symmetric = flag(inputs, "symmetric");
     attrs.weld = flag(inputs, "weld");
     if (attrs.typeSim == relax) inputs.at("relaxIndex").get_to(attrs.relax_index);
-    attrs.interactions = parse_models(inputs);
-    if (attrs.interactions.uses_wada()) {
-        const auto material = inputs.value("material", std::string{});
-        if (material == "amorphousCarbon") attrs.material = amorphousCarbon;
-        else if (material == "quartz") attrs.material = quartz;
-        else throw std::invalid_argument("wada requires material amorphousCarbon or quartz");
-    }
-
     const auto& schema = inputs.at("dataSchema");
     if (schema != "legacy" && schema != "v2")
         throw std::invalid_argument("Expected legacy or v2 for dataSchema");
@@ -179,16 +199,11 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
     attrs.dynamicTime = flag(inputs, "dynamicTime");
     inputs.at("G").get_to(attrs.G);
     inputs.at("density").get_to(attrs.density);
-    inputs.at("u_s").get_to(attrs.u_s);
-    inputs.at("u_r").get_to(attrs.u_r);
-    inputs.at("cor").get_to(attrs.cor);
     inputs.at("simTimeSeconds").get_to(attrs.simTimeSeconds);
     inputs.at("timeResolution").get_to(attrs.timeResolution);
     attrs.fourThirdsPiRho = 4. / 3. * pi * attrs.density;
     inputs.at("scaleBalls").get_to(attrs.scaleBalls);
-    inputs.at("maxOverlap").get_to(attrs.maxOverlap);
-    if (!(attrs.maxOverlap > 0) || !std::isfinite(attrs.maxOverlap))
-        throw std::invalid_argument("maxOverlap must be positive");
+    parse_interactions(inputs, attrs);
 
     // Collision setup resolves eta and temperature after the masses are known.
     inputs.at("temp").get_to(attrs.temp);
@@ -205,14 +220,7 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
         attrs.v_custom = std::stod(temp_v_custom);
     }
 
-    double temp_kConst = -1.0;
-    inputs.at("kConsts").get_to(temp_kConst);
-    attrs.kConsts = temp_kConst * (attrs.fourThirdsPiRho / (attrs.maxOverlap * attrs.maxOverlap));
     inputs.at("impactParameter").get_to(attrs.impactParameter);
-    inputs.at("Ha").get_to(attrs.Ha);
-    double temp_h_min = -1.0;
-    inputs.at("h_min").get_to(temp_h_min);
-    attrs.h_min = temp_h_min * attrs.scaleBalls;
 
     inputs.at("properties").get_to(attrs.properties);
     inputs.at("genBalls").get_to(attrs.genBalls);
@@ -220,8 +228,6 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
     inputs.at("skip").get_to(attrs.skip);
     inputs.at("steps").get_to(attrs.steps);
     inputs.at("dt").get_to(attrs.dt);
-    inputs.at("kin").get_to(attrs.kin);
-    inputs.at("kout").get_to(attrs.kout);
 
     std::string temp_spaceRange;
     inputs.at("spaceRange").get_to(temp_spaceRange);
@@ -259,6 +265,8 @@ InteractionModels simulation_config::get_interaction_models(const std::string fo
 
 void simulation_config::validate_state(Ball_group& O)
 {
+    const auto& linear = O.attrs.interactions.linear;
+    const auto& vdw = O.attrs.interactions.vdw;
     std::cerr << std::flush;
     MPIsafe_barrier();
     if (getRank() == 0)
@@ -305,12 +313,12 @@ void simulation_config::validate_state(Ball_group& O)
         MPIsafe_exit(EXIT_FAILURE);
     }
 
-    if (!O.attrs.interactions.uses_wada() && O.attrs.kin < 0) {
+    if (!O.attrs.interactions.models.uses_wada() && linear.loading_stiffness < 0) {
         fprintf(stderr, "\nSPRING CONSTANT IN NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }
 
-    if (!O.attrs.interactions.uses_wada() && O.attrs.kout < 0) {
+    if (!O.attrs.interactions.models.uses_wada() && linear.unloading_stiffness < 0) {
         fprintf(stderr, "\nSPRING CONSTANT OUT NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }
@@ -320,17 +328,17 @@ void simulation_config::validate_state(Ball_group& O)
         MPIsafe_exit(EXIT_FAILURE);
     }
 
-    if (O.attrs.u_s < 0) {
+    if (linear.sliding_friction < 0) {
         fprintf(stderr, "\nu_s NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }
 
-    if (O.attrs.u_r < 0) {
+    if (linear.rolling_friction < 0) {
         fprintf(stderr, "\nu_r NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }
 
-    if (O.attrs.cor < 0) {
+    if (linear.coefficient_of_restitution < 0) {
         fprintf(stderr, "\ncor NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }
@@ -355,17 +363,17 @@ void simulation_config::validate_state(Ball_group& O)
         MPIsafe_exit(EXIT_FAILURE);
     }
 
-    if (O.attrs.maxOverlap < 0) {
+    if (linear.max_overlap_fraction < 0) {
         fprintf(stderr, "\nmaxOverlap NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }
 
-    if (O.attrs.kConsts < 0) {
+    if (linear.stiffness_prefactor < 0) {
         fprintf(stderr, "\nkConsts NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }
 
-    if (O.attrs.Ha < 0) {
+    if (vdw.hamaker_constant < 0) {
         fprintf(stderr, "\nHa NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }
@@ -400,7 +408,7 @@ void simulation_config::validate_state(Ball_group& O)
         MPIsafe_exit(EXIT_FAILURE);
     }
 
-    if (O.attrs.h_min < 0) {
+    if (vdw.min_effective_separation < 0) {
         fprintf(stderr, "\nh_min NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }

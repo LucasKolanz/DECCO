@@ -54,11 +54,11 @@ void collapse_speed()
 {
     Ball_group b(2, interactions::linear_vdw);
     b.attrs.r_min=b.attrs.r_max=1;
-    b.attrs.h_min=1;
+    b.attrs.interactions.vdw.min_effective_separation=1;
     b.attrs.initial_radius=2;
     b.m[0]=4; b.m[1]=1;
     b.attrs.dt=0.25;
-    b.attrs.kin=77; b.attrs.kout=88;
+    b.attrs.interactions.linear.loading_stiffness=77; b.attrs.interactions.linear.unloading_stiffness=88;
     b.attrs.v_max=99;
     b.vel[0]={3,4,0}; b.vel[1]={0,0,-12};
     b.pos[0]={0,0,0}; b.pos[1]={100,0,0};
@@ -67,7 +67,7 @@ void collapse_speed()
     // At the first gap (1), the legacy VDW formula gives F=32*Ha/2025.
     // Ha below gives F=150, a=150, v=15 and displacement=1.5 at dt=0.1.
     // This crosses the target distance (1) without triggering a retry (>2).
-    b.attrs.Ha=9492.1875;
+    b.attrs.interactions.vdw.hamaker_constant=9492.1875;
     b.attrs.v_collapse=123;
     b.calc_v_collapse();
     near(b.attrs.v_collapse,15);
@@ -75,30 +75,30 @@ void collapse_speed()
     std::swap(b.m[0],b.m[1]);
     timestep_control::calc_v_collapse(b);
     near(b.attrs.v_collapse,15);
-    b.m[0]*=2; b.m[1]*=2; b.attrs.Ha*=2;
+    b.m[0]*=2; b.m[1]*=2; b.attrs.interactions.vdw.hamaker_constant*=2;
     b.calc_v_collapse();
     near(b.attrs.v_collapse,15);
 
     // F=600 and m_min=1: the first attempt travels 6 and is discarded.
     // Retrying with dt=0.05 gives v=30, displacement=1.5, and terminates.
     b.m[0]=4; b.m[1]=1;
-    b.attrs.Ha=37968.75;
+    b.attrs.interactions.vdw.hamaker_constant=37968.75;
     b.calc_v_collapse();
     near(b.attrs.v_collapse,30);
 
     // No fall interval: the previous estimate is reset without taking a step.
-    b.attrs.initial_radius=b.attrs.h_min;
+    b.attrs.initial_radius=b.attrs.interactions.vdw.min_effective_separation;
     b.calc_v_collapse();
     near(b.attrs.v_collapse,0);
 
     // No adhesion means no progress through a positive fall interval. The
     // legacy iteration cap supplies 1 cm/s (and emits its existing warning).
     b.attrs.initial_radius=2;
-    b.attrs.Ha=0;
+    b.attrs.interactions.vdw.hamaker_constant=0;
     b.calc_v_collapse();
     near(b.attrs.v_collapse,1);
 
-    near(b.attrs.dt,0.25); near(b.attrs.kin,77); near(b.attrs.kout,88);
+    near(b.attrs.dt,0.25); near(b.attrs.interactions.linear.loading_stiffness,77); near(b.attrs.interactions.linear.unloading_stiffness,88);
     near(b.attrs.v_max,99);
     near(b.vel[0].x,3); near(b.vel[0].y,4); near(b.vel[1].z,-12);
     near(b.pos[1].x,100);

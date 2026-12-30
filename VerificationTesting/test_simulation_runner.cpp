@@ -21,7 +21,7 @@ void setup(Ball_group& b, const std::string& folder, int steps, int skip)
     b.attrs.output_folder=folder+"/";
     b.attrs.data_type=1;
     b.attrs.typeSim=collider;
-    b.attrs.interactions = interactions::linear_vdw;
+    b.attrs.interactions.models = interactions::linear_vdw;
     b.attrs.weld=false;
     b.attrs.debug=false;
     b.attrs.steps=steps;
@@ -34,9 +34,12 @@ void setup(Ball_group& b, const std::string& folder, int steps, int skip)
     b.attrs.num_writes=9;
     b.attrs.isConnectedFails=2;
     b.attrs.maxConnectedFails=5;
-    b.attrs.Ha=b.attrs.G=b.attrs.u_s=b.attrs.u_r=0;
-    b.attrs.kin=b.attrs.kout=8;
-    b.attrs.h_min=1;
+    b.attrs.G = 0;
+    b.attrs.interactions.vdw.hamaker_constant = 0;
+    b.attrs.interactions.linear.sliding_friction = 0;
+    b.attrs.interactions.linear.rolling_friction = 0;
+    b.attrs.interactions.linear.loading_stiffness=b.attrs.interactions.linear.unloading_stiffness=8;
+    b.attrs.interactions.vdw.min_effective_separation=1;
     b.KE=b.PE=0; b.mom=b.ang_mom={0,0,0};
     for (int i=0; i<b.attrs.num_particles; ++i) {
         b.group[i]=0;

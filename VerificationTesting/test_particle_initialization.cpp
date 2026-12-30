@@ -19,12 +19,12 @@ static void near(const vec3& a, const vec3& b)
 }
 static void configure(Ball_group& b, bool jkr)
 {
-    b.attrs.interactions = jkr ? interactions::wada : interactions::linear_vdw; b.attrs.weld=false;
+    b.attrs.interactions.models = jkr ? interactions::wada : interactions::linear_vdw; b.attrs.weld=false;
     b.attrs.radiiDistribution=constant; b.attrs.scaleBalls=1e-5;
-    b.attrs.density=2.25; b.attrs.material=quartz;
+    b.attrs.density=2.25; b.attrs.interactions.wada.material=quartz;
     b.attrs.genBalls=2; b.attrs.spaceRange=1e-2;
     b.attrs.spaceRangeIncrement=1e-2; b.attrs.attempts=10;
-    b.attrs.v_custom=1; b.attrs.cor=0.4; b.attrs.u_s=0.1;
+    b.attrs.v_custom=1; b.attrs.interactions.linear.coefficient_of_restitution=0.4; b.attrs.interactions.linear.sliding_friction=0.1;
 }
 static void generation(bool jkr, int n)
 {

@@ -13,6 +13,8 @@
 #include <cassert>
 #include <cmath>
 #include <fstream>
+#include <cstring>
+#include <sstream>
 #include <limits>
 
 namespace {
@@ -35,10 +37,13 @@ void configure(Ball_group& s)
     a.steps = 100;
     a.simTimeElapsed = 0;
     a.OMPthreads = 1;
-    a.Ha = a.u_r = a.u_s = a.G = 0;
-    a.kin = 8;
-    a.kout = 4;
-    a.h_min = 1;
+    a.G = 0;
+    a.interactions.vdw.hamaker_constant = 0;
+    a.interactions.linear.sliding_friction = 0;
+    a.interactions.linear.rolling_friction = 0;
+    a.interactions.linear.loading_stiffness = 8;
+    a.interactions.linear.unloading_stiffness = 4;
+    a.interactions.vdw.min_effective_separation = 1;
     a.num_particles_added = 2;
     s.pos[1].x = 2.5;
     s.vel[0].x = 0.25;
@@ -54,7 +59,10 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
     Ball_group original(2, interactions::linear_vdw), restored;
     configure(original);
     original.attrs.dynamicTime = true;
-    original.attrs.cor = 0.375;
+    original.attrs.interactions.linear.coefficient_of_restitution = 0.375;
+    original.attrs.interactions.linear.sliding_friction = 0.125;
+    original.attrs.interactions.linear.rolling_friction = 0.0625;
+    original.attrs.interactions.vdw.hamaker_constant = 0.25;
     original.attrs.density = 2.25;
     original.attrs.isConnectedFails = 2;
     random_engine::seed_generators(101);
@@ -87,6 +95,24 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
                     assert(std::count(line.begin(), line.end(), ',') == 8);
             }
             assert(std::count(line.begin(), line.end(), ',') == 14);
+            // Verify V1 positions independently of the current reader.
+            std::istringstream row(line);
+            std::string field;
+            std::getline(row, field, ',');
+            for (int i = 1; i <= 14; ++i) {
+                std::getline(row, field, ',');
+                if (i == 8) continue; // Retired Boolean.
+                const Step bits = std::stoull(field);
+                double value;
+                std::memcpy(&value, &bits, sizeof value);
+                if (i == 1) assert(value == 8);
+                if (i == 2) assert(value == 4);
+                if (i == 4) assert(value == 0.25);
+                if (i == 5) assert(value == 1);
+                if (i == 6) assert(value == 0.125);
+                if (i == 7) assert(value == 0.0625);
+                if (i == 11) assert(value == 0.375);
+            }
         }
         // A subsequent output reached disk but its checkpoint did not.
         Frame extra{4,0.5,{{0,0,{},{},{}},{1,0,{},{},{}}},std::nullopt};
@@ -104,7 +130,10 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
     writer = resume(restored, path);
     assert(random_engine::random_gaussian() == expected);
     assert(restored.attrs.dynamicTime && restored.attrs.isConnectedFails == 2);
-    assert(restored.attrs.cor == 0.375 && restored.attrs.density == 2.25);
+    assert(restored.attrs.interactions.linear.coefficient_of_restitution == 0.375 && restored.attrs.density == 2.25);
+    assert(restored.attrs.interactions.linear.sliding_friction == 0.125);
+    assert(restored.attrs.interactions.linear.rolling_friction == 0.0625);
+    assert(restored.attrs.interactions.vdw.hamaker_constant == 0.25);
     assert(restored.attrs.start_step == 3 && restored.attrs.simTimeElapsed == 0.25);
     assert(restored.attrs.num_particles_added == 2 && restored.attrs.skip == 2);
     assert(restored.velh[1].y == -3 && restored.wh[1].x == 4);
@@ -175,7 +204,7 @@ void contact_history(const std::string& path)
     fails([&]{ resume(restored,path); });
     restored.attrs.weld = true;
     fails([&]{ resume(restored,path); }); // Matching weld state, different contact model.
-    restored.attrs.interactions = interactions::wada;
+    restored.attrs.interactions.models = interactions::wada;
     writer = resume(restored,path);
     assert(restored.attrs.start_step == large+1);
     assert(restored.q[1].x == 0.375 && restored.reducedR[1] == 0.4);

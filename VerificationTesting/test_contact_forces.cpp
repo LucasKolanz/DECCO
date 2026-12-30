@@ -22,24 +22,28 @@ void near(const vec3& actual, const vec3& expected)
 void device_parameters()
 {
     Ball_group_attributes a;
-    a.kin = 8;
-    a.kout = 4;
-    a.Ha = 0.25;
-    a.u_s = 0.1;
-    a.u_r = 1e-5;
-    a.h_min = 1e-6;
+    a.interactions.linear.loading_stiffness = 8;
+    a.interactions.linear.unloading_stiffness = 4;
+    a.interactions.vdw.hamaker_constant = 0.25;
+    a.interactions.linear.sliding_friction = 0.1;
+    a.interactions.linear.rolling_friction = 1e-5;
+    a.interactions.vdw.min_effective_separation = 1e-6;
     a.dt = 1e-10;
     a.num_particles = 4;
     a.num_pairs = 6;
     const auto device = make_device_attributes(a);
-    assert(device.u_s == a.u_s && device.u_r == a.u_r);
-    assert(device.kin == a.kin && device.kout == a.kout);
-    assert(device.Ha == a.Ha && device.h_min == a.h_min);
+    assert(device.sliding_friction == a.interactions.linear.sliding_friction);
+    assert(device.rolling_friction == a.interactions.linear.rolling_friction);
+    assert(device.loading_stiffness == a.interactions.linear.loading_stiffness);
+    assert(device.unloading_stiffness == a.interactions.linear.unloading_stiffness);
+    assert(device.hamaker_constant == a.interactions.vdw.hamaker_constant);
+    assert(device.min_effective_separation == a.interactions.vdw.min_effective_separation);
     assert(device.dt == a.dt);
-    assert(device.num_particles == 4 && device.num_pairs == 6);
-    a.u_r = 0;
+    assert(device.num_particles == 4);
+    assert(device.num_pairs == 6);
+    a.interactions.linear.rolling_friction = 0;
     const auto sliding_only = make_device_attributes(a);
-    assert(sliding_only.u_r == 0 && sliding_only.u_s == a.u_s);
+    assert(sliding_only.rolling_friction == 0 && sliding_only.sliding_friction == a.interactions.linear.sliding_friction);
 }
 
 void setup(Ball_group& b)
@@ -47,10 +51,13 @@ void setup(Ball_group& b)
     b.attrs.weld = false;
     b.attrs.OMPthreads = 1;
     b.attrs.dt = 0;
-    b.attrs.kin = 8;
-    b.attrs.kout = 4;
-    b.attrs.Ha = b.attrs.G = b.attrs.u_s = b.attrs.u_r = 0;
-    b.attrs.h_min = 1;
+    b.attrs.interactions.linear.loading_stiffness = 8;
+    b.attrs.interactions.linear.unloading_stiffness = 4;
+    b.attrs.G = 0;
+    b.attrs.interactions.vdw.hamaker_constant = 0;
+    b.attrs.interactions.linear.sliding_friction = 0;
+    b.attrs.interactions.linear.rolling_friction = 0;
+    b.attrs.interactions.vdw.min_effective_separation = 1;
     b.PE = 5;
     b.KE = 10;
     b.mom = {1,2,3};
@@ -114,8 +121,8 @@ void friction()
     b.m[1] = 3;
     b.moi[0] = 0.8;
     b.moi[1] = 1.2;
-    b.attrs.u_s = 0.3;
-    b.attrs.u_r = 0.2;
+    b.attrs.interactions.linear.sliding_friction = 0.3;
+    b.attrs.interactions.linear.rolling_friction = 0.2;
     b.vel[0] = {0,3,0};
     b.w[1] = {0,0,2};
     contact_forces::accumulate(b, true, 0, 1);
@@ -140,7 +147,7 @@ void attraction_and_contact()
         Ball_group b(2, interactions::linear_vdw);
         setup(b);
         b.pos[1] = {distance,0,0};
-        b.attrs.Ha = 6;
+        b.attrs.interactions.vdw.hamaker_constant = 6;
         b.attrs.G = 9; // Gravity is disabled in this existing force stage.
         contact_forces::accumulate(b, true, 0, 1);
         // Gap is 1 or clamped to h_min=1, including exact touching.

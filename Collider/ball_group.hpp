@@ -22,7 +22,7 @@
 // Authors: Job Guidos and Lucas Kolanz
 
 #pragma once
-#include "interactions/interaction_models.hpp"
+#include "interactions/interaction_parameters.hpp"
 #ifndef BALL_GROUP_HPP
 #define BALL_GROUP_HPP
 
@@ -71,12 +71,12 @@ constexpr double pi = 3.14159265358979311599796346854; ///< Ratio of circumferen
  */
 struct Device_attributes
 {
-    double kout; ///< Unloading stiffness [dyn/cm].
-    double kin; ///< Loading stiffness [dyn/cm].
-    double Ha; ///< Hamaker constant [erg].
-    double u_s; ///< Sliding friction coefficient [dimensionless].
-    double u_r; ///< Rolling friction coefficient [dimensionless].
-    double h_min; ///< Minimum surface separation [cm].
+    double unloading_stiffness; ///< Unloading stiffness [dyn/cm].
+    double loading_stiffness; ///< Loading stiffness [dyn/cm].
+    double hamaker_constant; ///< Hamaker constant [erg].
+    double sliding_friction; ///< Sliding friction coefficient [dimensionless].
+    double rolling_friction; ///< Rolling friction coefficient [dimensionless].
+    double min_effective_separation; ///< Minimum surface separation [cm].
     double dt; ///< Integration interval [s].
     int num_particles; ///< Number of particles.
     int num_pairs; ///< Number of unordered particle pairs.
@@ -116,8 +116,6 @@ struct Ball_group_attributes
     unsigned long long steps=0; ///< Exclusive upper bound of the CPU integration loop.
 
     double dt=-1; ///< Integration interval [s].
-    double kin=-1; ///< Loading stiffness [dyn/cm].
-    double kout=-1; ///< Unloading stiffness [dyn/cm].
 
     //Don't copy these during add_particle. These are set at the beginning (or during) of sim_looper
     int world_rank = -1; ///< MPI rank of the current process.
@@ -153,21 +151,14 @@ struct Ball_group_attributes
     bool dynamicTime = false; ///< Preserved timestep option for branches with adaptive updates. Inactive on master.
     double G = 0.0; ///< Legacy gravitational constant [cm³/(g s²)]. Self-gravity is disabled.
     double density = -1.0; ///< Bulk material density [g/cm³].
-    double u_s = -1.0; ///< Sliding friction coefficient [dimensionless].
-    double u_r = -1.0; ///< Rolling friction coefficient [dimensionless].
-    double cor = -1.0; ///< Dry normal rebound speed divided by approach speed [dimensionless].
     double simTimeSeconds = -1.0; ///< Requested duration [s].
     double timeResolution = -1.0; ///< Requested interval between recorded states [s].
     double fourThirdsPiRho = -1.0; ///< Sphere mass prefactor, four thirds times pi times density [g/cm³].
     double scaleBalls = -1.0; ///< Reference monomer radius [cm].
-    double maxOverlap = -1.0 ; ///< Allowed fractional overlap [dimensionless].
     double v_custom = -1.0; ///< Relative collision speed [cm/s].
     double temp = -1.0; ///< Temperature used for thermal speed selection [K].
     double eta = -1.0; ///< Requested collision energy ratio [dimensionless].
-    double kConsts = -1.0; ///< Coefficient multiplying radius and squared speed in the stiffness model.
     double impactParameter = -1.0; ///< Normalized transverse offset. A negative value requests random placement.
-    double Ha = -1.0; ///< Hamaker constant for van der Waals attraction [erg].
-    double h_min = -1.0; ///< Minimum surface gap used by the interaction model [cm].
 
 
     // Simulation Structure
@@ -195,8 +186,7 @@ struct Ball_group_attributes
 
     bool allocated = false; ///< True once base host arrays are installed.
 
-    InteractionModels interactions = ::interactions::linear_vdw; ///< Selection for an unconfigured group.
-    materials material = amorphousCarbon; ///< Material used to initialize JKR properties.
+    InteractionParameters interactions; ///< Scalar inputs and calibrated model coefficients.
 
 
     /**
@@ -235,8 +225,6 @@ struct Ball_group_attributes
             steps = other.steps;
 
             dt = other.dt;
-            kin = other.kin;
-            kout = other.kout;
 
 
             seed = other.seed;
@@ -262,21 +250,14 @@ struct Ball_group_attributes
             G = other.G;
             density = other.density;
             weld = other.weld;
-            u_s = other.u_s;
-            u_r = other.u_r;
-            cor = other.cor;
             simTimeSeconds = other.simTimeSeconds;
             timeResolution = other.timeResolution;
             fourThirdsPiRho = other.fourThirdsPiRho;
             scaleBalls = other.scaleBalls;
-            maxOverlap = other.maxOverlap;
             v_custom = other.v_custom;
             temp = other.temp;
             eta = other.eta;
-            kConsts = other.kConsts;
             impactParameter = other.impactParameter;
-            Ha = other.Ha;
-            h_min = other.h_min;
 
             properties = other.properties;
             genBalls = other.genBalls;
@@ -296,7 +277,6 @@ struct Ball_group_attributes
             maxConnectedFails = other.maxConnectedFails;
 
             interactions = other.interactions;
-            material = other.material;
         }
         return *this;
     }
@@ -313,12 +293,12 @@ struct Ball_group_attributes
 inline Device_attributes make_device_attributes(const Ball_group_attributes& attrs)
 {
     Device_attributes device{};
-    device.kout = attrs.kout;
-    device.kin = attrs.kin;
-    device.Ha = attrs.Ha;
-    device.u_s = attrs.u_s;
-    device.u_r = attrs.u_r;
-    device.h_min = attrs.h_min;
+    device.unloading_stiffness = attrs.interactions.linear.unloading_stiffness;
+    device.loading_stiffness = attrs.interactions.linear.loading_stiffness;
+    device.hamaker_constant = attrs.interactions.vdw.hamaker_constant;
+    device.sliding_friction = attrs.interactions.linear.sliding_friction;
+    device.rolling_friction = attrs.interactions.linear.rolling_friction;
+    device.min_effective_separation = attrs.interactions.vdw.min_effective_separation;
     device.dt = attrs.dt;
     device.num_particles = attrs.num_particles;
     device.num_pairs = attrs.num_pairs;

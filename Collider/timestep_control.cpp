@@ -13,7 +13,7 @@ void timestep_control::calibrate_dt(Ball_group& state, int Step, const double& c
     const double dtOld = state.attrs.dt;
 
     std::string message = "";
-    if (state.attrs.interactions.uses_wada())
+    if (state.attrs.interactions.models.uses_wada())
     {
         updateDTK(state, -1.0); //JKR dt isn't set based on velocity.
     }
@@ -37,7 +37,7 @@ void timestep_control::calibrate_dt(Ball_group& state, int Step, const double& c
         if (state.attrs.v_max < state.attrs.v_max_prev) {
             updateDTK(state, state.attrs.v_max);
             state.attrs.v_max_prev = state.attrs.v_max;
-            message += "\nk: " + formatting::scientific(state.attrs.kin, 6) + "\tdt: " + formatting::scientific(state.attrs.dt, 6) + '\n';
+            message += "\nk: " + formatting::scientific(state.attrs.interactions.linear.loading_stiffness, 6) + "\tdt: " + formatting::scientific(state.attrs.dt, 6) + '\n';
         }
     }
     MPIsafe_print(std::cerr,message);
@@ -89,8 +89,10 @@ void timestep_control::calibrate_dt(Ball_group& state, int Step, const double& c
 
 void timestep_control::updateDTK(Ball_group& state, const double& velocity)
 {
+    auto& linear = state.attrs.interactions.linear;
+    const auto& vdw = state.attrs.interactions.vdw;
     std::string initMessage;
-    if (state.attrs.interactions.uses_wada())
+    if (state.attrs.interactions.models.uses_wada())
     {
         initMessage = "Setting dt and k based on critical values for JKR sim.\n";
         double delta0 = state.a0[0]*state.a0[0]/(3.0*state.reducedR[0]);
@@ -101,23 +103,24 @@ void timestep_control::updateDTK(Ball_group& state, const double& velocity)
     else
     {
         initMessage = "Setting dt and k based on a velocity of "+formatting::scientific(velocity, 6)+" cm/s\n";
-        state.attrs.kin = state.attrs.kConsts * state.attrs.r_max * velocity * velocity;
+        linear.loading_stiffness = linear.stiffness_prefactor * state.attrs.r_max * velocity * velocity;
         // Both branches use F = k * overlap / 2. Integrating to the same
         // peak overlap gives W_out / W_in = kout / kin = cor^2 for dry impact.
-        state.attrs.kout = state.attrs.cor * state.attrs.cor * state.attrs.kin;
-        const double h2 = state.attrs.h_min * state.attrs.h_min;
+        const double restitution = linear.coefficient_of_restitution;
+        linear.unloading_stiffness = restitution * restitution * linear.loading_stiffness;
+        const double h2 = vdw.min_effective_separation * vdw.min_effective_separation;
 
-        const double twoRminh = 2 * state.attrs.r_min * state.attrs.h_min;
-        const double twoRmaxh = 2 * state.attrs.r_max * state.attrs.h_min;
-        const double vdw_force_max = state.attrs.Ha / 6 * 64 * state.attrs.r_max * state.attrs.r_max * state.attrs.r_max * state.attrs.r_min * state.attrs.r_min * state.attrs.r_min *
-                                     ((state.attrs.h_min + state.attrs.r_max + state.attrs.r_min) / ((h2 + twoRmaxh + twoRminh) * (h2 + twoRmaxh + twoRminh) *
+        const double twoRminh = 2 * state.attrs.r_min * vdw.min_effective_separation;
+        const double twoRmaxh = 2 * state.attrs.r_max * vdw.min_effective_separation;
+        const double vdw_force_max = vdw.hamaker_constant / 6 * 64 * state.attrs.r_max * state.attrs.r_max * state.attrs.r_max * state.attrs.r_min * state.attrs.r_min * state.attrs.r_min *
+                                     ((vdw.min_effective_separation + state.attrs.r_max + state.attrs.r_min) / ((h2 + twoRmaxh + twoRminh) * (h2 + twoRmaxh + twoRminh) *
                                                                  ((h2 + twoRmaxh + twoRminh) + 4 * state.attrs.r_max * state.attrs.r_min) *
                                                                  ((h2 + twoRmaxh + twoRminh) + 4 * state.attrs.r_max * state.attrs.r_min)));
 
         // // todo is it rmin*rmin or rmin*rmax
-        const double elastic_force_max = state.attrs.kin * state.attrs.maxOverlap * state.attrs.r_min;
+        const double elastic_force_max = linear.loading_stiffness * linear.max_overlap_fraction * state.attrs.r_min;
         const double regime = (vdw_force_max > elastic_force_max) ? vdw_force_max : elastic_force_max;
-        const double regime_adjust = regime / (state.attrs.maxOverlap * state.attrs.r_min);
+        const double regime_adjust = regime / (linear.max_overlap_fraction * state.attrs.r_min);
 
         state.attrs.dt = .01 * sqrt((state.attrs.fourThirdsPiRho / regime_adjust) * state.attrs.r_min * state.attrs.r_min * state.attrs.r_min); //NORMAL ONE
         // attrs.dt /= 2.0;
@@ -131,14 +134,14 @@ void timestep_control::updateDTK(Ball_group& state, const double& velocity)
     std::stringstream message;
     message << "==================" << '\n';
     message << "dt set to: " << state.attrs.dt << '\n';
-    if (!state.attrs.interactions.uses_wada())
+    if (!state.attrs.interactions.models.uses_wada())
     {
-        message << "kin set to: " << state.attrs.kin << '\n';
-        message << "kout set to: " << state.attrs.kout << '\n';
-        message << "h_min set to: " << state.attrs.h_min << '\n';
-        message << "Ha set to: " << state.attrs.Ha << '\n';
-        message << "u_s set to: " << state.attrs.u_s << '\n';
-        message << "u_r set to: " << state.attrs.u_r << '\n';
+        message << "kin set to: " << linear.loading_stiffness << '\n';
+        message << "kout set to: " << linear.unloading_stiffness << '\n';
+        message << "h_min set to: " << vdw.min_effective_separation << '\n';
+        message << "Ha set to: " << vdw.hamaker_constant << '\n';
+        message << "u_s set to: " << linear.sliding_friction << '\n';
+        message << "u_r set to: " << linear.rolling_friction << '\n';
     }
     // if (vdw_force_max > elastic_force_max)
     // {
@@ -154,6 +157,7 @@ void timestep_control::updateDTK(Ball_group& state, const double& velocity)
 
 void timestep_control::calc_v_collapse(Ball_group& state)
 {
+    const auto& vdw = state.attrs.interactions.vdw;
     // Sim fall velocity onto cluster:
     // vCollapse shrinks if a ball escapes but velMax should take over at that point, unless it is
     // ignoring far balls.
@@ -176,17 +180,17 @@ void timestep_control::calc_v_collapse(Ball_group& state)
         state.attrs.v_collapse = 0;
 
         // while (position < attrs.initial_radius) {
-        while (position < state.attrs.initial_radius-state.attrs.h_min && count < max_count) {
+        while (position < state.attrs.initial_radius-vdw.min_effective_separation && count < max_count) {
             // todo - include vdw!!!
 
             //This is like the smallest ball falling into the largest ball due only to vdw force
             //starting at initial_radius to h_min
-            distance = state.attrs.initial_radius-state.attrs.h_min-position;
+            distance = state.attrs.initial_radius-vdw.min_effective_separation-position;
             distance2 = distance*distance;
             twoRminh = 2 * state.attrs.r_min * distance;
             twoRmaxh = 2 * state.attrs.r_max * distance;
-            vdwforce = state.attrs.Ha / 6 * 64 * state.attrs.r_max * state.attrs.r_max * state.attrs.r_max * state.attrs.r_min * state.attrs.r_min * state.attrs.r_min *
-                                     ((state.attrs.h_min + state.attrs.r_max + state.attrs.r_min) / ((distance2 + twoRmaxh + twoRminh) * (distance2 + twoRmaxh + twoRminh) *
+            vdwforce = vdw.hamaker_constant / 6 * 64 * state.attrs.r_max * state.attrs.r_max * state.attrs.r_max * state.attrs.r_min * state.attrs.r_min * state.attrs.r_min *
+                                     ((vdw.min_effective_separation + state.attrs.r_max + state.attrs.r_min) / ((distance2 + twoRmaxh + twoRminh) * (distance2 + twoRmaxh + twoRminh) *
                                                                  ((distance2 + twoRmaxh + twoRminh) + 4 * state.attrs.r_max * state.attrs.r_min) *
                                                                  ((distance2 + twoRmaxh + twoRminh) + 4 * state.attrs.r_max * state.attrs.r_min)));
             state.attrs.v_collapse += vdwforce/m_min * temp_dt;
@@ -200,7 +204,7 @@ void timestep_control::calc_v_collapse(Ball_group& state)
             count++;
         }
         temp_dt /= 2;
-    }while (position > (state.attrs.initial_radius-state.attrs.h_min)*2 && count < max_count);
+    }while (position > (state.attrs.initial_radius-vdw.min_effective_separation)*2 && count < max_count);
 
     if (count >= max_count)
     {

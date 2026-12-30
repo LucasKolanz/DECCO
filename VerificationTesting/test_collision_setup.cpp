@@ -14,7 +14,7 @@ static void initialize(Ball_group& balls, double monomer_mass)
         balls.moi[i] = balls.calc_moi(balls.R[i], monomer_mass);
         balls.group[i] = 0;
     }
-    balls.attrs.Ha = 1;
+    balls.attrs.interactions.vdw.hamaker_constant = 1;
     balls.getMass();
     balls.attrs.initial_radius = balls.getRadius(balls.getCOM());
 }

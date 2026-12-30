@@ -25,11 +25,14 @@ void run_case(const std::string& folder, bool welded, bool contact,
     b.attrs.data_type=1;
     b.attrs.typeSim=collider;
     b.attrs.steps=3; b.attrs.skip=1;
-    b.attrs.interactions = interactions::linear_vdw; b.attrs.weld=welded;
+    b.attrs.interactions.models = interactions::linear_vdw; b.attrs.weld=welded;
     b.attrs.dt=0.5; b.attrs.OMPthreads=1;
-    b.attrs.Ha=b.attrs.G=b.attrs.u_s=b.attrs.u_r=0;
-    b.attrs.h_min=1;
-    b.attrs.kin=8; b.attrs.kout=4;
+    b.attrs.G = 0;
+    b.attrs.interactions.vdw.hamaker_constant = 0;
+    b.attrs.interactions.linear.sliding_friction = 0;
+    b.attrs.interactions.linear.rolling_friction = 0;
+    b.attrs.interactions.vdw.min_effective_separation=1;
+    b.attrs.interactions.linear.loading_stiffness=8; b.attrs.interactions.linear.unloading_stiffness=4;
     const double initial_separation=contact ? 2.5 : 5.0;
     for (int i=0; i<2; ++i) {
         const double sign=i==0 ? 1 : -1;

@@ -124,14 +124,14 @@ void transfer(Archive& ar, Snapshot& snap, Ball_group& s)
     auto& a = s.attrs;
     auto& b = snap.boundary;
     int n = a.num_particles, groups = a.num_groups;
-    int kind = a.typeSim, material = a.material;
+    int kind = a.typeSim, material = a.interactions.wada.material;
     // V1 stores one bit. Only the two original model pairs are representable.
-    a.interactions.validate();
-    bool jkr = a.interactions.uses_wada(), weld = a.weld;
+    a.interactions.models.validate();
+    bool jkr = a.interactions.models.uses_wada(), weld = a.weld;
     const int format = snap.csv;
     ar.row("DECCO_RESTART_V1", snap.csv, snap.ranks, n, groups, kind, material, jkr, weld);
     require(snap.csv == format && snap.ranks == getSize() && kind == a.typeSim &&
-            material == a.material && jkr == a.interactions.uses_wada() && weld == a.weld,
+            material == a.interactions.wada.material && jkr == a.interactions.models.uses_wada() && weld == a.weld,
             "Restart configuration or MPI size mismatch");
     require(n > 0 && n <= 46341 && (!weld || (groups > 0 && groups <= n)),
             "Bad restart dimensions");
@@ -150,8 +150,13 @@ void transfer(Archive& ar, Snapshot& snap, Ball_group& s)
            legacy_groups_added, a.isConnectedFails, a.v_custom, a.spaceRange);
     ar.row("aggregate", a.r_min, a.r_max, a.m_total, a.initial_radius, a.v_collapse,
            a.v_max, a.v_max_prev, a.soc);
-    ar.row("physics", a.kin, a.kout, a.G, a.Ha, a.h_min, a.u_s, a.u_r, legacy_mu_scale,
-           legacy_sigma, legacy_young, a.cor, a.density,
+    // Keep the V1 positional layout, including its retired fields.
+    auto& linear = a.interactions.linear;
+    auto& vdw = a.interactions.vdw;
+    ar.row("physics", linear.loading_stiffness, linear.unloading_stiffness, a.G,
+           vdw.hamaker_constant, vdw.min_effective_separation,
+           linear.sliding_friction, linear.rolling_friction, legacy_mu_scale,
+           legacy_sigma, legacy_young, linear.coefficient_of_restitution, a.density,
            legacy_rolling, legacy_sliding);
     ar.row("rng", snap.rng);
     if (ar.in) {
@@ -220,7 +225,7 @@ void gather_pairs(Ball_group& s)
 #ifdef MPI_ENABLE
     const int ranks = getSize(), rank = getRank();
     if (ranks == 1) return;
-    const int width = s.attrs.interactions.uses_wada() ? 7 : 1;
+    const int width = s.attrs.interactions.models.uses_wada() ? 7 : 1;
     constexpr int chunk = 4096;
     std::vector<Step> send(chunk*width), received(chunk*width);
     for (int start=0; start<s.attrs.num_pairs; start+=chunk) {
@@ -235,7 +240,7 @@ void gather_pairs(Ball_group& s)
                 ++k;
             };
             field(s.distances[i]);
-            if (s.attrs.interactions.uses_wada()) for (int h=2*i; h<2*i+2; ++h) {
+            if (s.attrs.interactions.models.uses_wada()) for (int h=2*i; h<2*i+2; ++h) {
                 auto& v = s.n_hats[h];
                 field(v.x); field(v.y); field(v.z);
             }
@@ -265,7 +270,7 @@ void commit(Ball_group& s, Step step, Writer* writer, std::optional<Energy> ener
     Snapshot snap;
     require(s.attrs.allocated && s.attrs.num_particles > 0 &&
             s.attrs.num_pairs == 1LL*s.attrs.num_particles*(s.attrs.num_particles-1)/2 &&
-            (!s.attrs.interactions.uses_wada() || (s.q && (!s.attrs.num_pairs || s.n_hats))),
+            (!s.attrs.interactions.models.uses_wada() || (s.q && (!s.attrs.num_pairs || s.n_hats))),
             "Uninitialized restart storage");
     snap.rng = random_engine::shared_rng_state();
     gather_pairs(s);

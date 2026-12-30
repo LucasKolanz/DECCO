@@ -22,12 +22,8 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
     auto* aacc = state.aacc;
     auto& PE = state.PE;
 
-    double Ha = attrs.Ha;
-    double u_r = attrs.u_r;
-    double u_s = attrs.u_s;
-    double kin = attrs.kin;
-    double kout = attrs.kout;
-    double h_min = attrs.h_min;
+    const auto& linear = attrs.interactions.linear;
+    const auto& vdw = attrs.interactions.vdw;
     double dt = attrs.dt;
     int num_parts = attrs.num_particles;
     int threads = attrs.OMPthreads;
@@ -44,8 +40,8 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
     #pragma omp declare reduction(vec3_sum : vec3 : omp_out += omp_in)
     #pragma omp parallel for num_threads(threads)\
             reduction(vec3_sum:acc[:num_parts],aacc[:num_parts]) reduction(+:PE) \
-            shared(world_rank,world_size,Ha,write_step,lllen,R,pos,vel,m,w,\
-                u_r,u_s,moi,kin,kout,distances,h_min,dt,attrs,group)\
+            shared(world_rank,world_size,vdw,write_step,lllen,R,pos,vel,m,w,\
+                linear,moi,distances,dt,attrs,group)\
             default(none) private(A,B,pc)
     for (pc = world_rank + 1; pc <= (((lllen*lllen)-lllen)/2); pc += world_size)
     {
@@ -91,14 +87,14 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
 
             double k;
             if (dist >= oldDist) {
-                k = kout;
+                k = linear.unloading_stiffness;
             } else {
-                k = kin;
+                k = linear.loading_stiffness;
             }
 
-            // Cohesion (in contact) h must always be h_min:
-            // constexpr double h = h_min;
-            const double h = h_min;
+            // Cohesion (in contact) h must always be vdw.min_effective_separation:
+            // constexpr double h = vdw.min_effective_separation;
+            const double h = vdw.min_effective_separation;
             const double Ra = R[A];
             const double Rb = R[B];
             const double h2 = h * h;
@@ -109,7 +105,7 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
             // Test new vdw force equation with less division
             const double d1 = h2 + twoRah + twoRbh;
             const double d2 = d1 + 4 * Ra * Rb;
-            const double numer = 64*Ha*Ra*Ra*Ra*Rb*Rb*Rb*(h+Ra+Rb);
+            const double numer = 64*vdw.hamaker_constant*Ra*Ra*Ra*Rb*Rb*Rb*(h+Ra+Rb);
             const double denomrecip = 1/(6*d1*d1*d2*d2);
             const vec3 vdwForceOnA = (numer*denomrecip)*rVecab.normalized();
 
@@ -165,7 +161,7 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
 
             if (rel_vel_mag > 1e-13)  // NORMAL ONE Divide by zero protection.
             {
-                slideForceOnA = u_s * elastic_force_A_mag * (frame_A_vel_B / rel_vel_mag);
+                slideForceOnA = linear.sliding_friction * elastic_force_A_mag * (frame_A_vel_B / rel_vel_mag);
             }
 
 
@@ -176,7 +172,7 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
             if (w_diff_mag > 1e-13)  // NORMAL ONE Divide by zero protection.
             {
                 rollForceA =
-                    -u_r * elastic_force_A_mag * (w_diff).cross(r_a) /
+                    -linear.rolling_friction * elastic_force_A_mag * (w_diff).cross(r_a) /
                     (w_diff).cross(r_a).norm();
             }
 
@@ -212,7 +208,7 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
                 const double denom_sum = z * z - (sumRaRb * sumRaRb);
                 const double denom_diff = z * z - (diffRaRb * diffRaRb);
                 const double U_vdw =
-                    -Ha / 6 *
+                    -vdw.hamaker_constant / 6 *
                     (two_RaRb / denom_sum + two_RaRb / denom_diff +
                     log(denom_sum / denom_diff));
                 PE += U_vdw + 0.5 * k * overlap * overlap; ///TURN ON FOR REAL SIM
@@ -225,9 +221,9 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
             const vec3 gravForceOnA = {0.0,0.0,0.0};
             // Cohesion (non-contact) h must be positive or h + Ra + Rb becomes catastrophic cancellation:
             double h = std::fabs(overlap);
-            if (h < h_min)  // If h is closer to 0 (almost touching), use hmin.
+            if (h < vdw.min_effective_separation)  // If h is closer to 0 (almost touching), use hmin.
             {
-                h = h_min;
+                h = vdw.min_effective_separation;
             }
             const double Ra = R[A];
             const double Rb = R[B];
@@ -235,7 +231,7 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
             const double twoRah = 2 * Ra * h;
             const double twoRbh = 2 * Rb * h;
 
-            // const vec3 vdwForceOnA = Ha / 6 * 64 * Ra * Ra * Ra * Rb * Rb * Rb *
+            // const vec3 vdwForceOnA = vdw.hamaker_constant / 6 * 64 * Ra * Ra * Ra * Rb * Rb * Rb *
             //                              ((h + Ra + Rb) / ((h2 + twoRah + twoRbh) * (h2 + twoRah + twoRbh) *
             //                                                (h2 + twoRah + twoRbh + 4 * Ra * Rb) *
             //                                                (h2 + twoRah + twoRbh + 4 * Ra * Rb))) *
@@ -244,7 +240,7 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
             // Test new vdw force equation with less division
             const double d1 = h2 + twoRah + twoRbh;
             const double d2 = d1 + 4 * Ra * Rb;
-            const double numer = 64*Ha*Ra*Ra*Ra*Rb*Rb*Rb*(h+Ra+Rb);
+            const double numer = 64*vdw.hamaker_constant*Ra*Ra*Ra*Rb*Rb*Rb*(h+Ra+Rb);
             const double denomrecip = 1/(6*d1*d1*d2*d2);
             const vec3 vdwForceOnA = (numer*denomrecip)*rVecab.normalized();
             // ==========================================
@@ -264,7 +260,7 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
                 const double denom_sum = z * z - (sumRaRb * sumRaRb);
                 const double denom_diff = z * z - (diffRaRb * diffRaRb);
                 const double U_vdw =
-                    -Ha / 6 *
+                    -vdw.hamaker_constant / 6 *
                     (two_RaRb / denom_sum + two_RaRb / denom_diff + log(denom_sum / denom_diff));
                 PE += U_vdw;  // Van Der Waals TURN ON FOR REAL SIM
             }

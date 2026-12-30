@@ -279,7 +279,7 @@ void Ball_group::allocate_group_JKR(const int nBalls)
     if (!attrs.allocated || attrs.num_particles != nBalls || attrs.num_pairs != count)
         throw std::logic_error("JKR allocation requires matching base particle storage");
     if (q) {
-        attrs.interactions = interactions::wada;
+        attrs.interactions.models = interactions::wada;
         return; // Already allocated; do not leak or erase existing contact state.
     }
     Ball_group storage;
@@ -289,7 +289,7 @@ void Ball_group::allocate_group_JKR(const int nBalls)
     take_arrays(*this, storage, jkr_particles);
     take_arrays(*this, storage, jkr_pairs);
     take_arrays(*this, storage, contact_normals);
-    attrs.interactions = interactions::wada;
+    attrs.interactions.models = interactions::wada;
 }
 
 void Ball_group::allocate_weld_group(const int num_groups)
@@ -316,7 +316,7 @@ void Ball_group::merge_ball_group(const Ball_group& src, const bool includeRadiu
     require_arrays(src, particles);
     require_arrays(*this, pairs);
     require_arrays(src, pairs);
-    if (attrs.interactions.uses_wada()) {
+    if (attrs.interactions.models.uses_wada()) {
         require_arrays(*this, jkr_particles);
         require_arrays(src, jkr_particles);
         require_arrays(*this, jkr_pairs);
@@ -328,7 +328,7 @@ void Ball_group::merge_ball_group(const Ball_group& src, const bool includeRadiu
     each(particles, [&](auto member) {
         std::copy_n(src.*member, count, (this->*member) + offset);
     });
-    if (attrs.interactions.uses_wada()) each(jkr_particles, [&](auto member) {
+    if (attrs.interactions.models.uses_wada()) each(jkr_particles, [&](auto member) {
         std::copy_n(src.*member, count, (this->*member) + offset);
     });
 
@@ -338,7 +338,7 @@ void Ball_group::merge_ball_group(const Ball_group& src, const bool includeRadiu
         for (int b = 0; b < offset; ++b) {
             const int dst = pair_index(a + offset, b);
             distances[dst] = (pos[a + offset] - pos[b]).norm();
-            if (attrs.interactions.uses_wada()) {
+            if (attrs.interactions.models.uses_wada()) {
                 each(jkr_pairs, [&](auto member) { (this->*member)[dst] = 0; });
                 n_hats[2 * dst] = {};
                 n_hats[2 * dst + 1] = {};
@@ -348,7 +348,7 @@ void Ball_group::merge_ball_group(const Ball_group& src, const bool includeRadiu
             const int from = pair_index(a, b);
             const int to = pair_index(a + offset, b + offset);
             distances[to] = src.distances[from];
-            if (attrs.interactions.uses_wada()) {
+            if (attrs.interactions.models.uses_wada()) {
                 each(jkr_pairs, [&](auto member) {
                     (this->*member)[to] = (src.*member)[from];
                 });

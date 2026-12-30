@@ -19,7 +19,7 @@ double potential_energy::calc_noncontact_PE(Ball_group& state)
 
                 // Check for collision between Ball and otherBall.
                 if (overlap > 0) {
-                    h = state.attrs.h_min;
+                    h = state.attrs.interactions.vdw.min_effective_separation;
                 }
                 // Van Der Waals PE:
                 const double diffRaRb = state.R[A] - state.R[B];
@@ -28,7 +28,7 @@ double potential_energy::calc_noncontact_PE(Ball_group& state)
                 const double denom_sum = z * z - (sumRaRb * sumRaRb);
                 const double denom_diff = z * z - (diffRaRb * diffRaRb);
                 const double U_vdw =
-                    -state.attrs.Ha / 6 *
+                    -state.attrs.interactions.vdw.hamaker_constant / 6 *
                     (two_RaRb / denom_sum + two_RaRb / denom_diff +
                     log(denom_sum / denom_diff));
                 PotE += U_vdw;
@@ -57,7 +57,7 @@ double potential_energy::calc_group_noncontact_PE(const Ball_group_attributes& a
     const double denom_sum = z * z - (sumRaRb * sumRaRb);
     const double denom_diff = z * z - (diffRaRb * diffRaRb);
     const double U_vdw =
-        -attrs.Ha / 6 *
+        -attrs.interactions.vdw.hamaker_constant / 6 *
         (two_RaRb / denom_sum + two_RaRb / denom_diff +
         log(denom_sum / denom_diff));
     PotE += U_vdw;

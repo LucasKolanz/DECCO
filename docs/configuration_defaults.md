@@ -103,3 +103,30 @@ Remove the retired `JKR` key when preparing new jobs. An old false value is
 inert. An old true value raises an error to prevent accidental spring runs.
 Only the verification comparator interprets the old baseline flag when
 checking equivalent settings against new results.
+
+### Interaction parameters in C++
+
+`Ball_group_attributes::interactions` holds the model selection in `models`
+and the scalar settings in `linear`, `wada` and `vdw`. Read the table relative
+to `attrs.interactions`. The JSON keys also apply to older linear jobs.
+
+| JSON input | C++ member | Interpretation |
+|---|---|---|
+| `contactModel`, `attractionModel` | `models.contact_model`, `models.attraction_model` | Validated model pair |
+| `cor` | `linear.coefficient_of_restitution` | Dry normal speed ratio |
+| `u_s`, `u_r` | `linear.sliding_friction`, `linear.rolling_friction` | Kinetic friction coefficients |
+| `maxOverlap` | `linear.max_overlap_fraction` | Fraction used in stiffness and timestep calibration |
+| `kConsts` | `linear.stiffness_prefactor` | Input multiplied by (4πρ/3) / maxOverlap² |
+| `kin`, `kout` | `linear.loading_stiffness`, `linear.unloading_stiffness` | Current stiffnesses in dyn/cm |
+| `material` | `wada.material` | Material for JKR particle properties |
+| `Ha` | `vdw.hamaker_constant` | Hamaker constant in erg |
+| `h_min` | `vdw.min_effective_separation` | Surface gap in cm after multiplication by scaleBalls |
+
+For example, with `scaleBalls = 2e-5` cm and `h_min = 0.125`, the effective
+gap limit is 2.5e-6 cm. Changing this limit leaves the stiffness prefactor
+unchanged. The attraction can still affect timestep selection.
+
+The Wada model keeps its fixed rolling threshold and normal damping ratios in
+`WadaParameters`. Initialization uses zero normal damping and integration uses
+0.0132. The sliding threshold depends on the particle pair and is computed
+during contact evaluation.

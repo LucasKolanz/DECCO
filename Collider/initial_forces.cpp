@@ -9,12 +9,12 @@
 
 void initial_forces::init_conditions_JKR(Ball_group& state)
 {
-    if (state.attrs.interactions.uses_wada() && state.attrs.weld)
+    if (state.attrs.interactions.models.uses_wada() && state.attrs.weld)
     {
         MPIsafe_print(std::cerr,"ERROR: Wada contacts do not support welded groups.");
         MPIsafe_exit(0);
     }
-    // JKRpropertiesInit(attrs.material);
+    // JKRpropertiesInit(attrs.interactions.wada.material);
     // JKRreducedInit();    //initalize elastic properties for all pairs
     // SECOND PASS - Check for collisions, apply forces and torques:
 
@@ -78,8 +78,7 @@ void initial_forces::init_conditions_JKR(Ball_group& state)
 
                 const double reduced_mass = (state.m[A]*state.m[B])/(state.m[A]+state.m[B]);
                 const double kt = 2*state.reducedE[e]*contactRadius;
-                // const double normViscConst = 0.0132; //normal critical damping ratio. 0 for no damping 1, for critical damping
-                const double normViscConst = 0.0;
+                constexpr double normViscConst = WadaParameters::initial_normal_damping_ratio;
                 const double relativeVelocity = (state.vel[B] - state.vel[A]).dot((rVecab)/rVecab.norm());
                 const double dampingForceA = -2.0*normViscConst*sqrt(reduced_mass*kt) * relativeVelocity;
 
@@ -126,7 +125,7 @@ void initial_forces::init_conditions_JKR(Ball_group& state)
 
                 //rolling
                 const vec3 rollingDisp = state.reducedR[e]*(nA + nB);
-                constexpr double critRollingDisp = jkr::critical_rolling_displacement;
+                constexpr double critRollingDisp = WadaParameters::critical_rolling_displacement;
                 if (critRollingDisp < rollingDisp.norm())
                 {
                     std::cerr<<"ROLLING DISP GREATER THAN CRIT DISP in init_conditions_JKR"<<std::endl;
@@ -190,6 +189,8 @@ void initial_forces::init_conditions_JKR(Ball_group& state)
 
 void initial_forces::init_conditions(Ball_group& state)
 {
+    const auto& linear = state.attrs.interactions.linear;
+    const auto& vdw = state.attrs.interactions.vdw;
 
     //Uncomment this to set each particle as its own group
     // attrs.num_groups = attrs.num_particles;
@@ -247,7 +248,7 @@ void initial_forces::init_conditions(Ball_group& state)
             // Check for collision between Ball and otherBall.
             if (overlap > 0) {
                 double k;
-                k = state.attrs.kin;
+                k = linear.loading_stiffness;
                 // Apply coefficient of restitution to balls leaving collision.
                 // if (dist >= oldDist) {
                 //     k = kout;
@@ -257,7 +258,7 @@ void initial_forces::init_conditions(Ball_group& state)
 
                 // Cohesion (in contact) h must always be h_min:
                 // constexpr double h = h_min;
-                const double h = state.attrs.h_min;
+                const double h = vdw.min_effective_separation;
                 const double Ra = state.R[A];
                 const double Rb = state.R[B];
                 const double h2 = h * h;
@@ -265,7 +266,7 @@ void initial_forces::init_conditions(Ball_group& state)
                 const double twoRah = 2 * Ra * h;
                 const double twoRbh = 2 * Rb * h;
                 const vec3 vdwForceOnA =
-                    state.attrs.Ha / 6 * 64 * Ra * Ra * Ra * Rb * Rb * Rb *
+                    vdw.hamaker_constant / 6 * 64 * Ra * Ra * Ra * Rb * Rb * Rb *
                     ((h + Ra + Rb) /
                      ((h2 + twoRah + twoRbh) * (h2 + twoRah + twoRbh) *
                       (h2 + twoRah + twoRbh + 4 * Ra * Rb) * (h2 + twoRah + twoRbh + 4 * Ra * Rb))) *
@@ -297,7 +298,7 @@ void initial_forces::init_conditions(Ball_group& state)
                 if (rel_vel_mag > 1e-13)  // Divide by zero protection.
                 {
                     // In the frame of A, B applies force in the direction of B's velocity.
-                    slideForceOnA = state.attrs.u_s * elastic_force_A_mag * (frame_A_vel_B / rel_vel_mag);
+                    slideForceOnA = linear.sliding_friction * elastic_force_A_mag * (frame_A_vel_B / rel_vel_mag);
                 }
 
                 // Compute rolling friction force:
@@ -305,7 +306,7 @@ void initial_forces::init_conditions(Ball_group& state)
                 if (w_diff_mag > 1e-13)  // Divide by zero protection.
                 {
                     rollForceA =
-                        -state.attrs.u_r * elastic_force_A_mag * (w_diff).cross(r_a) / (w_diff).cross(r_a).norm();
+                        -linear.rolling_friction * elastic_force_A_mag * (w_diff).cross(r_a) / (w_diff).cross(r_a).norm();
                 }
 
                 // Total forces on a:
@@ -335,7 +336,7 @@ void initial_forces::init_conditions(Ball_group& state)
                 const double denom_sum = z * z - (sumRaRb * sumRaRb);
                 const double denom_diff = z * z - (diffRaRb * diffRaRb);
                 const double U_vdw =
-                    -state.attrs.Ha / 6 *
+                    -vdw.hamaker_constant / 6 *
                     (two_RaRb / denom_sum + two_RaRb / denom_diff + log(denom_sum / denom_diff));
                 state.PE += U_vdw + 0.5 * k * overlap * overlap;
 
@@ -346,9 +347,9 @@ void initial_forces::init_conditions(Ball_group& state)
                 // Cohesion (non-contact) h must be positive or h + Ra + Rb becomes catastrophic
                 // cancellation:
                 double h = std::fabs(overlap);
-                if (h < state.attrs.h_min)  // If h is closer to 0 (almost touching), use hmin.
+                if (h < vdw.min_effective_separation)  // If h is closer to 0 (almost touching), use hmin.
                 {
-                    h = state.attrs.h_min;
+                    h = vdw.min_effective_separation;
                 }
                 const double Ra = state.R[A];
                 const double Rb = state.R[B];
@@ -356,7 +357,7 @@ void initial_forces::init_conditions(Ball_group& state)
                 const double twoRah = 2 * Ra * h;
                 const double twoRbh = 2 * Rb * h;
                 const vec3 vdwForceOnA =
-                    state.attrs.Ha / 6 * 64 * Ra * Ra * Ra * Rb * Rb * Rb *
+                    vdw.hamaker_constant / 6 * 64 * Ra * Ra * Ra * Rb * Rb * Rb *
                     ((h + Ra + Rb) /
                      ((h2 + twoRah + twoRbh) * (h2 + twoRah + twoRbh) *
                       (h2 + twoRah + twoRbh + 4 * Ra * Rb) * (h2 + twoRah + twoRbh + 4 * Ra * Rb))) *
@@ -372,7 +373,7 @@ void initial_forces::init_conditions(Ball_group& state)
                 const double denom_sum = z * z - (sumRaRb * sumRaRb);
                 const double denom_diff = z * z - (diffRaRb * diffRaRb);
                 const double U_vdw =
-                    -state.attrs.Ha / 6 *
+                    -vdw.hamaker_constant / 6 *
                     (two_RaRb / denom_sum + two_RaRb / denom_diff + log(denom_sum / denom_diff));
                 state.PE += U_vdw;  // Van Der Waals
 

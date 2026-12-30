@@ -49,7 +49,7 @@
 Ball_group::Ball_group(const int nBalls, InteractionModels models) : Ball_group()
 {
     models.validate();
-    attrs.interactions = models;
+    attrs.interactions.models = models;
     allocate_group(nBalls);
     if (models.uses_wada())
     {
@@ -149,7 +149,7 @@ inline double Ball_group::calc_VDW_force_mag(const double Ra,const double Rb,con
     const double h2 = h * h;
     const double twoRah = 2 * Ra * h;
     const double twoRbh = 2 * Rb * h;
-    return attrs.Ha / 6 * 64 * Ra * Ra * Ra * Rb * Rb * Rb *
+    return attrs.interactions.vdw.hamaker_constant / 6 * 64 * Ra * Ra * Ra * Rb * Rb * Rb *
              ((h + Ra + Rb) / ((h2 + twoRah + twoRbh) * (h2 + twoRah + twoRbh) *
                                (h2 + twoRah + twoRbh + 4 * Ra * Rb) *
                                (h2 + twoRah + twoRbh + 4 * Ra * Rb)));
@@ -717,9 +717,7 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
 
             const double reduced_mass = (m[A]*m[B])/(m[A]+m[B]);
             const double kn = 2*reducedE[e]*contactRadius;
-            const double normViscConst = 0.0132; //normal critical damping ratio. 0 for no damping 1 for critical damping
-            // const double normViscConst = 1.0-0.0132; //normal critical damping ratio. 0 for no damping 1 for critical damping
-            // const double normViscConst = 0.0; 
+            constexpr double normViscConst = WadaParameters::normal_damping_ratio;
             const double relativeVelocity = (vel[B] - vel[A]).dot((rVecab)*dist_reciprocal);
             const double dampingForceA = -2.0*normViscConst*sqrt(reduced_mass*kn) * relativeVelocity;
 
@@ -845,7 +843,7 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
             const double reducedReff = rAeff*rBeff/(rAeff+rBeff);
             // vec3 rollingDisp = reducedR[e]*(nA + nB);
             vec3 rollingDisp = reducedReff*(nA + nB);
-            constexpr double critRollingDisp = jkr::critical_rolling_displacement;
+            constexpr double critRollingDisp = WadaParameters::critical_rolling_displacement;
             const double kr = 12.0*pi*reducedGamma[e];
             if (critRollingDisp < rollingDisp.norm())
             {
@@ -998,7 +996,7 @@ void Ball_group::sim_one_step(int step,bool write_step)
         MPIsafe_print(std::cerr,"ERROR: weld not implimented for GPU version yet.\n");
         MPIsafe_exit(-1);
     }
-    if (attrs.interactions.uses_wada())
+    if (attrs.interactions.models.uses_wada())
     {
         MPIsafe_print(std::cerr,"ERROR: Wada contact model is unavailable on GPU.\n");
         MPIsafe_exit(-1);
@@ -1081,14 +1079,14 @@ void Ball_group::sim_one_step(int step,bool write_step)
 
                 double k;
                 if (dist >= oldDist) {
-                    k = d_attrs->kout;
+                    k = d_attrs->unloading_stiffness;
                 } else {
-                    k = d_attrs->kin;
+                    k = d_attrs->loading_stiffness;
                 }
 
                 // Cohesion (in contact) h must always be h_min:
                 // constexpr double h = h_min;
-                const double h = d_attrs->h_min;
+                const double h = d_attrs->min_effective_separation;
                 const double Ra = d_R[A];
                 const double Rb = d_R[B];
                 const double h2 = h * h;
@@ -1099,7 +1097,7 @@ void Ball_group::sim_one_step(int step,bool write_step)
 
                 const double d1 = h2 + twoRah + twoRbh;
                 const double d2 = d1 + 4 * Ra * Rb;
-                const double numer = 64*d_attrs->Ha*Ra*Ra*Ra*Rb*Rb*Rb*(h+Ra+Rb);
+                const double numer = 64*d_attrs->hamaker_constant*Ra*Ra*Ra*Rb*Rb*Rb*(h+Ra+Rb);
                 const double denomrecip = 1/(6*d1*d1*d2*d2);
                 const vec3 vdwForceOnA = (numer*denomrecip)*rVecab.normalized();
 
@@ -1138,7 +1136,7 @@ void Ball_group::sim_one_step(int step,bool write_step)
 
                 if (rel_vel_mag > 1e-13)  // NORMAL ONE Divide by zero protection.
                 {
-                        slideForceOnA = d_attrs->u_s * elastic_force_A_mag * (frame_A_vel_B / rel_vel_mag);
+                        slideForceOnA = d_attrs->sliding_friction * elastic_force_A_mag * (frame_A_vel_B / rel_vel_mag);
 
                 }
 
@@ -1149,7 +1147,7 @@ void Ball_group::sim_one_step(int step,bool write_step)
                 {
 
                         rollForceA = 
-                            -d_attrs->u_r * elastic_force_A_mag * (w_diff).cross(r_a) / 
+                            -d_attrs->rolling_friction * elastic_force_A_mag * (w_diff).cross(r_a) /
                             (w_diff).cross(r_a).norm();
                 }
 
@@ -1186,7 +1184,7 @@ void Ball_group::sim_one_step(int step,bool write_step)
                     const double denom_sum = z * z - (sumRaRb * sumRaRb);
                     const double denom_diff = z * z - (diffRaRb * diffRaRb);
                     const double U_vdw =
-                        -d_attrs->Ha / 6 *
+                        -d_attrs->hamaker_constant / 6 *
                         (two_RaRb / denom_sum + two_RaRb / denom_diff + 
                         log(denom_sum / denom_diff));
                     PE += U_vdw + 0.5 * k * overlap * overlap; ///TURN ON FOR REAL SIM
@@ -1200,9 +1198,9 @@ void Ball_group::sim_one_step(int step,bool write_step)
                 const vec3 gravForceOnA = {0.0,0.0,0.0};
                 // Cohesion (non-contact) h must be positive or h + Ra + Rb becomes catastrophic cancellation:
                 double h = std::fabs(overlap);
-                if (h < d_attrs->h_min)  // If h is closer to 0 (almost touching), use hmin.
+                if (h < d_attrs->min_effective_separation)  // If h is closer to 0 (almost touching), use hmin.
                 {
-                    h = d_attrs->h_min;
+                    h = d_attrs->min_effective_separation;
                 }
                 const double Ra = d_R[A];
                 const double Rb = d_R[B];
@@ -1213,7 +1211,7 @@ void Ball_group::sim_one_step(int step,bool write_step)
 
                 const double d1 = h2 + twoRah + twoRbh;
                 const double d2 = d1 + 4 * Ra * Rb;
-                const double numer = 64*d_attrs->Ha*Ra*Ra*Ra*Rb*Rb*Rb*(h+Ra+Rb);
+                const double numer = 64*d_attrs->hamaker_constant*Ra*Ra*Ra*Rb*Rb*Rb*(h+Ra+Rb);
                 const double denomrecip = 1/(6*d1*d1*d2*d2);
                 const vec3 vdwForceOnA = (numer*denomrecip)*rVecab.normalized();
 
@@ -1231,7 +1229,7 @@ void Ball_group::sim_one_step(int step,bool write_step)
                     const double denom_sum = z * z - (sumRaRb * sumRaRb);
                     const double denom_diff = z * z - (diffRaRb * diffRaRb);
                     const double U_vdw =
-                        -d_attrs->Ha / 6 *
+                        -d_attrs->hamaker_constant / 6 *
                         (two_RaRb / denom_sum + two_RaRb / denom_diff + log(denom_sum / denom_diff));
                     PE += U_vdw;  // Van Der Waals TURN ON FOR REAL SIM
                 }
@@ -1579,8 +1577,6 @@ Ball_group::sim_looper(unsigned long long start_step=1)
     if (d_distances) acc_free(d_distances);
     if (d_attrs) acc_free(d_attrs);
 
-    // #pragma acc exit data delete(attrs.dt,attrs.num_pairs,attrs.num_particles,attrs.Ha,\
-    //     attrs.kin,attrs.kout,attrs.h_min,attrs.u_s,attrs.u_r,attrs.world_rank,attrs.world_size,PE)
     #pragma acc exit data delete(this,PE)
 
     //if this is an aggregation job, make sure the final state is all connected (we didnt miss the target)

@@ -88,12 +88,12 @@ int main(int argc, char** argv)
                    {"_test", "ignored"}, {"scaleBalls", 2e-5}, {"density", 3.0}};
     auto inherited = parse_job(sparse);
     const auto& a = inherited.attrs;
-    assert(a.v2 && !a.interactions.uses_wada() && a.data_type == 1);
+    assert(a.v2 && !a.interactions.models.uses_wada() && a.data_type == 1);
     assert(a.OMPthreads == defaults.at("OMPthreads"));
     assert(a.output_buffer_frames == defaults.at("outputBufferFrames"));
     assert(a.lnSigma == defaults.at("lnSigma"));
     assert(a.maxConnectedFails == defaults.at("maxConnectedFails"));
-    assert(a.h_min == defaults.at("h_min").get<double>() * 2e-5);
+    assert(a.interactions.vdw.min_effective_separation == defaults.at("h_min").get<double>() * 2e-5);
     assert(a.fourThirdsPiRho == (4. / 3.) * pi * 3.0);
     const auto resolved = simulation_config::resolved_input(folder, true);
     assert(!resolved.contains("_comment") && !resolved.contains("_test"));
@@ -101,8 +101,8 @@ int main(int argc, char** argv)
     assert(json_io::read_input(folder) == sparse);
     assert(!get_interaction_models(folder).uses_wada());
 
-    assert(a.interactions.contact_model == ContactModel::LinearHysteretic);
-    assert(a.interactions.attraction_model == AttractionModel::VanDerWaals);
+    assert(a.interactions.models.contact_model == ContactModel::LinearHysteretic);
+    assert(a.interactions.models.attraction_model == AttractionModel::VanDerWaals);
     assert(!defaults.contains("JKR"));
     for (const auto& key : {"contactModel", "attractionModel"}) {
         auto bad = sparse;
@@ -115,7 +115,7 @@ int main(int argc, char** argv)
     retired["JKR"] = "true";
     assert(rejected(retired));
     retired["JKR"] = "false";
-    assert(!parse_job(retired).attrs.interactions.uses_wada());
+    assert(!parse_job(retired).attrs.interactions.models.uses_wada());
     auto unsupported = sparse;
     unsupported["attractionModel"] = "none";
     assert(rejected(unsupported));
@@ -123,6 +123,24 @@ int main(int argc, char** argv)
     unsupported["material"] = "quartz";
     unsupported["attractionModel"] = "vdw";
     assert(rejected(unsupported));
+
+    // The input gap is a radius fraction. Only maxOverlap scales stiffness.
+    auto tuned = sparse;
+    tuned.update(json{{"u_s", 0.23}, {"u_r", 0.004}, {"cor", 0.55}, {"kin", 12.0},
+                      {"kout", 3.0}, {"maxOverlap", 0.25}, {"kConsts", 2.0},
+                      {"Ha", 3e-12}, {"h_min", 0.125}});
+    const auto params = parse_job(tuned).attrs.interactions;
+    assert(params.linear.sliding_friction == 0.23 && params.linear.rolling_friction == 0.004);
+    assert(params.linear.coefficient_of_restitution == 0.55);
+    assert(params.linear.loading_stiffness == 12 && params.linear.unloading_stiffness == 3);
+    assert(params.linear.max_overlap_fraction == 0.25);
+    assert(params.linear.stiffness_prefactor == 2.0 * (a.fourThirdsPiRho / (0.25 * 0.25)));
+    assert(params.vdw.hamaker_constant == 3e-12);
+    assert(params.vdw.min_effective_separation == 0.125 * 2e-5);
+    tuned["h_min"] = 0.5;
+    const auto wider = parse_job(tuned).attrs.interactions;
+    assert(wider.linear.stiffness_prefactor == params.linear.stiffness_prefactor);
+    assert(wider.vdw.min_effective_separation == 4 * params.vdw.min_effective_separation);
 
     sparse["contactModel"] = "wada";
     sparse["attractionModel"] = "none";
@@ -133,8 +151,10 @@ int main(int argc, char** argv)
     sparse["OMPthreads"] = 3;
     sparse["outputBufferFrames"] = 5;
     auto overridden = parse_job(sparse);
-    assert(overridden.attrs.interactions.uses_wada() && get_interaction_models(folder).uses_wada() && overridden.attrs.material == quartz);
-    assert(overridden.attrs.interactions.attraction_model == AttractionModel::None);
+    assert(overridden.attrs.interactions.models.uses_wada());
+    assert(get_interaction_models(folder).uses_wada());
+    assert(overridden.attrs.interactions.wada.material == quartz);
+    assert(overridden.attrs.interactions.models.attraction_model == AttractionModel::None);
     assert(overridden.attrs.lnSigma == 0.35 && overridden.attrs.maxConnectedFails == 7);
     assert(overridden.attrs.OMPthreads == 3 && overridden.attrs.output_buffer_frames == 5);
     for (const char* key : {"lnSigma", "maxConnectedFails", "OMPthreads", "outputBufferFrames"}) {
@@ -225,14 +245,14 @@ int main(int argc, char** argv)
     assert(source.check_restart(folder) == 0);
 
     Ball_group metadata;
-    source.attrs.kin = 1.2345678901234567;
-    source.attrs.kout = 9.876543210987654;
+    source.attrs.interactions.linear.loading_stiffness = 1.2345678901234567;
+    source.attrs.interactions.linear.unloading_stiffness = 9.876543210987654;
     metadata.parse_meta_data(source.get_data_info());
     assert(metadata.attrs.steps == source.attrs.steps);
     assert(metadata.attrs.skip == source.attrs.skip);
     assert(metadata.attrs.dt == source.attrs.dt);
-    assert(metadata.attrs.kin == source.attrs.kin);
-    assert(metadata.attrs.kout == source.attrs.kout);
+    assert(metadata.attrs.interactions.linear.loading_stiffness == source.attrs.interactions.linear.loading_stiffness);
+    assert(metadata.attrs.interactions.linear.unloading_stiffness == source.attrs.interactions.linear.unloading_stiffness);
 
     for (int i = 0; i < 2; ++i) {
         source.pos[i] = {double(i * 3), double(i), 0};

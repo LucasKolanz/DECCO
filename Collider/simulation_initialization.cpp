@@ -203,10 +203,10 @@ void simulation_initialization::customInit(Ball_group& state)
     state.attrs.num_particles = nBalls;
     state.attrs.num_groups = 2;
     state.allocate_group(nBalls);
-    if (state.attrs.interactions.uses_wada())
+    if (state.attrs.interactions.models.uses_wada())
     {
         state.allocate_group_JKR(nBalls);
-        state.JKRpropertiesInit(state.attrs.material);
+        state.JKRpropertiesInit(state.attrs.interactions.wada.material);
         // JKRreducedInit();
     }
 
@@ -294,10 +294,10 @@ void simulation_initialization::customInit(Ball_group& state)
     // vel[2] = {0,0,0};
     // vel[3] = {0,0,0};
 
-    if (state.attrs.interactions.uses_wada())
+    if (state.attrs.interactions.models.uses_wada())
     {
         // allocate_group_JKR(nBalls);
-        // JKRpropertiesInit(attrs.material);
+        // JKRpropertiesInit(attrs.interactions.wada.material);
         state.JKRreducedInit();
     }
 
@@ -324,7 +324,7 @@ void simulation_initialization::simInit_cond_and_center(Ball_group& state)
 {
     std::string message("==================\ndt: "
                         + formatting::scientific(state.attrs.dt, 6) + '\n'
-                        + "k : " + formatting::scientific(state.attrs.kin, 6) + '\n'
+                        + "k : " + formatting::scientific(state.attrs.interactions.linear.loading_stiffness, 6) + '\n'
                         + "Skip: " + std::to_string(state.attrs.skip) + '\n'
                         + "Steps: " + std::to_string(state.attrs.steps) + '\n'
                         + "==================\n");
@@ -340,7 +340,7 @@ void simulation_initialization::simInit_cond_and_center(Ball_group& state)
 
 
     // Compute physics between all balls. Distances, collision forces, energy totals, total mass:
-    if (state.attrs.interactions.uses_wada())
+    if (state.attrs.interactions.models.uses_wada())
     {
         // JKRpropertiesInit(); //initalize elastic properties for all balls
         // JKRreducedInit(); //this is called in init_conditions which is called in all the Init functions below
@@ -378,8 +378,8 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
     projectile.parse_input_file(projectilePath);
     if (state.attrs.v2) {
         projectile.attrs.v2 = true;
-        projectile.attrs.interactions = state.attrs.interactions;
-        projectile.attrs.material = state.attrs.material;
+        projectile.attrs.interactions.models = state.attrs.interactions.models;
+        projectile.attrs.interactions.wada.material = state.attrs.interactions.wada.material;
     }
     projectile.loadSim(projectilePath, pName);
     projectile.calc_v_collapse();
@@ -389,8 +389,8 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
     target.parse_input_file(targetPath);
     if (state.attrs.v2) {
         target.attrs.v2 = true;
-        target.attrs.interactions = state.attrs.interactions;
-        target.attrs.material = state.attrs.material;
+        target.attrs.interactions.models = state.attrs.interactions.models;
+        target.attrs.interactions.wada.material = state.attrs.interactions.wada.material;
     }
     target.loadSim(targetPath, tName);
     target.calc_v_collapse();
@@ -435,7 +435,7 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
     // target.calc_momentum("Target");
 
     state.allocate_group(projectile.attrs.num_particles + target.attrs.num_particles);
-    if (state.attrs.interactions.uses_wada())
+    if (state.attrs.interactions.models.uses_wada())
     {
         state.allocate_group_JKR(projectile.attrs.num_particles + target.attrs.num_particles);
     }
@@ -454,8 +454,8 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
         state.set_num_groups();
     }
 
-    if (state.attrs.v2 && state.attrs.interactions.uses_wada()) {
-        state.JKRpropertiesInit(state.attrs.material);
+    if (state.attrs.v2 && state.attrs.interactions.models.uses_wada()) {
+        state.JKRpropertiesInit(state.attrs.interactions.wada.material);
         state.JKRreducedInit();
     }
     // attrs.v_collapse = new_v_collapse;

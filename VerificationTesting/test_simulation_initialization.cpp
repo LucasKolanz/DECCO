@@ -18,11 +18,14 @@ void near(const vec3& actual, const vec3& expected)
 }
 void setup(Ball_group& b, bool jkr, bool welded)
 {
-    b.attrs.interactions = jkr ? interactions::wada : interactions::linear_vdw;
+    b.attrs.interactions.models = jkr ? interactions::wada : interactions::linear_vdw;
     b.attrs.weld=welded;
-    b.attrs.Ha=b.attrs.G=b.attrs.u_s=b.attrs.u_r=0;
-    b.attrs.kin=8;
-    b.attrs.h_min=1;
+    b.attrs.G = 0;
+    b.attrs.interactions.vdw.hamaker_constant = 0;
+    b.attrs.interactions.linear.sliding_friction = 0;
+    b.attrs.interactions.linear.rolling_friction = 0;
+    b.attrs.interactions.linear.loading_stiffness=8;
+    b.attrs.interactions.vdw.min_effective_separation=1;
     b.attrs.dt=0.125;
     b.attrs.skip=2;
     b.attrs.steps=10;
@@ -67,7 +70,7 @@ void centered_setup(bool jkr, bool welded)
     if (jkr) {
         b.JKRpropertiesInit(quartz);
         b.JKRreducedInit();
-        b.attrs.Ha=6; // JKR's separated-particle branch must not use VDW attraction.
+        b.attrs.interactions.vdw.hamaker_constant=6; // JKR's separated-particle branch must not use VDW attraction.
         b.n_hats[0]=b.n_hats[1]={9,9,9};
     }
     b.simInit_cond_and_center();
