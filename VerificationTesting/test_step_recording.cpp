@@ -14,7 +14,7 @@ static void near(double value, double expected)
 static void check(const std::string& folder, bool welded)
 {
 
-    Ball_group balls(1, false);
+    Ball_group balls(1, interactions::linear_vdw);
     balls.attrs.output_folder = folder;
     balls.attrs.data_type = 1;
     balls.attrs.steps = 3;

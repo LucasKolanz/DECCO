@@ -99,8 +99,8 @@ if __name__ == '__main__':
 				input_json['timeResolution'] = 1e-7
 				# input_json['material'] = "amorphousCarbon"
 				input_json['material'] = "quartz"
-				# input_json['JKR'] = "False"
-				input_json['JKR'] = "True"
+				input_json["contactModel"] = "wada"
+				input_json["attractionModel"] = "none"
 				input_json['density'] = 2.6
 				# input_json['relaxIndex'] = n
 				input_json['h_min'] = 0.5

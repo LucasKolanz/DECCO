@@ -114,8 +114,6 @@ if __name__ == '__main__':
 						# input_json['timeResolution'] = 1e-5
 						# input_json['material'] = "amorphousCarbon"
 						# input_json['material'] = "quartz"
-						# input_json['JKR'] = "False"
-						# input_json['JKR'] = "True"
 						input_json['density'] = 2.6
 						# input_json['relaxIndex'] = n
 						# input_json['h_min'] = 0.1

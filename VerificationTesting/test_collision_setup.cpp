@@ -22,8 +22,8 @@ static void initialize(Ball_group& balls, double monomer_mass)
 static double run(simType kind, int policy, double impact, bool single, bool one_argument)
 {
     random_engine::seed_generators(1234);
-    Ball_group projectile(single ? 1 : 2, false);
-    Ball_group target(single ? 1 : 3, false);
+    Ball_group projectile(single ? 1 : 2, interactions::linear_vdw);
+    Ball_group target(single ? 1 : 3, interactions::linear_vdw);
     initialize(projectile, 2);
     initialize(target, 5);
     target.attrs.typeSim = kind;

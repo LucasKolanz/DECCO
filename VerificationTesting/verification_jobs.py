@@ -90,7 +90,8 @@ def base_input(args):
     config.update(
         data_directory=str(root) + "/", project_directory=str(PROJECT) + "/",
         seed=args.seed, OMPthreads=args.num_threads,
-        dataSchema=schema, dataFormat=fmt, JKR="false", weld="false", dynamicTime=False,
+        dataSchema=schema, dataFormat=fmt, contactModel="linearHysteretic",
+        attractionModel="vdw", weld="false", dynamicTime=False,
         simTimeSeconds=args.tot_time, timeResolution=args.tot_time / args.num_writes,
         v_custom=str(args.speed), temp=-1, eta=-1, dt=-1, kin=-1, kout=-1,
         steps=0, skip=0, simTimeElapsed=0, relaxIndex=-1,

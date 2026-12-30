@@ -170,6 +170,16 @@ RETIRED_35_4 = frozenset({
 def input_differences(baseline, candidate, allow_retired=False):
     baseline = comparable_settings(baseline)
     candidate = comparable_settings(candidate)
+    # Historical verification reports only. Keep job generation and resume
+    # checks strict, and never ignore a real difference in either model.
+    keys = {"contactModel", "attractionModel"}
+    if (keys.isdisjoint(baseline) and keys <= candidate.keys()
+            and "JKR" in baseline and "JKR" not in candidate):
+        old = str(baseline["JKR"]).lower()
+        if old in ("true", "false"):
+            del baseline["JKR"]
+            baseline["contactModel"] = "wada" if old == "true" else "linearHysteretic"
+            baseline["attractionModel"] = "none" if old == "true" else "vdw"
     omitted = (baseline.keys() - candidate.keys()) & RETIRED_35_4 if allow_retired else set()
     differences = sorted(k for k in (baseline.keys() | candidate.keys()) - omitted
                          if k not in baseline or k not in candidate or baseline[k] != candidate[k])

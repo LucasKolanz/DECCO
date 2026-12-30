@@ -68,7 +68,7 @@ Release existing storage before changing its size. The count constructor also se
 each radius and mass to one and calculates the corresponding moment of inertia.
 
 Ball_group::allocate_group_JKR() requires matching base storage and preserves existing
-JKR history on a repeated call. Setting `attrs.JKR` alone allocates nothing.
+JKR history on a repeated call. Setting `attrs.interactions` alone allocates nothing.
 
 For welded motion, `group[i]` selects a rigid body. The offset `rigid.offset_body[i]`
 belongs to particle `i`. The orientation `rigid.q[g]` belongs to body `g`, while

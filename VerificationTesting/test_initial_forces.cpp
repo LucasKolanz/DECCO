@@ -20,7 +20,7 @@ void near(const vec3& actual, const vec3& expected, double scale = 1.0)
 
 void setup(Ball_group& b, bool jkr = false)
 {
-    b.attrs.JKR = jkr;
+    b.attrs.interactions = jkr ? interactions::wada : interactions::linear_vdw;
     b.attrs.weld = false;
     b.attrs.kin = 8;
     b.attrs.Ha = b.attrs.G = b.attrs.u_s = b.attrs.u_r = 0;
@@ -41,7 +41,7 @@ void setup(Ball_group& b, bool jkr = false)
 
 void contact_and_friction()
 {
-    Ball_group b(2, false);
+    Ball_group b(2, interactions::linear_vdw);
     setup(b);
     b.pos[1] = {1.5,0,0};
     b.m[0] = 2;
@@ -89,7 +89,7 @@ void contact_and_friction()
 
 void noncontact_and_pair_history()
 {
-    Ball_group b(2, false);
+    Ball_group b(2, interactions::linear_vdw);
     setup(b);
     b.attrs.Ha = 6;
     // Unit spheres at distance 3: gap 1, VDW force=64/675.
@@ -119,7 +119,7 @@ void noncontact_and_pair_history()
     }
     b.freeMemory();
 
-    Ball_group three(3, false);
+    Ball_group three(3, interactions::linear_vdw);
     setup(three);
     three.pos[2] = {7,0,0};
     three.init_conditions();
@@ -133,7 +133,7 @@ void noncontact_and_pair_history()
 void welded_groups()
 {
     for (bool same_group : {true, false}) {
-        Ball_group b(2, false);
+        Ball_group b(2, interactions::linear_vdw);
         setup(b);
         b.pos[1] = {1.5,0,0};
         b.attrs.weld = true;
@@ -163,7 +163,7 @@ void welded_groups()
 
 void jkr_contacts(materials material)
 {
-    Ball_group b(3, true);
+    Ball_group b(3, interactions::wada);
     setup(b, true);
     for (int i = 0; i < 3; ++i) b.R[i] = 1e-5;
     b.JKRpropertiesInit(material);
@@ -217,7 +217,7 @@ void jkr_contacts(materials material)
 
 void single_particle(bool jkr)
 {
-    Ball_group b(1, jkr);
+    Ball_group b(1, jkr ? interactions::wada : interactions::linear_vdw);
     setup(b, jkr);
     b.pos[0] = {2,0,0};
     b.vel[0] = {0,3,0};

@@ -84,11 +84,11 @@ int main(int argc, char** argv)
     };
     // Exercise actual job parsing with a sparse historical input.
     json sparse = {{"simType", "collider"}, {"output_folder", folder},
-                   {"dataSchema", "v2"}, {"dataFormat", "csv"}, {"JKR", false},
+                   {"dataSchema", "v2"}, {"dataFormat", "csv"},
                    {"_test", "ignored"}, {"scaleBalls", 2e-5}, {"density", 3.0}};
     auto inherited = parse_job(sparse);
     const auto& a = inherited.attrs;
-    assert(a.v2 && !a.JKR && a.data_type == 1);
+    assert(a.v2 && !a.interactions.uses_wada() && a.data_type == 1);
     assert(a.OMPthreads == defaults.at("OMPthreads"));
     assert(a.output_buffer_frames == defaults.at("outputBufferFrames"));
     assert(a.lnSigma == defaults.at("lnSigma"));
@@ -99,9 +99,33 @@ int main(int argc, char** argv)
     assert(!resolved.contains("_comment") && !resolved.contains("_test"));
     assert(resolved.at("seed") == defaults.at("seed"));
     assert(json_io::read_input(folder) == sparse);
-    assert(!get_JKR(folder));
+    assert(!get_interaction_models(folder).uses_wada());
 
-    sparse["JKR"] = true;
+    assert(a.interactions.contact_model == ContactModel::LinearHysteretic);
+    assert(a.interactions.attraction_model == AttractionModel::VanDerWaals);
+    assert(!defaults.contains("JKR"));
+    for (const auto& key : {"contactModel", "attractionModel"}) {
+        auto bad = sparse;
+        bad[key] = "unknown";
+        assert(rejected(bad));
+        bad[key] = false;
+        assert(rejected(bad));
+    }
+    auto retired = sparse;
+    retired["JKR"] = "true";
+    assert(rejected(retired));
+    retired["JKR"] = "false";
+    assert(!parse_job(retired).attrs.interactions.uses_wada());
+    auto unsupported = sparse;
+    unsupported["attractionModel"] = "none";
+    assert(rejected(unsupported));
+    unsupported["contactModel"] = "wada";
+    unsupported["material"] = "quartz";
+    unsupported["attractionModel"] = "vdw";
+    assert(rejected(unsupported));
+
+    sparse["contactModel"] = "wada";
+    sparse["attractionModel"] = "none";
     assert(rejected(sparse)); // JKR material must be explicit with the supplied template.
     sparse["material"] = "quartz";
     sparse["lnSigma"] = 0.35;
@@ -109,7 +133,8 @@ int main(int argc, char** argv)
     sparse["OMPthreads"] = 3;
     sparse["outputBufferFrames"] = 5;
     auto overridden = parse_job(sparse);
-    assert(overridden.attrs.JKR && get_JKR(folder) && overridden.attrs.material == quartz);
+    assert(overridden.attrs.interactions.uses_wada() && get_interaction_models(folder).uses_wada() && overridden.attrs.material == quartz);
+    assert(overridden.attrs.interactions.attraction_model == AttractionModel::None);
     assert(overridden.attrs.lnSigma == 0.35 && overridden.attrs.maxConnectedFails == 7);
     assert(overridden.attrs.OMPthreads == 3 && overridden.attrs.output_buffer_frames == 5);
     for (const char* key : {"lnSigma", "maxConnectedFails", "OMPthreads", "outputBufferFrames"}) {
@@ -187,14 +212,14 @@ int main(int argc, char** argv)
 
     std::ofstream(folder + "input.json") << input;
 
-    Ball_group source(2, false);
+    Ball_group source(2, interactions::linear_vdw);
     source.parse_input_file(folder);
     assert(source.attrs.typeSim == BCCA && !source.attrs.symmetric);
     assert(source.attrs.radiiDistribution == logNorm);
     assert(source.attrs.M_min == 3 && source.attrs.M_max == 15);
     assert(source.attrs.v_custom == 2.5 && source.attrs.weld);
     assert(source.attrs.data_type == 1);
-    assert(!get_JKR(folder));
+    assert(!get_interaction_models(folder).uses_wada());
     assert(source.check_restart(folder) == 0);
     fs::create_directory(folder + "99_simData.csv"); // Directories are ignored.
     assert(source.check_restart(folder) == 0);

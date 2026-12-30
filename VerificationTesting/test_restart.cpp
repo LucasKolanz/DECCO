@@ -51,7 +51,7 @@ void configure(Ball_group& s)
 void round_trip(const std::string& base, bool h5, std::size_t capacity)
 {
     const auto path = base + (h5 ? "data.h5" : "trajectory.csv");
-    Ball_group original(2,false), restored;
+    Ball_group original(2, interactions::linear_vdw), restored;
     configure(original);
     original.attrs.dynamicTime = true;
     original.attrs.cor = 0.375;
@@ -148,7 +148,7 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
 
 void contact_history(const std::string& path)
 {
-    Ball_group s(3,true);
+    Ball_group s(3, interactions::wada);
     configure(s);
     s.attrs.weld = true;
     s.allocate_weld_group(2);
@@ -173,7 +173,9 @@ void contact_history(const std::string& path)
     MPIsafe_barrier();
     Ball_group restored;
     fails([&]{ resume(restored,path); });
-    restored.attrs.JKR = restored.attrs.weld = true;
+    restored.attrs.weld = true;
+    fails([&]{ resume(restored,path); }); // Matching weld state, different contact model.
+    restored.attrs.interactions = interactions::wada;
     writer = resume(restored,path);
     assert(restored.attrs.start_step == large+1);
     assert(restored.q[1].x == 0.375 && restored.reducedR[1] == 0.4);

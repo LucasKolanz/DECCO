@@ -101,7 +101,8 @@ if __name__ == '__main__':
 
 						####################################
 						######Change input values here######
-						input_json['JKR'] = 'false'
+						input_json["contactModel"] = "linearHysteretic"
+						input_json["attractionModel"] = "vdw"
 						input_json['weld'] = 'true'
 						input_json['temp'] = Temp
 						input_json['N'] = n

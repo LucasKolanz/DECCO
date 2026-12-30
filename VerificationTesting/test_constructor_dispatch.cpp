@@ -26,7 +26,7 @@ json input_for(json input, const std::string& folder, const std::string& kind)
     input["output_folder"]=folder;
     input["simType"]=kind;
     input["dataFormat"]="csv";
-    input["JKR"]="false"; input["weld"]="false";
+    input["contactModel"]="linearHysteretic"; input["attractionModel"]="vdw"; input["weld"]="false";
     input["radiiDistribution"]="constant";
     input["genBalls"]=2; input["scaleBalls"]=1;
     input["Ha"]=0; input["G"]=0;
@@ -44,7 +44,7 @@ void save_input(const json& input, const std::string& folder)
 }
 void write_stage(const std::string& folder, int index)
 {
-    Ball_group source(2,false);
+    Ball_group source(2, interactions::linear_vdw);
     source.parse_input_file(folder);
     for (int i=0; i<2; ++i) {
         source.R[i]=source.m[i]=1; source.moi[i]=0.4;

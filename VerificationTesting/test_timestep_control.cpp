@@ -12,8 +12,7 @@ static void relative_near(double actual, double expected)
 
 static void run(bool jkr, bool dynamic)
 {
-    Ball_group b(2, jkr);
-    b.attrs.JKR = jkr;
+    Ball_group b(2, jkr ? interactions::wada : interactions::linear_vdw);
     b.attrs.dynamicTime = dynamic;
     b.attrs.density = 2.25;
     b.attrs.fourThirdsPiRho = 4.0/3.0*pi*b.attrs.density;
@@ -112,9 +111,9 @@ static void run(bool jkr, bool dynamic)
 #ifndef GPU_ENABLE
 static void dry_rebound(double cor)
 {
-    Ball_group b(2, false);
+    Ball_group b(2, interactions::linear_vdw);
     auto& a = b.attrs;
-    a.JKR = a.weld = false;
+    a.weld = false;
     a.OMPthreads = 1;
     a.Ha = a.G = a.u_s = a.u_r = 0;
     a.h_min = 0.01;

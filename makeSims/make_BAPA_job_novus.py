@@ -135,7 +135,8 @@ if __name__ == '__main__':
 
 						input_json['dataFormat'] = "csv"
 						input_json['simType'] = "BAPA"
-						input_json['JKR'] = "false"
+						input_json["contactModel"] = "linearHysteretic"
+						input_json["attractionModel"] = "vdw"
 						input_json['random_folder_template'] = input_json['data_directory']+"localLognormData/lognorm{a}/N_300/T_1000/"
 
 						# input_json['u_s'] = 0.5

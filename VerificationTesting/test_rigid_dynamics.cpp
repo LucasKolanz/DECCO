@@ -29,7 +29,7 @@ int main()
 {
     std::cout << "==============STARTING RIGID BODY INIT TESTS=============="<<std::endl;
 
-    Ball_group state(3, false);
+    Ball_group state(3, interactions::linear_vdw);
     state.attrs.weld = true;
     state.attrs.num_groups = 2;
     state.allocate_weld_group(2);

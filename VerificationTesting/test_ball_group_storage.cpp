@@ -50,7 +50,7 @@ void initialize(Ball_group& b, double start)
     for (int a = 1; a < b.attrs.num_particles; ++a)
         for (int c = 0; c < a; ++c)
             b.distances[a * (a - 1) / 2 + c] = 3 * (a - c);
-    if (b.attrs.JKR) {
+    if (b.attrs.interactions.uses_wada()) {
         b.JKRpropertiesInit(quartz);
         b.JKRreducedInit();
     }
@@ -70,7 +70,7 @@ void attach_writer(Ball_group& b, const std::string& folder, int index)
 
 void copy_and_move(const std::string& folder, bool jkr)
 {
-    Ball_group source(3, jkr);
+    Ball_group source(3, jkr ? interactions::wada : interactions::linear_vdw);
     initialize(source, 0);
     source.attrs.world_rank = 2;
     source.attrs.world_size = 4;
@@ -126,11 +126,11 @@ void copy_and_move(const std::string& folder, bool jkr)
     copy.freeMemory();
     assert(source.data == writer && source.data->getFileName() == filename);
 
-    Ball_group assigned(1, !jkr);
+    Ball_group assigned(1, jkr ? interactions::linear_vdw : interactions::wada);
     attach_writer(assigned, folder, 2);
     assigned = source; // Releases differently sized/modelled storage and writer.
     assert(assigned.attrs.num_particles == 3 && assigned.attrs.num_pairs == 3);
-    assert(assigned.attrs.JKR == jkr && assigned.data == nullptr);
+    assert(assigned.attrs.interactions.uses_wada() == jkr && assigned.data == nullptr);
     assert(assigned.pos != source.pos);
     assigned = assigned;
     near(assigned.pos[2].x, 6);
@@ -149,7 +149,7 @@ void copy_and_move(const std::string& folder, bool jkr)
     assert(!assigned.attrs.allocated && assigned.attrs.num_pairs == 0);
     assigned.freeMemory();
     assigned.freeMemory();
-    Ball_group replacement(4, !jkr);
+    Ball_group replacement(4, jkr ? interactions::linear_vdw : interactions::wada);
     replacement = std::move(moved);
     assert(replacement.pos == positions && replacement.data == moved_writer);
     assert(moved.pos == nullptr && moved.attrs.num_particles == 0);
@@ -168,7 +168,8 @@ void merging(bool jkr)
 {
     // These cases previously read 1 or 2 doubles from distance arrays of length
     // 0 or 1; sanitizer builds must run both singleton and two-particle merges.
-    Ball_group one(1, jkr), two(2, jkr), joined(3, jkr);
+    const auto models = jkr ? interactions::wada : interactions::linear_vdw;
+    Ball_group one(1, models), two(2, models), joined(3, models);
     initialize(one, 0);
     initialize(two, 3);
     joined.attrs.initial_radius = 123;
@@ -181,7 +182,7 @@ void merging(bool jkr)
     near(joined.attrs.m_total, 6);
     near(joined.attrs.initial_radius, 123);
 
-    Ball_group target(2, jkr), projectile(3, jkr), destination(5, jkr);
+    Ball_group target(2, models), projectile(3, models), destination(5, models);
     initialize(target, 0);
     initialize(projectile, 6);
     // Use history values distinct from geometry to test triangular remapping.
@@ -226,7 +227,7 @@ void merging(bool jkr)
 
 void repeated_growth(const std::string& folder, bool welded)
 {
-    Ball_group target(2, false);
+    Ball_group target(2, interactions::linear_vdw);
     initialize(target, 0);
     target.attrs.typeSim = BCCA;
     target.attrs.symmetric = true;
@@ -270,8 +271,8 @@ void repeated_growth(const std::string& folder, bool welded)
 
 void allocation_guards()
 {
-    Ball_group b(2, true);
-    assert(b.attrs.JKR && b.q && b.n_hats);
+    Ball_group b(2, interactions::wada);
+    assert(b.attrs.interactions.uses_wada() && b.q && b.n_hats);
     b.reducedR[0] = 12;
     auto* q = b.q;
     b.allocate_group_JKR(2);
@@ -280,20 +281,23 @@ void allocation_guards()
     rejects<std::logic_error>([&] { b.allocate_group(3); });
     rejects<std::logic_error>([&] { b.allocate_group_JKR(3); });
     assert(b.attrs.num_particles == 2 && b.q == q);
-    rejects<std::invalid_argument>([] { Ball_group invalid(-1, false); });
-    rejects<std::length_error>([] { Ball_group invalid(std::numeric_limits<int>::max(), false); });
-    Ball_group no_jkr(1, false), destination(2, true);
+    rejects<std::invalid_argument>([] {
+        Ball_group invalid(2, {ContactModel::Wada, AttractionModel::VanDerWaals});
+    });
+    rejects<std::invalid_argument>([] { Ball_group invalid(-1, interactions::linear_vdw); });
+    rejects<std::length_error>([] { Ball_group invalid(std::numeric_limits<int>::max(), interactions::linear_vdw); });
+    Ball_group no_jkr(1, interactions::linear_vdw), destination(2, interactions::wada);
     rejects<std::logic_error>([&] { destination.merge_ball_group(no_jkr); });
     assert(destination.attrs.num_particles_added == 0);
     // Cleanup follows pointers, even if configuration flags have changed.
-    b.attrs.JKR = false;
+    b.attrs.interactions = interactions::linear_vdw;
     b.freeMemory();
     assert(b.q == nullptr && b.nu == nullptr && b.n_hats == nullptr);
     assert(!b.attrs.allocated && b.attrs.num_particles == 0);
     b.allocate_group(1);
     b.allocate_group_JKR(1);
-    assert(b.attrs.JKR && b.attrs.num_pairs == 0);
-    Ball_group zero(0, true);
+    assert(b.attrs.interactions.uses_wada() && b.attrs.num_pairs == 0);
+    Ball_group zero(0, interactions::wada);
     Ball_group zero_copy(zero);
     zero_copy.freeMemory();
 }

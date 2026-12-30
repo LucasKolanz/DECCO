@@ -19,7 +19,7 @@ void near(const vec3& actual, const vec3& expected)
 
 void cached_properties()
 {
-    Ball_group b(3, false);
+    Ball_group b(3, interactions::linear_vdw);
     b.R[0]=0.5; b.R[1]=1; b.R[2]=2;
     b.m[0]=1; b.m[1]=2; b.m[2]=1;
     b.pos[0]={0,0,0}; b.pos[1]={2,0,0}; b.pos[2]={8,0,0};
@@ -71,7 +71,7 @@ void cached_properties()
     near(b.PE,11); near(b.KE,22);
     b.freeMemory();
 
-    Ball_group single(1, false);
+    Ball_group single(1, interactions::linear_vdw);
     single.R[0]=0.75; single.m[0]=2;
     single.pos[0]={100,-20,30}; single.vel[0]={0,3,4};
     single.attrs.soc=1;
@@ -85,7 +85,7 @@ void cached_properties()
 
 void group_counts()
 {
-    Ball_group b(5, false);
+    Ball_group b(5, interactions::linear_vdw);
     const int labels[]={2,7,2,7,-1};
     for (int i=0; i<5; ++i) b.group[i]=labels[i];
     b.attrs.num_groups=99;
@@ -105,7 +105,7 @@ void group_counts()
     near(b.rigid.pos[0],{3,4,5}); // Counting never rebuilds rigid state.
     b.freeMemory();
 
-    Ball_group empty(0, false);
+    Ball_group empty(0, interactions::linear_vdw);
     empty.attrs.num_groups=99;
     assert(empty.count_num_groups()==0 && empty.attrs.num_groups==99);
     assert(empty.set_num_groups()==0 && empty.attrs.num_groups==0);

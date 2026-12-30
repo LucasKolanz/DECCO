@@ -18,7 +18,7 @@ void near(const vec3& actual, const vec3& expected)
 }
 void setup(Ball_group& b, bool jkr, bool welded)
 {
-    b.attrs.JKR=jkr;
+    b.attrs.interactions = jkr ? interactions::wada : interactions::linear_vdw;
     b.attrs.weld=welded;
     b.attrs.Ha=b.attrs.G=b.attrs.u_s=b.attrs.u_r=0;
     b.attrs.kin=8;
@@ -58,7 +58,7 @@ void unchanged_output(const Ball_group& b)
 }
 void centered_setup(bool jkr, bool welded)
 {
-    Ball_group b(2,jkr);
+    Ball_group b(2, jkr ? interactions::wada : interactions::linear_vdw);
     setup(b,jkr,welded);
     b.m[0]=2; b.moi[0]=0.8;
     b.attrs.m_total=3; // Initial COM=(4,0,0).
@@ -102,7 +102,7 @@ void centered_setup(bool jkr, bool welded)
 }
 void single_particle(bool jkr)
 {
-    Ball_group b(1,jkr);
+    Ball_group b(1, jkr ? interactions::wada : interactions::linear_vdw);
     setup(b,jkr,false);
     b.attrs.m_total=1;
     b.pos[0]={2,0,0}; b.vel[0]={0,2,0}; b.w[0]={0,0,3};

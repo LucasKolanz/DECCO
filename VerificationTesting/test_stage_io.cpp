@@ -25,7 +25,7 @@ void continuation(const std::string& folder, bool h5)
     if (!getRank()) fs::create_directories(folder);
     MPIsafe_barrier();
     const auto path = folder + (h5 ? "2_data.h5" : "2_trajectory.csv");
-    Ball_group initial(2,false);
+    Ball_group initial(2, interactions::linear_vdw);
     auto& a = initial.attrs;
     a.typeSim = collider;
     a.output_folder = folder;
@@ -63,7 +63,7 @@ void continuation(const std::string& folder, bool h5)
     if (!getRank()) {
         const nlohmann::json input = {{"simType", "collider"}, {"output_folder", folder},
             {"dataSchema", "v2"}, {"dataFormat", h5 ? "h5" : "csv"},
-            {"JKR", false}, {"weld", false}};
+            {"contactModel", "linearHysteretic"}, {"attractionModel", "vdw"}, {"weld", false}};
         std::ofstream(folder+"input.json") << input;
     }
     MPIsafe_barrier();
@@ -151,7 +151,7 @@ void clear_diagnostics(Ball_group& s)
 // Use exactly the same initialized contact and motion state for each path.
 Ball_group collision()
 {
-    Ball_group state(2,false);
+    Ball_group state(2, interactions::linear_vdw);
     auto& a = state.attrs;
     a.typeSim = collider;
     a.dt = timestep;

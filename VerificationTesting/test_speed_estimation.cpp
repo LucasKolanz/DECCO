@@ -15,7 +15,7 @@ void near(double actual, double expected)
 
 void maximum_speed()
 {
-    Ball_group b(3, false);
+    Ball_group b(3, interactions::linear_vdw);
     b.attrs.dt=0.25;
     b.attrs.v_collapse=99;
     for (double soc : {-1.0, 0.0, 1.0}) {
@@ -40,7 +40,7 @@ void maximum_speed()
     }
     b.freeMemory();
 
-    Ball_group empty(0, false);
+    Ball_group empty(0, interactions::linear_vdw);
     for (double soc : {0.0, 1.0}) {
         empty.attrs.soc=soc;
         empty.attrs.v_max=123;
@@ -52,7 +52,7 @@ void maximum_speed()
 
 void collapse_speed()
 {
-    Ball_group b(2, false);
+    Ball_group b(2, interactions::linear_vdw);
     b.attrs.r_min=b.attrs.r_max=1;
     b.attrs.h_min=1;
     b.attrs.initial_radius=2;

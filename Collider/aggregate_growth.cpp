@@ -108,9 +108,9 @@ Ball_group aggregate_growth::make_bpca_projectile(Ball_group& target)
     // Random particle to origin
     std::string location = "";
 
-    Ball_group projectile(1,target.attrs.JKR);
+    Ball_group projectile(1, target.attrs.interactions);
     projectile.parse_input_file(target.attrs.output_folder);
-    if (target.attrs.JKR)
+    if (target.attrs.interactions.uses_wada())
     {
         projectile.JKRpropertiesInit(target.attrs.material);
         projectile.setRadii();
@@ -135,8 +135,6 @@ Ball_group aggregate_growth::make_bpca_projectile(Ball_group& target)
     //Update v_custom if temp or eta are greater than zero
     target.overwrite_v_custom(projectile);
 
-    // if (target.attrs.JKR){pos_and_vel_for_collision_JKR(projectile);}
-    // else{target.pos_and_vel_for_collision(projectile);}
     target.pos_and_vel_for_collision(projectile);
 
     return projectile;
@@ -180,8 +178,6 @@ Ball_group aggregate_growth::make_bcca_projectile(Ball_group& target, const bool
     //Update v_custom if temp or eta are greater than zero
     target.overwrite_v_custom(projectile);
 
-    // if (target.attrs.JKR){pos_and_vel_for_collision_JKR(projectile);}
-    // else{target.pos_and_vel_for_collision(projectile);}
     target.pos_and_vel_for_collision(projectile);
 
     if (target.attrs.weld)
@@ -240,7 +236,7 @@ Ball_group aggregate_growth::make_bapa_projectile(Ball_group& target)
     }
     else if (projectile_size == 2)
     {
-        projectile = Ball_group(projectile_size,target.attrs.JKR);
+        projectile = Ball_group(projectile_size, target.attrs.interactions);
         projectile.parse_input_file(target.attrs.output_folder);
         projectile.generate_ball_field(projectile_size);
         projectile.placeBalls(projectile_size);
@@ -267,8 +263,6 @@ Ball_group aggregate_growth::make_bapa_projectile(Ball_group& target)
 
     target.overwrite_v_custom(projectile);
 
-    // if (target.attrs.JKR){pos_and_vel_for_collision_JKR(projectile);}
-    // else{target.pos_and_vel_for_collision(projectile);}
     target.pos_and_vel_for_collision(projectile);
 
 
@@ -297,16 +291,10 @@ Ball_group aggregate_growth::append_projectile(Ball_group& target, const simType
         projectile = target.BAPA_projectile_init();
     }
 
-    // if (target.attrs.JKR)
-    // {
-    //     projectile.JKRpropertiesInit(target.attrs.material);
-    // }
-
-
 
     // projectile.calc_momentum("Projectile");
     // calc_momentum("Target");
-    Ball_group new_group{projectile.attrs.num_particles + target.attrs.num_particles,target.attrs.JKR};
+    Ball_group new_group{projectile.attrs.num_particles + target.attrs.num_particles, target.attrs.interactions};
 
     int new_num_particles = projectile.attrs.num_particles + target.attrs.num_particles;
     int new_num_groups = projectile.attrs.num_groups + target.attrs.num_groups;
@@ -323,10 +311,9 @@ Ball_group aggregate_growth::append_projectile(Ball_group& target, const simType
     new_group.merge_ball_group(target);
     new_group.merge_ball_group(projectile);
 
-    if (target.attrs.JKR)
+    if (target.attrs.interactions.uses_wada())
     {
         // new_group.attrs.material = target.attrs.material;
-        // new_group.attrs.JKR = target.attrs.JKR;
         new_group.JKRpropertiesInit(target.attrs.material);
         new_group.JKRreducedInit();
     }
@@ -350,7 +337,7 @@ Ball_group aggregate_growth::append_projectile(Ball_group& target, const simType
         new_group.calibrate_dt(0, target.attrs.v_custom);
     }
 
-    if (new_group.attrs.JKR)
+    if (new_group.attrs.interactions.uses_wada())
     {
         new_group.init_conditions_JKR();
     }

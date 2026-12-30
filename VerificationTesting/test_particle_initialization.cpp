@@ -19,7 +19,7 @@ static void near(const vec3& a, const vec3& b)
 }
 static void configure(Ball_group& b, bool jkr)
 {
-    b.attrs.JKR=jkr; b.attrs.weld=false;
+    b.attrs.interactions = jkr ? interactions::wada : interactions::linear_vdw; b.attrs.weld=false;
     b.attrs.radiiDistribution=constant; b.attrs.scaleBalls=1e-5;
     b.attrs.density=2.25; b.attrs.material=quartz;
     b.attrs.genBalls=2; b.attrs.spaceRange=1e-2;
@@ -66,7 +66,7 @@ int main()
 {
     generation(false,1); generation(false,2); generation(true,2);
     for (bool jkr : {false,true}) {
-        Ball_group b(2,jkr);
+        Ball_group b(2, jkr ? interactions::wada : interactions::linear_vdw);
         configure(b,jkr);
         b.R[0]=1; b.R[1]=2;
         if (jkr) { b.density[0]=2; b.density[1]=5; }
@@ -79,7 +79,7 @@ int main()
         near(b.pos[1],{8,9,10}); near(b.vel[1],{11,12,13});
         b.freeMemory();
     }
-    Ball_group b(3,false);
+    Ball_group b(3, interactions::linear_vdw);
     configure(b,false);
     // Constant radii do not consume random draws.
     random_engine::seed_generators(21); const vec3 expected_next=random_sampling::rand_vec3(1);

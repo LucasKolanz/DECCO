@@ -23,7 +23,7 @@ void jkr_pair_velocity_update()
 {
     // Equal masses with opposite initial accelerations. The particles move
     // apart and remain outside contact, isolating the velocity update.
-    Ball_group b(2, true);
+    Ball_group b(2, interactions::wada);
     b.attrs.dt = 0.25;
     b.JKRpropertiesInit(quartz);
     b.JKRreducedInit();
@@ -64,7 +64,7 @@ void recording_unchanged(const Ball_group& b)
 
 void particles()
 {
-    Ball_group b(2, false);
+    Ball_group b(2, interactions::linear_vdw);
     b.attrs.weld = false;
     b.attrs.dt = 0.5;
     seed_recording(b);
@@ -109,7 +109,7 @@ void particles()
 
 void welded()
 {
-    Ball_group b(4, false);
+    Ball_group b(4, interactions::linear_vdw);
     b.attrs.weld = true;
     b.attrs.dt = 0.5;
     b.allocate_weld_group(2);
@@ -188,7 +188,7 @@ void welded()
 
 void zero_dt(bool welded)
 {
-    Ball_group b(1, false);
+    Ball_group b(1, interactions::linear_vdw);
     b.attrs.weld = welded;
     b.attrs.dt = 0;
     seed_recording(b);

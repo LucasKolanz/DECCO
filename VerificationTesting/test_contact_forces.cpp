@@ -80,7 +80,7 @@ void loading_and_unloading()
 {
     for (double old_distance : {1.6,1.4,1.5}) {
         for (bool write : {false,true}) {
-            Ball_group b(2, false);
+            Ball_group b(2, interactions::linear_vdw);
             setup(b);
             b.attrs.OMPthreads = 2; // Seeded values must survive the reductions once.
             b.m[0] = 2;
@@ -108,7 +108,7 @@ void loading_and_unloading()
 
 void friction()
 {
-    Ball_group b(2, false);
+    Ball_group b(2, interactions::linear_vdw);
     setup(b);
     b.m[0] = 2;
     b.m[1] = 3;
@@ -137,7 +137,7 @@ void friction()
 void attraction_and_contact()
 {
     for (double distance : {3.0,2.25,2.0,1.5}) {
-        Ball_group b(2, false);
+        Ball_group b(2, interactions::linear_vdw);
         setup(b);
         b.pos[1] = {distance,0,0};
         b.attrs.Ha = 6;
@@ -157,7 +157,7 @@ void attraction_and_contact()
 void welded_pair_filter()
 {
     for (bool same_group : {false,true}) {
-        Ball_group b(2, false);
+        Ball_group b(2, interactions::linear_vdw);
         setup(b);
         b.attrs.weld = true;
         b.group[1] = same_group ? 0 : 1;
@@ -172,7 +172,7 @@ void welded_pair_filter()
 
 void partition_and_thread_reduction()
 {
-    Ball_group serial(4, false);
+    Ball_group serial(4, interactions::linear_vdw);
     setup(serial);
     serial.PE = 0;
     contact_forces::accumulate(serial, true, 0, 1);
@@ -185,7 +185,7 @@ void partition_and_thread_reduction()
         std::array<vec3,4> acc{}, aacc{};
         double energy = 0;
         for (int rank = 0; rank < partitions; ++rank) {
-            Ball_group part(4, false);
+            Ball_group part(4, interactions::linear_vdw);
             setup(part);
             part.PE = 0;
             part.attrs.OMPthreads = 2;
@@ -211,7 +211,7 @@ void partition_and_thread_reduction()
 
 void wrapper_and_single_particle()
 {
-    Ball_group b(2, false);
+    Ball_group b(2, interactions::linear_vdw);
     setup(b);
     b.acc[0] = b.acc[1] = {99,99,99};
     simulation_runner::step(b, 1, false); // dt=0: checks orchestration without moving particles.
@@ -224,7 +224,7 @@ void wrapper_and_single_particle()
     recording_unchanged(b);
     b.freeMemory();
 
-    Ball_group single(1, false);
+    Ball_group single(1, interactions::linear_vdw);
     setup(single);
     single.acc[0] = {1,2,3};
     contact_forces::accumulate(single, true, 0, 1);

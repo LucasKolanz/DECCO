@@ -14,7 +14,8 @@ def prepare():
         for mode, weld in (("particles", "false"), ("welded", "true")):
             if args.particles_only and mode == "welded":
                 continue
-            cases[f"{material}_{mode}"] = dict(base, JKR="true", material=material, weld=weld)
+            cases[f"{material}_{mode}"] = dict(base, contactModel="wada", attractionModel="none",
+                                                material=material, weld=weld)
     prepare_jobs(args, "jkrCollisionVerification", cases, [
         "Check finite positions, velocities and energies and unchanged particle masses/count.",
         "Measure linear/angular momentum drift using absolute scales when initial momentum is near zero.",

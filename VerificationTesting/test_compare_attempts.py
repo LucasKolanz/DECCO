@@ -44,6 +44,18 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(diff(old, dict(new, maxConnectedFails=8)), (["maxConnectedFails"], []))
         self.assertEqual(old, {"seed": 101})
 
+    def test_historical_models(self):
+        diff = comparison.input_differences
+        linear = dict(contactModel="linearHysteretic", attractionModel="vdw")
+        wada = dict(contactModel="wada", attractionModel="none")
+        self.assertEqual(diff({"JKR": "false"}, linear), ([], []))
+        self.assertEqual(diff({"JKR": "true"}, wada), ([], []))
+        self.assertEqual(diff({"JKR": True}, dict(wada, attractionModel="vdw")),
+                         (["attractionModel"], []))
+        self.assertEqual(diff({"JKR": False}, wada), (["attractionModel", "contactModel"], []))
+        self.assertTrue(diff({"JKR": "unknown"}, linear)[0])
+        self.assertTrue(diff(linear, {"JKR": "false"})[0])
+
     def test_retired_inputs(self):
         diff = comparison.input_differences
         old = {"sigma": 0.29, "seed": 101, "u_r": 0.01}

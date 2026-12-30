@@ -89,7 +89,8 @@ if __name__ == '__main__':
 		input_json['seed'] = 101
 		# input_json['weld'] = 'false'
 		input_json['weld'] = 'true'
-		input_json['JKR'] = "false"
+		input_json["contactModel"] = "linearHysteretic"
+		input_json["attractionModel"] = "vdw"
 		input_json['output_folder'] = job
 		input_json['OMPthreads'] = threadsPerTask
 

@@ -9,9 +9,9 @@
 
 void initial_forces::init_conditions_JKR(Ball_group& state)
 {
-    if (state.attrs.JKR == true && state.attrs.weld == true)
+    if (state.attrs.interactions.uses_wada() && state.attrs.weld)
     {
-        MPIsafe_print(std::cerr,"ERROR: attrs.JKR and attrs.weld both being true has not been implimented yet. Please impliment to continue. Now exiting. . .");
+        MPIsafe_print(std::cerr,"ERROR: Wada contacts do not support welded groups.");
         MPIsafe_exit(0);
     }
     // JKRpropertiesInit(attrs.material);

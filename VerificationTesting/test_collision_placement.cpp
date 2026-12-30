@@ -55,7 +55,7 @@ void expect_overlap(Ball_group& p, Ball_group& t, bool expected)
 }
 void overlap_query()
 {
-    Ball_group p(2,false), t(2,false), empty(0,false);
+    Ball_group p(2, interactions::linear_vdw), t(2, interactions::linear_vdw), empty(0, interactions::linear_vdw);
     setup(p,1); setup(t,0.5); setup(empty,1);
     // Only the final pair can overlap; the earlier pairs are far apart.
     p.pos[0]={-20,0,0}; p.pos[1]={0,0,0};
@@ -74,7 +74,7 @@ void overlap_query()
 }
 void random_offset_intersects_target()
 {
-    Ball_group p(1,false), t(3,false);
+    Ball_group p(1, interactions::linear_vdw), t(3, interactions::linear_vdw);
     setup(p,0.5);
     setup(t,1.0);
     const vec3 start = {-10,0,0};
@@ -113,7 +113,7 @@ void random_offset_intersects_target()
 }
 void separation(bool small_projectile, double direction_scale)
 {
-    Ball_group p(2,false), t(2,false);
+    Ball_group p(2, interactions::linear_vdw), t(2, interactions::linear_vdw);
     const double pr=small_projectile ? 0.5 : 1;
     const double tr=small_projectile ? 1 : 0.5;
     setup(p,pr); setup(t,tr);
@@ -137,7 +137,7 @@ void separation(bool small_projectile, double direction_scale)
 }
 void exact_touch_and_empty()
 {
-    Ball_group p(1,false), t(1,false), empty(0,false);
+    Ball_group p(1, interactions::linear_vdw), t(1, interactions::linear_vdw), empty(0, interactions::linear_vdw);
     setup(p,1); setup(t,0.5); setup(empty,1);
     p.pos[0]={0,0,0}; t.pos[0]={1.5,0,0};
     collision_setup::moveApart({-1,0,0},p,t);

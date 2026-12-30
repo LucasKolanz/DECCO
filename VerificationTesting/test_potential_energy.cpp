@@ -15,7 +15,7 @@ void near(double actual, double expected)
 }
 void setup(Ball_group& b)
 {
-    b.attrs.JKR=false;
+    b.attrs.interactions = interactions::linear_vdw;
     b.attrs.weld=false;
     b.attrs.Ha=6;
     b.attrs.kin=8;
@@ -51,7 +51,7 @@ void untouched(const Ball_group& b)
 
 void all_pairs_and_small_groups()
 {
-    Ball_group b(3,false);
+    Ball_group b(3, interactions::linear_vdw);
     setup(b);
     b.R[1]=2;
     b.pos[2]={9,0,0};
@@ -64,7 +64,7 @@ void all_pairs_and_small_groups()
     untouched(b);
     b.freeMemory();
     for (int count : {0,1}) {
-        Ball_group single(count,false);
+        Ball_group single(count, interactions::linear_vdw);
         setup(single);
         near(single.calc_noncontact_PE(),0);
         near(single.PE,77);
@@ -74,7 +74,7 @@ void all_pairs_and_small_groups()
 }
 void effective_spheres_and_eta()
 {
-    Ball_group projectile(1,false), target(1,false);
+    Ball_group projectile(1, interactions::linear_vdw), target(1, interactions::linear_vdw);
     setup(projectile); setup(target);
     target.R[0]=2;
     target.pos[0]={100,0,0};

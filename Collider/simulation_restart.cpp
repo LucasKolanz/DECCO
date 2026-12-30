@@ -125,11 +125,13 @@ void transfer(Archive& ar, Snapshot& snap, Ball_group& s)
     auto& b = snap.boundary;
     int n = a.num_particles, groups = a.num_groups;
     int kind = a.typeSim, material = a.material;
-    bool jkr = a.JKR, weld = a.weld;
+    // V1 stores one bit. Only the two original model pairs are representable.
+    a.interactions.validate();
+    bool jkr = a.interactions.uses_wada(), weld = a.weld;
     const int format = snap.csv;
     ar.row("DECCO_RESTART_V1", snap.csv, snap.ranks, n, groups, kind, material, jkr, weld);
     require(snap.csv == format && snap.ranks == getSize() && kind == a.typeSim &&
-            material == a.material && jkr == a.JKR && weld == a.weld,
+            material == a.material && jkr == a.interactions.uses_wada() && weld == a.weld,
             "Restart configuration or MPI size mismatch");
     require(n > 0 && n <= 46341 && (!weld || (groups > 0 && groups <= n)),
             "Bad restart dimensions");
@@ -218,7 +220,7 @@ void gather_pairs(Ball_group& s)
 #ifdef MPI_ENABLE
     const int ranks = getSize(), rank = getRank();
     if (ranks == 1) return;
-    const int width = s.attrs.JKR ? 7 : 1;
+    const int width = s.attrs.interactions.uses_wada() ? 7 : 1;
     constexpr int chunk = 4096;
     std::vector<Step> send(chunk*width), received(chunk*width);
     for (int start=0; start<s.attrs.num_pairs; start+=chunk) {
@@ -233,7 +235,7 @@ void gather_pairs(Ball_group& s)
                 ++k;
             };
             field(s.distances[i]);
-            if (s.attrs.JKR) for (int h=2*i; h<2*i+2; ++h) {
+            if (s.attrs.interactions.uses_wada()) for (int h=2*i; h<2*i+2; ++h) {
                 auto& v = s.n_hats[h];
                 field(v.x); field(v.y); field(v.z);
             }
@@ -263,7 +265,7 @@ void commit(Ball_group& s, Step step, Writer* writer, std::optional<Energy> ener
     Snapshot snap;
     require(s.attrs.allocated && s.attrs.num_particles > 0 &&
             s.attrs.num_pairs == 1LL*s.attrs.num_particles*(s.attrs.num_particles-1)/2 &&
-            (!s.attrs.JKR || (s.q && (!s.attrs.num_pairs || s.n_hats))),
+            (!s.attrs.interactions.uses_wada() || (s.q && (!s.attrs.num_pairs || s.n_hats))),
             "Uninitialized restart storage");
     snap.rng = random_engine::shared_rng_state();
     gather_pairs(s);

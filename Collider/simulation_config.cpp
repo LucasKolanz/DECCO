@@ -54,6 +54,29 @@ bool flag(const json& inputs, const char* key)
     if (value == "false" || value == "False" || value == "0") return false;
     throw std::invalid_argument(std::string("Expected true or false for ") + key);
 }
+
+InteractionModels parse_models(const json& input)
+{
+    // Old linear aggregate files can still carry an inert false flag.
+    // Never silently run a retired JKR job with the default spring law.
+    if (input.contains("JKR") && flag(input, "JKR"))
+        throw std::invalid_argument("Remove JKR and specify contactModel and attractionModel explicitly");
+
+    InteractionModels models;
+    const auto& contact = input.at("contactModel");
+    if (contact == "linearHysteretic") models.contact_model = ContactModel::LinearHysteretic;
+    else if (contact == "wada") models.contact_model = ContactModel::Wada;
+    else throw std::invalid_argument("Expected contactModel linearHysteretic or wada");
+
+    const auto& attraction = input.at("attractionModel");
+    if (attraction == "vdw") models.attraction_model = AttractionModel::VanDerWaals;
+    else if (attraction == "none") models.attraction_model = AttractionModel::None;
+    else throw std::invalid_argument("Expected attractionModel vdw or none");
+
+    models.validate();
+    return models;
+}
+
 } // namespace
 
 nlohmann::json simulation_config::resolved_input(const std::string& directory, bool job)
@@ -97,12 +120,12 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
     attrs.symmetric = flag(inputs, "symmetric");
     attrs.weld = flag(inputs, "weld");
     if (attrs.typeSim == relax) inputs.at("relaxIndex").get_to(attrs.relax_index);
-    attrs.JKR = flag(inputs, "JKR");
-    if (attrs.JKR) {
+    attrs.interactions = parse_models(inputs);
+    if (attrs.interactions.uses_wada()) {
         const auto material = inputs.value("material", std::string{});
         if (material == "amorphousCarbon") attrs.material = amorphousCarbon;
         else if (material == "quartz") attrs.material = quartz;
-        else throw std::invalid_argument("JKR requires material amorphousCarbon or quartz");
+        else throw std::invalid_argument("wada requires material amorphousCarbon or quartz");
     }
 
     const auto& schema = inputs.at("dataSchema");
@@ -229,9 +252,9 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
     inputs.at("targetName").get_to(attrs.targetName);
 }
 
-bool simulation_config::get_JKR(const std::string folder)
+InteractionModels simulation_config::get_interaction_models(const std::string folder)
 {
-    return flag(resolved_input(folder), "JKR");
+    return parse_models(resolved_input(folder));
 }
 
 void simulation_config::validate_state(Ball_group& O)
@@ -282,12 +305,12 @@ void simulation_config::validate_state(Ball_group& O)
         MPIsafe_exit(EXIT_FAILURE);
     }
 
-    if (!O.attrs.JKR && O.attrs.kin < 0) {
+    if (!O.attrs.interactions.uses_wada() && O.attrs.kin < 0) {
         fprintf(stderr, "\nSPRING CONSTANT IN NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }
 
-    if (!O.attrs.JKR && O.attrs.kout < 0) {
+    if (!O.attrs.interactions.uses_wada() && O.attrs.kout < 0) {
         fprintf(stderr, "\nSPRING CONSTANT OUT NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }

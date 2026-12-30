@@ -19,13 +19,13 @@ void near(const vec3& actual, const vec3& expected)
 void run_case(const std::string& folder, bool welded, bool contact,
               bool record, bool direct)
 {
-    Ball_group b(2,false);
+    Ball_group b(2, interactions::linear_vdw);
     fs::create_directories(folder);
     b.attrs.output_folder=folder+"/";
     b.attrs.data_type=1;
     b.attrs.typeSim=collider;
     b.attrs.steps=3; b.attrs.skip=1;
-    b.attrs.JKR=false; b.attrs.weld=welded;
+    b.attrs.interactions = interactions::linear_vdw; b.attrs.weld=welded;
     b.attrs.dt=0.5; b.attrs.OMPthreads=1;
     b.attrs.Ha=b.attrs.G=b.attrs.u_s=b.attrs.u_r=0;
     b.attrs.h_min=1;

@@ -203,7 +203,7 @@ void simulation_initialization::customInit(Ball_group& state)
     state.attrs.num_particles = nBalls;
     state.attrs.num_groups = 2;
     state.allocate_group(nBalls);
-    if (state.attrs.JKR)
+    if (state.attrs.interactions.uses_wada())
     {
         state.allocate_group_JKR(nBalls);
         state.JKRpropertiesInit(state.attrs.material);
@@ -294,7 +294,7 @@ void simulation_initialization::customInit(Ball_group& state)
     // vel[2] = {0,0,0};
     // vel[3] = {0,0,0};
 
-    if (state.attrs.JKR)
+    if (state.attrs.interactions.uses_wada())
     {
         // allocate_group_JKR(nBalls);
         // JKRpropertiesInit(attrs.material);
@@ -340,7 +340,7 @@ void simulation_initialization::simInit_cond_and_center(Ball_group& state)
 
 
     // Compute physics between all balls. Distances, collision forces, energy totals, total mass:
-    if (state.attrs.JKR)
+    if (state.attrs.interactions.uses_wada())
     {
         // JKRpropertiesInit(); //initalize elastic properties for all balls
         // JKRreducedInit(); //this is called in init_conditions which is called in all the Init functions below
@@ -378,7 +378,7 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
     projectile.parse_input_file(projectilePath);
     if (state.attrs.v2) {
         projectile.attrs.v2 = true;
-        projectile.attrs.JKR = state.attrs.JKR;
+        projectile.attrs.interactions = state.attrs.interactions;
         projectile.attrs.material = state.attrs.material;
     }
     projectile.loadSim(projectilePath, pName);
@@ -389,7 +389,7 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
     target.parse_input_file(targetPath);
     if (state.attrs.v2) {
         target.attrs.v2 = true;
-        target.attrs.JKR = state.attrs.JKR;
+        target.attrs.interactions = state.attrs.interactions;
         target.attrs.material = state.attrs.material;
     }
     target.loadSim(targetPath, tName);
@@ -430,14 +430,12 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
 
 
     state.pos_and_vel_for_collision(projectile,target);
-    // if (attrs.JKR){pos_and_vel_for_collision_JKR(projectile,target);}
-    // else{pos_and_vel_for_collision(projectile,target);}
 
     // projectile.calc_momentum("Projectile");
     // target.calc_momentum("Target");
 
     state.allocate_group(projectile.attrs.num_particles + target.attrs.num_particles);
-    if (state.attrs.v2 ? state.attrs.JKR : get_JKR(path))
+    if (state.attrs.interactions.uses_wada())
     {
         state.allocate_group_JKR(projectile.attrs.num_particles + target.attrs.num_particles);
     }
@@ -456,7 +454,7 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
         state.set_num_groups();
     }
 
-    if (state.attrs.v2 && state.attrs.JKR) {
+    if (state.attrs.v2 && state.attrs.interactions.uses_wada()) {
         state.JKRpropertiesInit(state.attrs.material);
         state.JKRreducedInit();
     }

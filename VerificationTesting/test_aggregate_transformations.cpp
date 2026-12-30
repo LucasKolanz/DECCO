@@ -75,7 +75,7 @@ void auxiliary_state_unchanged(const Ball_group& b)
 
 void translation_and_velocity()
 {
-    Ball_group b(3, false);
+    Ball_group b(3, interactions::linear_vdw);
     setup(b);
     const Ball_group& view = b; // Preserve the existing const-callable interface.
     view.move({3,-2,1});
@@ -119,7 +119,7 @@ void translation_and_velocity()
 
 void spins()
 {
-    Ball_group b(3, false);
+    Ball_group b(3, interactions::linear_vdw);
     setup(b);
     b.spin({0,0,2});
     const vec3 spun[] = {{3,-2,0}, {2,3,0}, {-6,-2,1}};
@@ -157,7 +157,7 @@ vec3 quarter_turn(const vec3& v, char axis)
 void rotations()
 {
     for (char axis : {'x','y','z'}) {
-        Ball_group b(3, false);
+        Ball_group b(3, interactions::linear_vdw);
         setup(b);
         b.rotAll(axis, pi/2);
         for (int i = 0; i < 3; ++i) {

@@ -21,7 +21,7 @@ void setup(Ball_group& b, const std::string& folder, int steps, int skip)
     b.attrs.output_folder=folder+"/";
     b.attrs.data_type=1;
     b.attrs.typeSim=collider;
-    b.attrs.JKR=false;
+    b.attrs.interactions = interactions::linear_vdw;
     b.attrs.weld=false;
     b.attrs.debug=false;
     b.attrs.steps=steps;
@@ -58,7 +58,7 @@ void cadence(const std::string& folder, unsigned long long start, int stop,
              int skip, bool debug, double elapsed, const std::vector<int>& recorded,
              const std::vector<double>& times)
 {
-    Ball_group b(1,false);
+    Ball_group b(1, interactions::linear_vdw);
     setup(b,folder,stop,skip);
     b.attrs.debug=debug;
     b.attrs.simTimeElapsed=elapsed;
@@ -90,7 +90,7 @@ void cadence(const std::string& folder, unsigned long long start, int stop,
 }
 void flush(const std::string& folder)
 {
-    Ball_group b(1,false);
+    Ball_group b(1, interactions::linear_vdw);
     setup(b,folder,11,1);
     assert(b.sim_looper(1)); // Steps 1..10; flush at the tenth recording interval.
     near(b.pos[0].x,2);
@@ -109,7 +109,7 @@ void flush(const std::string& folder)
 }
 void connectivity(const std::string& folder, bool connected)
 {
-    Ball_group b(2,false);
+    Ball_group b(2, interactions::linear_vdw);
     setup(b,folder,1,1); // No steps: isolates completion policy from contact forces.
     b.attrs.typeSim=BPCA;
     if (connected) b.pos[1]={1.5,1,0};
@@ -131,7 +131,7 @@ int main(int argc, char** argv)
     cadence(root+"/empty",1,1,1,false,0,{},{});
     // No interval reached. Legacy must not force the final v2 save.
     {
-        Ball_group b(1,false);
+        Ball_group b(1, interactions::linear_vdw);
         setup(b,root+"/short",3,5);
         assert(simulation_runner::run(b,1));
         assert(b.attrs.num_writes == 0);
@@ -139,7 +139,7 @@ int main(int argc, char** argv)
         near(b.pos[0].x,0.4);
     }
     {
-        Ball_group b(1,false);
+        Ball_group b(1, interactions::linear_vdw);
         setup(b,root+"/invalid",2,0);
         bool rejected=false;
         try { simulation_runner::run(b,1); }

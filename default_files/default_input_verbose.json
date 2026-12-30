@@ -3,9 +3,10 @@
 ////////////////////////////////////
 // Initialization (Units are CGS) //
 ////////////////////////////////////
-	//Do you want a JKR contact model type simulation?
-	//True for yes, false for no (simplistic model)
-	"JKR": "false",
+    //Select linearHysteretic with vdw, or wada with none.
+    //Wada includes JKR normal adhesion even without additional attraction.
+    "contactModel": "linearHysteretic",
+    "attractionModel": "vdw",
 	//Storage schema and v2 batch size in saved frames
     "dataSchema": "legacy",
     "outputBufferFrames": 10,
@@ -44,9 +45,7 @@
 	"density": 2.25,
 	//weld fragments together during BAPA. Treats groups as rigid bodies.
 	"weld": "false",
-	//Use JKR contact model
-	"JKR": "false",
-	//material for the balls to be (only used if JKR is true)
+    //Material for the Wada model
 	//Options: amorphousCarbon, quartz, 
 	"material": "",
 	//Coefficient of sliding friction

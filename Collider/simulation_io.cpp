@@ -387,7 +387,7 @@ void simulation_io::loadDatafromCSV(Ball_group& state, std::string path, std::st
     int num_particles = CSVHandler::get_num_particles(path,file);
     state.attrs.num_groups = CSVHandler::get_num_groups(path,file);
     state.allocate_group(num_particles);
-    if (get_JKR(path))
+    if (get_interaction_models(path).uses_wada())
     {
         state.allocate_group_JKR(num_particles);
     }
@@ -481,7 +481,7 @@ void simulation_io::loadDatafromH5(Ball_group& state, std::string path, std::str
     int num_particles = HDF5Handler::get_num_particles(path,file);
     state.attrs.num_groups = HDF5Handler::get_num_groups(path,file);
     state.allocate_group(num_particles);
-    if (get_JKR(path))
+    if (get_interaction_models(path).uses_wada())
     {
         state.allocate_group_JKR(num_particles);
     }
@@ -718,7 +718,7 @@ void load_snapshot(Ball_group& state, const std::string& path)
     state.attrs.num_groups = groups;
     state.attrs.num_particles_added = n;
     state.attrs.start_index = n;
-    if (state.attrs.JKR) {
+    if (state.attrs.interactions.uses_wada()) {
         state.allocate_group_JKR(n);
         state.JKRpropertiesInit(state.attrs.material);
         state.JKRreducedInit();

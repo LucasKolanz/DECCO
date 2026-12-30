@@ -14,7 +14,7 @@ int main()
 {
     std::cout << "==============STARTING RIGID MOPTION TESTS=============="<<std::endl;
 
-    Ball_group balls(6, false);
+    Ball_group balls(6, interactions::linear_vdw);
     balls.attrs.weld = true;
     balls.attrs.dt = 0.001;
     balls.allocate_weld_group(2);

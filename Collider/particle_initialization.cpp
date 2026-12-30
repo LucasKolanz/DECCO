@@ -13,7 +13,7 @@ void particle_initialization::generate_ball_field(Ball_group& state, const int n
 
     //Order matters in this block a lot
     state.allocate_group(nBalls);
-    if (state.attrs.JKR)
+    if (state.attrs.interactions.uses_wada())
     {
         state.allocate_group_JKR(nBalls);
         state.JKRpropertiesInit(state.attrs.material);
@@ -70,7 +70,7 @@ void particle_initialization::setMass(Ball_group& state)
 {
     for (int i = 0; i < state.attrs.num_particles; ++i)
     {
-        if (state.attrs.JKR)
+        if (state.attrs.interactions.uses_wada())
         {
             state.m[i] = state.density[i] * 4. / 3. * pi * std::pow(state.R[i], 3);
         }
@@ -93,7 +93,7 @@ void particle_initialization::placeBalls(Ball_group& state, const int nBalls)
     }
     else if (nBalls == 2)
     {
-        if (state.attrs.JKR)
+        if (state.attrs.interactions.uses_wada())
         {
             state.pos[0] = {0, state.R[0]-1.01e-8, 0};
             state.vel[0] = {0, -0.1, 0};

@@ -14,8 +14,8 @@ static void near(double actual, double expected)
 }
 int main()
 {
-    Ball_group b(3,true);
-    b.attrs.JKR=true;
+    Ball_group b(3, interactions::wada);
+    b.attrs.interactions = interactions::wada;
     for (materials material : {quartz,amorphousCarbon}) {
         b.JKRpropertiesInit(material);
         const bool silica=material==quartz;
@@ -67,8 +67,8 @@ int main()
     near(b.reducedR[0],1); near(b.reducedR[1],2.0/3); near(b.reducedR[2],2.0/3);
     b.freeMemory();
 
-    Ball_group single(1,true);
-    single.attrs.JKR=true;
+    Ball_group single(1, interactions::wada);
+    single.attrs.interactions = interactions::wada;
     single.JKRpropertiesInit(quartz);
     single.JKRreducedInit(); // Zero pairs: no pair-array access.
     near(single.density[0],2.6);

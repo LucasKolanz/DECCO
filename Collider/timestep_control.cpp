@@ -13,7 +13,7 @@ void timestep_control::calibrate_dt(Ball_group& state, int Step, const double& c
     const double dtOld = state.attrs.dt;
 
     std::string message = "";
-    if (state.attrs.JKR)
+    if (state.attrs.interactions.uses_wada())
     {
         updateDTK(state, -1.0); //JKR dt isn't set based on velocity.
     }
@@ -90,7 +90,7 @@ void timestep_control::calibrate_dt(Ball_group& state, int Step, const double& c
 void timestep_control::updateDTK(Ball_group& state, const double& velocity)
 {
     std::string initMessage;
-    if (state.attrs.JKR)
+    if (state.attrs.interactions.uses_wada())
     {
         initMessage = "Setting dt and k based on critical values for JKR sim.\n";
         double delta0 = state.a0[0]*state.a0[0]/(3.0*state.reducedR[0]);
@@ -131,7 +131,7 @@ void timestep_control::updateDTK(Ball_group& state, const double& velocity)
     std::stringstream message;
     message << "==================" << '\n';
     message << "dt set to: " << state.attrs.dt << '\n';
-    if (!state.attrs.JKR)
+    if (!state.attrs.interactions.uses_wada())
     {
         message << "kin set to: " << state.attrs.kin << '\n';
         message << "kout set to: " << state.attrs.kout << '\n';

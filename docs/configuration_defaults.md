@@ -38,7 +38,7 @@ only for a lognormal distribution. The connectivity retry limit is
 
 Provide `simType` and a real `output_folder` explicitly for a top-level job.
 Growth requires an appropriate `N`, relaxation requires a positive `relaxIndex`,
-and JKR requires a supported `material`. With the supplied defaults, the
+and Wada requires a supported `material`. With the supplied defaults, the
 following example selects an eight-particle growth job with a fixed seed.
 
 ```json
@@ -83,3 +83,23 @@ older jobs with omitted settings. The verification generators materialize
 the merged settings when preparing new jobs. The comparison tools interpret
 missing `lnSigma` and `maxConnectedFails` in historical verification inputs as
 0.2 and 10, respectively. Explicit changes to these values remain visible.
+
+## Interaction models
+
+Choose both settings together. A missing key inherits its own value from the
+defaults file. The supplied defaults select the first row.
+
+| contactModel | attractionModel | Physics |
+|---|---|---|
+| `linearHysteretic` | `vdw` | Linear hysteretic spring, rolling and sliding friction, and van der Waals attraction |
+| `wada` | `none` | JKR normal adhesion and Wada tangential forces, without additional attraction |
+
+Other combinations currently raise an input error. For Wada, also specify
+`"material": "quartz"` or `"material": "amorphousCarbon"`. Use unwelded CPU
+particles. Existing JKR verification job names and command-line options remain
+available for comparing results with previous runs.
+
+Remove the retired `JKR` key when preparing new jobs. An old false value is
+inert. An old true value raises an error to prevent accidental spring runs.
+Only the verification comparator interprets the old baseline flag when
+checking equivalent settings against new results.

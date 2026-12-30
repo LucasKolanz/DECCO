@@ -1,4 +1,5 @@
 #pragma once
+#include "interactions/interaction_models.hpp"
 #include <string>
 #include "../external/json/single_include/nlohmann/json_fwd.hpp"
 
@@ -19,5 +20,5 @@ nlohmann::json resolved_input(const std::string& directory, bool job = false);
 void parse_input_file(Ball_group_attributes& attrs, std::string location, bool job = false);
 /// Validate the initialized particle arrays and derived physics parameters.
 void validate_state(Ball_group& state);
-bool get_JKR(const std::string folder);
+InteractionModels get_interaction_models(const std::string folder);
 }

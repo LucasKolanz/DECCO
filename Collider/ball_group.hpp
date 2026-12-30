@@ -22,6 +22,7 @@
 // Authors: Job Guidos and Lucas Kolanz
 
 #pragma once
+#include "interactions/interaction_models.hpp"
 #ifndef BALL_GROUP_HPP
 #define BALL_GROUP_HPP
 
@@ -194,8 +195,7 @@ struct Ball_group_attributes
 
     bool allocated = false; ///< True once base host arrays are installed.
 
-    //JKR stuff
-    bool JKR = false; ///< Selects adhesive JKR contacts. Storage must also be allocated.
+    InteractionModels interactions = ::interactions::linear_vdw; ///< Selection for an unconfigured group.
     materials material = amorphousCarbon; ///< Material used to initialize JKR properties.
 
 
@@ -295,8 +295,7 @@ struct Ball_group_attributes
             isConnectedFails = other.isConnectedFails;
             maxConnectedFails = other.maxConnectedFails;
 
-            //JKR stuff
-            JKR = other.JKR;
+            interactions = other.interactions;
             material = other.material;
         }
         return *this;
@@ -428,12 +427,12 @@ public:
     /**
      * @brief Allocates a particle group with unit radius and mass placeholders.
      * @param[in] nBalls Nonnegative particle count.
-     * @param[in] JKR Allocate particle orientations and contact arrays when true.
+     * @param[in] models Contact and attraction laws determining storage requirements.
      * @details Sets each radius to 1 cm, mass to 1 g and inertia to 0.4 g cm². Set physical properties
      * and initialize forces before integrating.
      * @see allocate_group() and allocate_group_JKR()
      */
-    explicit Ball_group(const int nBalls,const bool JKR);
+    explicit Ball_group(const int nBalls, InteractionModels models);
     /**
      * @brief Reads job settings and dispatches the configured initialization mode.
      * @param[in] path Directory containing input.json.
@@ -953,11 +952,11 @@ private:
     
 
 /**
- * @brief Reads the JKR setting from the job configuration.
+ * @brief Reads the interaction models from the job configuration.
  * @param[in] folder Directory containing input.json.
- * @return True when the resolved JKR flag is enabled.
+ * @return Validated contact and attraction choices.
  */
-bool get_JKR(const std::string folder);
+InteractionModels get_interaction_models(const std::string folder);
 
 
 #endif

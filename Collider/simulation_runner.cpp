@@ -96,7 +96,7 @@ Counter integrate(Ball_group& s, Counter first, Output output, decco::io::Writer
 
         const int diagnostic = static_cast<int>(
             std::min<Counter>(current, std::numeric_limits<int>::max()));
-        if (a.JKR) s.sim_one_step_JKR(diagnostic, save);
+        if (a.interactions.uses_wada()) s.sim_one_step_JKR(diagnostic, save);
         else simulation_runner::step(s, diagnostic, save);
 
         if (v2) a.simTimeElapsed += dt;

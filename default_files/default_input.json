@@ -4,7 +4,8 @@
         "Changing defaults can affect backward compatibility and reproducibility.",
         "Save explicit values in each job before changing defaults."
     ],
-    "JKR": "false",
+    "contactModel": "linearHysteretic",
+    "attractionModel": "vdw",
     "relaxIndex": -1,
     "dataSchema": "legacy",
     "outputBufferFrames": 10,

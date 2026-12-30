@@ -24,7 +24,7 @@ int main()
 {
     std::cout << "==============STARTING AGGREGATE PROPERTY TESTS=============="<<std::endl;
 
-    Ball_group b(3,false);
+    Ball_group b(3, interactions::linear_vdw);
     b.allocate_weld_group(2);
     b.group[0]=b.group[1]=0; b.group[2]=1;
     b.m[0]=1; b.m[1]=3; b.m[2]=2;
@@ -73,7 +73,7 @@ int main()
     near(aggregate_properties::calc_group_moi_world(view,0,shift),world);
     b.freeMemory();
 
-    Ball_group one(1,false);
+    Ball_group one(1, interactions::linear_vdw);
     one.R[0]=2; one.m[0]=5; one.pos[0]={9,8,7}; one.vel[0]={1,2,3};
     one.getMass();
     near(one.getCOM(),one.pos[0]); near(one.getVCOM(),one.vel[0]);

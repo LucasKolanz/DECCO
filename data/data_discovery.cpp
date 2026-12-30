@@ -197,7 +197,7 @@ std::string find_restart_point(std::string path, const int index,bool relax/*=fa
 		    }
 			else if (csv == 0 && index < 0 && !checkpoint_exists)
 			{
-		    	Ball_group temp(idx,/*JKR=*/false);
+                Ball_group temp(idx, interactions::linear_vdw);
 		    	temp.parse_input_file(path);
 		    	temp.loadSim(path,name,/*verbose=*/false);
 		        if (!connectivity::is_connected(temp.pos,temp.R,temp.attrs.num_particles))

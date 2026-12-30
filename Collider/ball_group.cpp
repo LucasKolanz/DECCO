@@ -46,10 +46,12 @@
 
 
 
-Ball_group::Ball_group(const int nBalls, const bool JKR) : Ball_group()
+Ball_group::Ball_group(const int nBalls, InteractionModels models) : Ball_group()
 {
+    models.validate();
+    attrs.interactions = models;
     allocate_group(nBalls);
-    if (JKR)
+    if (models.uses_wada())
     {
         allocate_group_JKR(nBalls);
     }
@@ -996,9 +998,9 @@ void Ball_group::sim_one_step(int step,bool write_step)
         MPIsafe_print(std::cerr,"ERROR: weld not implimented for GPU version yet.\n");
         MPIsafe_exit(-1);
     }
-    if (attrs.JKR)
+    if (attrs.interactions.uses_wada())
     {
-        MPIsafe_print(std::cerr,"ERROR: JKR contact model not implimented for GPU version yet.\n");
+        MPIsafe_print(std::cerr,"ERROR: Wada contact model is unavailable on GPU.\n");
         MPIsafe_exit(-1);
     }
     
@@ -1623,7 +1625,7 @@ bool Ball_group::isAggregation()
     return false;
 }
 
-bool get_JKR(const std::string folder)
+InteractionModels get_interaction_models(const std::string folder)
 {
-    return simulation_config::get_JKR(folder);
+    return simulation_config::get_interaction_models(folder);
 }
