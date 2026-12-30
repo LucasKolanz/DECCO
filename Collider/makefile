@@ -88,6 +88,7 @@ COMMON_SOURCES = ball_group.cpp ball_group_storage.cpp interactions/interaction_
 SOURCES = Collider.cpp $(COMMON_SOURCES)
 TEST_SOURCES = testing.cpp $(COMMON_SOURCES)
 HPP += interactions/interaction_restart.hpp
+HPP += interactions/pair_interactions.hpp
 HPP += interactions/jkr_normal.hpp interactions/wada_tangential.hpp interactions/wada_contact.hpp
 HPP += interactions/van_der_waals.hpp interactions/linear_hysteretic.hpp
 HPP += interactions/interaction_initialization.hpp interactions/interaction_validation.hpp

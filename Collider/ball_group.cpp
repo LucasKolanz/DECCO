@@ -12,7 +12,7 @@
 //      wrong type is passed.
 
 
-#include "interactions/wada_contact.hpp"
+#include "interactions/pair_interactions.hpp"
 #include "interactions/van_der_waals.hpp"
 #include "interactions/interaction_initialization.hpp"
 #include "interactions/interaction_validation.hpp"
@@ -625,35 +625,8 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
     }
     // t.end_event("UpdateKinPar");
 
-    long long A;
-    long long B;
-    long long pc;
-    long long lllen = attrs.num_particles;
-
-    for (pc = world_rank + 1; pc <= (((lllen*lllen)-lllen)/2); pc += world_size)
-    {
-        long double pd = (long double)pc;
-        pd = (sqrt(pd*8.0L+1.0L)+1.0L)*0.5L;
-        pd -= 0.00001L;
-        A = (long long)pd;
-        B = (long long)((long double)pc-(long double)A*((long double)A-1.0L)*.5L-1.0L);
-
-        // Distance array element: 1,0    2,0    2,1    3,0    3,1    3,2 ...
-        int e = static_cast<unsigned>(A * (A - 1) * .5) + B;  // a^2-a is always even, so this works.
-        const vec3 ab = pos[B] - pos[A];
-        const double dist = ab.norm();
-        const double overlap = R[A] + R[B] - dist;
-        const auto contact = interactions::wada_contact::evaluate<false>(
-            wada, A, B, e, ab, dist, overlap, R, m, vel, w, attrs.dt, step, write_step, PE);
-        if (contact.active) {
-            aacc[A] += contact.torque_a / moi[A];
-            aacc[B] += contact.torque_b / moi[B];
-        }
-        acc[A] += contact.force_a / m[A];
-        acc[B] += contact.force_b / m[B];
-        distances[e] = dist;
-
-    }
+    pair_interactions::accumulate<ContactModel::Wada, false>(
+        *this, world_rank, world_size, step, write_step);
 
     #ifdef MPI_ENABLE
         MPI_Allreduce(MPI_IN_PLACE,acc,attrs.num_particles*3,MPI_DOUBLE,MPI_SUM,MPI_COMM_WORLD);

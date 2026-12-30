@@ -274,3 +274,32 @@ body-frame slots. Twisting uses only the current integration increment.
 Recorded energy is accumulated in sliding, rolling, twisting (integration
 only), then normal order. Resume reads the saved directions directly.
 Reinitializing them on resume would discard the contact history.
+
+## Traverse CPU particle pairs
+
+`Collider/interactions/pair_interactions.hpp` supplies one packed traversal
+for the linear and Wada CPU paths. The contact model and initialization
+phase are C++17 template arguments. The visitor is a concrete callable.
+There is no runtime model lookup inside the traversal.
+
+The packed slot for particle indices `a > b` is `e = a*(a-1)/2 + b`.
+Rank `r` of `P` visits slots `r, r+P, r+2P, ...`. Each worker gets a
+contiguous block of this rank's sequence. Blocks differ by at most one pair.
+An integer binary search locates the first row of each nonempty block.
+The next row starts exactly `a` slots later. Advancing by these boundaries
+avoids solving a quadratic for each pair and requires no stored pair list.
+The total number of candidate pairs remains `N*(N-1)/2`.
+
+| CPU operation | Traversal and history |
+| --- | --- |
+| Linear initialization | All pairs on each rank, loading stiffness, initialize distances |
+| Wada initialization | All pairs on each rank, initialize directions, leave distances untouched |
+| Linear integration | Rank-strided slots split across the actual OpenMP team, update distances |
+| Wada integration | Serial within each rank, update directions and distances for owned slots |
+
+Both linear paths skip pairs in the same welded group before touching
+history. Wada receives separated pairs too, since a previous bond may
+persist or break. Keep writes to accelerations and potential energy in
+`pair_interactions::Output` so the OpenMP reduction uses private storage.
+The caller still owns MPI reductions, rigid-group reduction and integration.
+The GPU force loop is separate.

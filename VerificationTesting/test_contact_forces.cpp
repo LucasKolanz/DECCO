@@ -1,6 +1,7 @@
 // CPU force-stage fixtures; no simulation files or trajectories.
 #include "../Collider/ball_group.hpp"
 #include "../Collider/contact_forces.hpp"
+#include "../Collider/interactions/pair_interactions.hpp"
 #include "../Collider/initial_forces.hpp"
 #include "../Collider/interactions/linear_hysteretic.hpp"
 #include "../Collider/interactions/van_der_waals.hpp"
@@ -11,6 +12,8 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <utility>
+#include <vector>
 
 namespace {
 void near(double actual, double expected)
@@ -231,6 +234,72 @@ void welded_pair_filter()
     }
 }
 
+void packed_traversal()
+{
+    // Use a nested-loop reference independent of the packed row arithmetic.
+    for (int n : {0, 1, 2, 3, 5, 16, 31, 100}) {
+        std::vector<std::pair<int,int>> expected;
+        for (int a = 1; a < n; ++a)
+            for (int b = 0; b < a; ++b) expected.emplace_back(a,b);
+        for (int ranks : {1, 2, 3, 7, 32}) {
+            for (int workers : {1, 2, 5, 13}) {
+                std::size_t visited = 0;
+                for (int rank = 0; rank < ranks; ++rank) {
+                    int next = rank;
+                    for (int worker = 0; worker < workers; ++worker) {
+                        pair_interactions::for_each(n, rank, ranks, worker, workers,
+                            [&](int a, int b, int e) {
+                                assert(e == next);
+                                assert(expected.at(e) == std::make_pair(a,b));
+                                next += ranks;
+                                ++visited;
+                            });
+                    }
+                }
+                assert(visited == expected.size());
+            }
+        }
+    }
+    // Sample both sides of the last row boundary without allocating pair arrays.
+    constexpr int n = 46341;
+    constexpr int count = 1073720970;
+    for (int e : {count - n, count - n + 1, count - 1}) {
+        int hits = 0;
+        pair_interactions::for_each(n, 0, 1, e, count, [&](int a, int b, int index) {
+            assert(index == e);
+            assert(a == (e == count - n ? n - 2 : n - 1));
+            assert(b == (e == count - n ? n - 3 : e - (count - n + 1)));
+            ++hits;
+        });
+        assert(hits == 1);
+    }
+}
+
+void wada_pair_ownership()
+{
+    Ball_group b(4, interactions::wada);
+    setup(b);
+    b.attrs.interactions.models = interactions::wada;
+    b.JKRpropertiesInit(quartz);
+    b.JKRreducedInit();
+    for (int i = 0; i < 4; ++i) b.pos[i] = {3.0*i,0,0};
+    initial_forces::init_conditions_JKR(b);
+    for (int e = 0; e < 6; ++e) {
+        near(b.distances[e], 99);
+        assert(std::isnan(b.wada.n_hats[2*e].x));
+        b.wada.n_hats[2*e] = {-1,0,0};
+        b.wada.n_hats[2*e+1] = {1,0,0};
+    }
+    // Rank 1 owns slots 1 and 4. Only these separated contacts may be cleared.
+    pair_interactions::accumulate<ContactModel::Wada, false>(b, 1, 3, 1, false);
+    for (int e = 0; e < 6; ++e) {
+        const bool owned = (e == 1 || e == 4);
+        near(b.distances[e], owned ? 6 : 99);
+        assert(std::isnan(b.wada.n_hats[2*e].x) == owned);
+        assert(std::isnan(b.wada.n_hats[2*e+1].x) == owned);
+    }
+}
+
 void partition_and_thread_reduction()
 {
     Ball_group serial(4, interactions::linear_vdw);
@@ -305,6 +374,8 @@ int main()
     unequal_sphere_attraction();
     attraction_and_contact();
     welded_pair_filter();
+    packed_traversal();
+    wada_pair_ownership();
     partition_and_thread_reduction();
     wrapper_and_single_particle();
     std::cout << "CPU contact force checks passed.\n";
