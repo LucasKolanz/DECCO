@@ -195,3 +195,22 @@ On resume, simulation_restart::resume() calls interactions::allocate_storage()
 and reads the saved arrays directly. See @ref restart_interactions for the
 record order, version checks and V1 fallback. When adding interaction fields,
 update the serializer, compatibility reader and restart fixtures together.
+
+## Evaluate van der Waals attraction on the CPU
+
+For the linear contact model, use the scalar helpers in
+`Collider/interactions/van_der_waals.hpp`. Supply both radii and the effective
+surface gap in cm. The force routines return a magnitude in dyn. The caller
+applies the direction from particle A toward B and accumulates forces.
+
+- `interactions::vdw::initial_force` preserves the arithmetic used for initial
+  forces and peak force estimates during timestep calibration.
+- `interactions::vdw::step_force` uses the integration loop's reciprocal
+  ordering. Reordering these products can change the last bits of the force.
+- `interactions::vdw::potential` returns only the attractive energy in erg.
+  The force loops add elastic energy separately.
+
+The force loops enforce the minimum gap. The legacy energy estimators supply
+their own gaps. The collapse-speed estimate in `timestep_control.cpp` uses
+the minimum separation in the numerator and a varying distance in the
+denominator, so it remains separate from the single-gap force routines.

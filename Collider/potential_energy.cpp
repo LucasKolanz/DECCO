@@ -1,4 +1,5 @@
 // Extracted from ball_group.cpp/collision_setup.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "interactions/van_der_waals.hpp"
 #include "potential_energy.hpp"
 #include "ball_group.hpp"
 #include <cmath>
@@ -22,15 +23,7 @@ double potential_energy::calc_noncontact_PE(Ball_group& state)
                     h = state.attrs.interactions.vdw.min_effective_separation;
                 }
                 // Van Der Waals PE:
-                const double diffRaRb = state.R[A] - state.R[B];
-                const double z = sumRaRb + h;
-                const double two_RaRb = 2 * state.R[A] * state.R[B];
-                const double denom_sum = z * z - (sumRaRb * sumRaRb);
-                const double denom_diff = z * z - (diffRaRb * diffRaRb);
-                const double U_vdw =
-                    -state.attrs.interactions.vdw.hamaker_constant / 6 *
-                    (two_RaRb / denom_sum + two_RaRb / denom_diff +
-                    log(denom_sum / denom_diff));
+                const double U_vdw = interactions::vdw::potential(state.attrs.interactions.vdw, state.R[A], state.R[B], h);
                 PotE += U_vdw;
 
                 //Gravity PE:
@@ -51,15 +44,7 @@ double potential_energy::calc_group_noncontact_PE(const Ball_group_attributes& a
     const double overlap = sumRaRb - dist;
     const double h = projectile.getRadius(projectile.getCOM()) + projectile.getRmax()*2 + target.getRadius(target.getCOM()) + target.getRmax() * 2;
 
-    const double diffRaRb = Ra - Rb;
-    const double z = sumRaRb + h;
-    const double two_RaRb = 2 * Ra * Rb;
-    const double denom_sum = z * z - (sumRaRb * sumRaRb);
-    const double denom_diff = z * z - (diffRaRb * diffRaRb);
-    const double U_vdw =
-        -attrs.interactions.vdw.hamaker_constant / 6 *
-        (two_RaRb / denom_sum + two_RaRb / denom_diff +
-        log(denom_sum / denom_diff));
+    const double U_vdw = interactions::vdw::potential(attrs.interactions.vdw, Ra, Rb, h);
     PotE += U_vdw;
     // PotE += (-G * projectile.mTotal * target.mTotal / (projectile.getCOM() - target.getCOM()).norm());
     return PotE;

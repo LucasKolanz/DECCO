@@ -1,4 +1,5 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "interactions/van_der_waals.hpp"
 #include "timestep_control.hpp"
 #include "interactions/interaction_validation.hpp"
 #include "ball_group.hpp"
@@ -110,14 +111,8 @@ void timestep_control::updateDTK(Ball_group& state, const double& velocity)
         // peak overlap gives W_out / W_in = kout / kin = cor^2 for dry impact.
         const double restitution = linear.coefficient_of_restitution;
         linear.unloading_stiffness = restitution * restitution * linear.loading_stiffness;
-        const double h2 = vdw.min_effective_separation * vdw.min_effective_separation;
-
-        const double twoRminh = 2 * state.attrs.r_min * vdw.min_effective_separation;
-        const double twoRmaxh = 2 * state.attrs.r_max * vdw.min_effective_separation;
-        const double vdw_force_max = vdw.hamaker_constant / 6 * 64 * state.attrs.r_max * state.attrs.r_max * state.attrs.r_max * state.attrs.r_min * state.attrs.r_min * state.attrs.r_min *
-                                     ((vdw.min_effective_separation + state.attrs.r_max + state.attrs.r_min) / ((h2 + twoRmaxh + twoRminh) * (h2 + twoRmaxh + twoRminh) *
-                                                                 ((h2 + twoRmaxh + twoRminh) + 4 * state.attrs.r_max * state.attrs.r_min) *
-                                                                 ((h2 + twoRmaxh + twoRminh) + 4 * state.attrs.r_max * state.attrs.r_min)));
+        const double vdw_force_max = interactions::vdw::initial_force(
+            vdw, state.attrs.r_max, state.attrs.r_min, vdw.min_effective_separation);
 
         // // todo is it rmin*rmin or rmin*rmax
         const double elastic_force_max = linear.loading_stiffness * linear.max_overlap_fraction * state.attrs.r_min;

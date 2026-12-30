@@ -12,6 +12,7 @@
 //      wrong type is passed.
 
 
+#include "interactions/van_der_waals.hpp"
 #include "interactions/interaction_initialization.hpp"
 #include "interactions/interaction_validation.hpp"
 #include <omp.h>
@@ -141,18 +142,10 @@ double Ball_group::calc_group_mass(const int group_num)
     return aggregate_properties::calc_group_mass(*this, group_num);
 }
 
-// @brief calculates the vdw force
-// @TODO use this in the VDW force calculations in potential_energy.cpp
+/// Compatibility wrapper for the original scalar force calculation.
 inline double Ball_group::calc_VDW_force_mag(const double Ra,const double Rb,const double h)
 {
-    const double h2 = h * h;
-    const double twoRah = 2 * Ra * h;
-    const double twoRbh = 2 * Rb * h;
-    return attrs.interactions.vdw.hamaker_constant / 6 * 64 * Ra * Ra * Ra * Rb * Rb * Rb *
-             ((h + Ra + Rb) / ((h2 + twoRah + twoRbh) * (h2 + twoRah + twoRbh) *
-                               (h2 + twoRah + twoRbh + 4 * Ra * Rb) *
-                               (h2 + twoRah + twoRbh + 4 * Ra * Rb)));
-
+    return interactions::vdw::initial_force(attrs.interactions.vdw, Ra, Rb, h);
 }
 
 void Ball_group::calibrate_dt(int const Step, const double& customSpeed = -1.)

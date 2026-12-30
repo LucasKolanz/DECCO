@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -108,6 +109,31 @@ class ComparisonTests(unittest.TestCase):
             for i, name in enumerate(reader.ENERGY.split(",")[2:], 1):
                 f["energy/" + name] = [i, i]
         self.assertTrue(all(row[1] == 0 for row in self.compare()[0]))
+
+    def test_relocated_aggregates(self):
+        def inputs(root):
+            return dict(data_directory=root,
+                        projectileName=root + "/testData/lognorm_0/N_300/T_1000/15_simData.csv",
+                        targetName=root + "/testData/lognorm_1/N_300/T_1000/15_simData.csv")
+
+        laptop = inputs("/home/lucas/Desktop/DECCO_data")
+        desktop = inputs("/mnt/disk/SpaceLab_data")
+        laptop["data_directory"] += "/"
+        for folder, config in ((self.left, laptop), (self.right, desktop)):
+            self.modern(folder)
+            (folder / "input.json").write_text(json.dumps(config))
+        argv = ["compare", "1", "2", "--data-dir", str(self.root), "--no-plots"]
+        with patch("sys.argv", argv), patch.object(comparison, "SUITES", {"case": [""]}):
+            self.assertEqual(comparison.main(), 0)
+
+        diff = comparison.input_differences
+        swapped = dict(desktop, projectileName=desktop["targetName"], targetName=desktop["projectileName"])
+        self.assertEqual(diff(laptop, swapped)[0], ["projectileName", "targetName"])
+        for name in (desktop["targetName"].replace("15_", "5_"),
+                     "/external/testData/lognorm_1/N_300/T_1000/15_simData.csv", ""):
+            self.assertEqual(diff(laptop, dict(desktop, targetName=name))[0], ["targetName"])
+        self.assertEqual(diff(laptop, dict(desktop, seed=999))[0], ["seed"])
+        self.assertIn("data_directory", laptop)
 
     def test_reports(self):
         self.modern(self.left)

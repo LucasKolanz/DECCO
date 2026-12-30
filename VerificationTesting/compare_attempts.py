@@ -167,9 +167,31 @@ RETIRED_35_4 = frozenset({
 })
 
 
+def aggregate_path(root, name):
+    """Identify a verification fixture without accessing the original machine."""
+    if not isinstance(root, str) or not isinstance(name, str):
+        return None
+    directory, path = Path(root), Path(name)
+    if not directory.is_absolute() or ".." in directory.parts or ".." in path.parts:
+        return None
+    try:
+        return path.relative_to(directory / "testData")
+    except ValueError:
+        return None
+
+
 def input_differences(baseline, candidate, allow_retired=False):
     baseline = comparable_settings(baseline)
     candidate = comparable_settings(candidate)
+    roots = [config.pop("data_directory", None) for config in (baseline, candidate)]
+    for key in ("projectileName", "targetName"):
+        if baseline.get(key) == candidate.get(key):
+            continue
+        left = aggregate_path(roots[0], baseline.get(key))
+        right = aggregate_path(roots[1], candidate.get(key))
+        if left is not None and left == right:
+            # Only the machine-specific prefix changed. Keep external paths strict.
+            del baseline[key], candidate[key]
     # Historical verification reports only. Keep job generation and resume
     # checks strict, and never ignore a real difference in either model.
     keys = {"contactModel", "attractionModel"}
@@ -232,7 +254,7 @@ def main():
                             raise ValueError(f"Missing or incomplete job {folder}")
                     configs = [json.loads((folder/"input.json").read_text()) for folder in folders]
                     both_v2 = all(config.get("dataSchema") == "v2" for config in configs)
-                    for key in ("output_folder","note","dataFormat","dataSchema","outputBufferFrames","project_directory","data_directory"):
+                    for key in ("output_folder","note","dataFormat","dataSchema","outputBufferFrames","project_directory"):
                         for config in configs:
                             config.pop(key, None)
                     keys, omitted = input_differences(configs[0], configs[1], args.allow_retired_inputs)

@@ -1,6 +1,7 @@
 // CPU force-stage fixtures; no simulation files or trajectories.
 #include "../Collider/ball_group.hpp"
 #include "../Collider/contact_forces.hpp"
+#include "../Collider/interactions/van_der_waals.hpp"
 #include "../Collider/simulation_runner.hpp"
 
 #include <algorithm>
@@ -141,6 +142,23 @@ void friction()
     b.freeMemory();
 }
 
+void unequal_sphere_attraction()
+{
+    // For radii 1 and 2 at center distance 4 the denominators are 7 and 15.
+    // The caller owns the gap policy, even if h is smaller than h_min.
+    for (double ha : {0.0, 6.0}) {
+        const VanDerWaalsParameters p{ha, 2.0};
+        const double force = (ha / 6) * 2048.0 / 11025.0;
+        const double energy = -(ha / 6) * (4.0/7 + 4.0/15 + std::log(7.0/15));
+        for (double a : {1.0, 2.0}) {
+            const double b = 3.0 - a;
+            near(interactions::vdw::initial_force(p, a, b, 1.0), force);
+            near(interactions::vdw::step_force(p, a, b, 1.0), force);
+            near(interactions::vdw::potential(p, a, b, 1.0), energy);
+        }
+    }
+}
+
 void attraction_and_contact()
 {
     for (double distance : {3.0,2.25,2.0,1.5}) {
@@ -246,6 +264,7 @@ int main()
     device_parameters();
     loading_and_unloading();
     friction();
+    unequal_sphere_attraction();
     attraction_and_contact();
     welded_pair_filter();
     partition_and_thread_reduction();

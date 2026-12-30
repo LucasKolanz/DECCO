@@ -88,6 +88,7 @@ COMMON_SOURCES = ball_group.cpp ball_group_storage.cpp interactions/interaction_
 SOURCES = Collider.cpp $(COMMON_SOURCES)
 TEST_SOURCES = testing.cpp $(COMMON_SOURCES)
 HPP += interactions/interaction_restart.hpp
+HPP += interactions/van_der_waals.hpp
 HPP += interactions/interaction_initialization.hpp interactions/interaction_validation.hpp
 HPP += interactions/interaction_state.hpp interactions/interaction_parameters.hpp interactions/interaction_models.hpp ../data/legacy_particle.hpp ../data/DECCOData.hpp ../data/data_io.hpp ../data/legacy_io.hpp ../data/v2_csv.hpp ../data/v2_hdf5.hpp ball_group.hpp aggregate_growth.hpp particle_initialization.hpp initial_forces.hpp contact_forces.hpp motion_integration.hpp jkr_initialization.hpp aggregate_properties.hpp potential_energy.hpp aggregate_transformations.hpp timestep_control.hpp collision_setup.hpp rigid_body_dynamics.hpp rigid_body_state.hpp simulation_config.hpp simulation_initialization.hpp simulation_runner.hpp simulation_io.hpp simulation_restart.hpp simulation_workflow.hpp ../data/resume.hpp $(wildcard ../utilities/*.hpp)
 

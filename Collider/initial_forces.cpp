@@ -1,4 +1,5 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "interactions/van_der_waals.hpp"
 #include "interactions/interaction_validation.hpp"
 #include "initial_forces.hpp"
 #include "ball_group.hpp"
@@ -253,16 +254,7 @@ void initial_forces::init_conditions(Ball_group& state)
                 const double h = vdw.min_effective_separation;
                 const double Ra = state.R[A];
                 const double Rb = state.R[B];
-                const double h2 = h * h;
-                // constexpr double h2 = h * h;
-                const double twoRah = 2 * Ra * h;
-                const double twoRbh = 2 * Rb * h;
-                const vec3 vdwForceOnA =
-                    vdw.hamaker_constant / 6 * 64 * Ra * Ra * Ra * Rb * Rb * Rb *
-                    ((h + Ra + Rb) /
-                     ((h2 + twoRah + twoRbh) * (h2 + twoRah + twoRbh) *
-                      (h2 + twoRah + twoRbh + 4 * Ra * Rb) * (h2 + twoRah + twoRbh + 4 * Ra * Rb))) *
-                    rVecab.normalized();
+                const vec3 vdwForceOnA = interactions::vdw::initial_force(vdw, Ra, Rb, h) * rVecab.normalized();
 
                 // Elastic force:
                 const vec3 elasticForceOnA = -k * overlap * .5 * (rVecab / dist);
@@ -322,14 +314,7 @@ void initial_forces::init_conditions(Ball_group& state)
                 // PE += -G * m[A] * m[B] / dist + 0.5 * k * overlap * overlap;
 
                 // Van Der Waals + elastic:
-                const double diffRaRb = state.R[A] - state.R[B];
-                const double z = sumRaRb + h;
-                const double two_RaRb = 2 * state.R[A] * state.R[B];
-                const double denom_sum = z * z - (sumRaRb * sumRaRb);
-                const double denom_diff = z * z - (diffRaRb * diffRaRb);
-                const double U_vdw =
-                    -vdw.hamaker_constant / 6 *
-                    (two_RaRb / denom_sum + two_RaRb / denom_diff + log(denom_sum / denom_diff));
+                const double U_vdw = interactions::vdw::potential(vdw, Ra, Rb, h);
                 state.PE += U_vdw + 0.5 * k * overlap * overlap;
 
             } else  // Non-contact forces:
@@ -345,28 +330,13 @@ void initial_forces::init_conditions(Ball_group& state)
                 }
                 const double Ra = state.R[A];
                 const double Rb = state.R[B];
-                const double h2 = h * h;
-                const double twoRah = 2 * Ra * h;
-                const double twoRbh = 2 * Rb * h;
-                const vec3 vdwForceOnA =
-                    vdw.hamaker_constant / 6 * 64 * Ra * Ra * Ra * Rb * Rb * Rb *
-                    ((h + Ra + Rb) /
-                     ((h2 + twoRah + twoRbh) * (h2 + twoRah + twoRbh) *
-                      (h2 + twoRah + twoRbh + 4 * Ra * Rb) * (h2 + twoRah + twoRbh + 4 * Ra * Rb))) *
-                    rVecab.normalized();
+                const vec3 vdwForceOnA = interactions::vdw::initial_force(vdw, Ra, Rb, h) * rVecab.normalized();
 
                 totalForceOnA = vdwForceOnA;
 
                 // PE += -G * m[A] * m[B] / dist; // Gravitational
 
-                const double diffRaRb = state.R[A] - state.R[B];
-                const double z = sumRaRb + h;
-                const double two_RaRb = 2 * state.R[A] * state.R[B];
-                const double denom_sum = z * z - (sumRaRb * sumRaRb);
-                const double denom_diff = z * z - (diffRaRb * diffRaRb);
-                const double U_vdw =
-                    -vdw.hamaker_constant / 6 *
-                    (two_RaRb / denom_sum + two_RaRb / denom_diff + log(denom_sum / denom_diff));
+                const double U_vdw = interactions::vdw::potential(vdw, Ra, Rb, h);
                 state.PE += U_vdw;  // Van Der Waals
 
 

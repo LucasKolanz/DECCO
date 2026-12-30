@@ -1,4 +1,5 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "interactions/van_der_waals.hpp"
 #include "contact_forces.hpp"
 #ifndef GPU_ENABLE
 #include "ball_group.hpp"
@@ -97,17 +98,7 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
             const double h = vdw.min_effective_separation;
             const double Ra = R[A];
             const double Rb = R[B];
-            const double h2 = h * h;
-            // constexpr double h2 = h * h;
-            const double twoRah = 2 * Ra * h;
-            const double twoRbh = 2 * Rb * h;
-
-            // Test new vdw force equation with less division
-            const double d1 = h2 + twoRah + twoRbh;
-            const double d2 = d1 + 4 * Ra * Rb;
-            const double numer = 64*vdw.hamaker_constant*Ra*Ra*Ra*Rb*Rb*Rb*(h+Ra+Rb);
-            const double denomrecip = 1/(6*d1*d1*d2*d2);
-            const vec3 vdwForceOnA = (numer*denomrecip)*rVecab.normalized();
+            const vec3 vdwForceOnA = interactions::vdw::step_force(vdw, Ra, Rb, h) * rVecab.normalized();
 
             // Elastic force:
             // vec3 elasticForceOnA{0, 0, 0};
@@ -202,15 +193,7 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
                 // PE += -G * m[A] * m[B] / dist + 0.5 * k * overlap * overlap;
 
                 // Van Der Waals + elastic:
-                const double diffRaRb = R[A] - R[B];
-                const double z = sumRaRb + h;
-                const double two_RaRb = 2 * R[A] * R[B];
-                const double denom_sum = z * z - (sumRaRb * sumRaRb);
-                const double denom_diff = z * z - (diffRaRb * diffRaRb);
-                const double U_vdw =
-                    -vdw.hamaker_constant / 6 *
-                    (two_RaRb / denom_sum + two_RaRb / denom_diff +
-                    log(denom_sum / denom_diff));
+                const double U_vdw = interactions::vdw::potential(vdw, Ra, Rb, h);
                 PE += U_vdw + 0.5 * k * overlap * overlap; ///TURN ON FOR REAL SIM
             }
         } else  // Non-contact forces:
@@ -227,23 +210,7 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
             }
             const double Ra = R[A];
             const double Rb = R[B];
-            const double h2 = h * h;
-            const double twoRah = 2 * Ra * h;
-            const double twoRbh = 2 * Rb * h;
-
-            // const vec3 vdwForceOnA = vdw.hamaker_constant / 6 * 64 * Ra * Ra * Ra * Rb * Rb * Rb *
-            //                              ((h + Ra + Rb) / ((h2 + twoRah + twoRbh) * (h2 + twoRah + twoRbh) *
-            //                                                (h2 + twoRah + twoRbh + 4 * Ra * Rb) *
-            //                                                (h2 + twoRah + twoRbh + 4 * Ra * Rb))) *
-            //                              rVecab.normalized();
-            // ==========================================
-            // Test new vdw force equation with less division
-            const double d1 = h2 + twoRah + twoRbh;
-            const double d2 = d1 + 4 * Ra * Rb;
-            const double numer = 64*vdw.hamaker_constant*Ra*Ra*Ra*Rb*Rb*Rb*(h+Ra+Rb);
-            const double denomrecip = 1/(6*d1*d1*d2*d2);
-            const vec3 vdwForceOnA = (numer*denomrecip)*rVecab.normalized();
-            // ==========================================
+            const vec3 vdwForceOnA = interactions::vdw::step_force(vdw, Ra, Rb, h) * rVecab.normalized();
 
             /////////////////////////////
             // totalForceOnA = {0.0,0.0,0.0};//vdwForceOnA + gravForceOnA;
@@ -254,14 +221,7 @@ void contact_forces::accumulate(Ball_group& state, bool write_step,
             if (write_step) {
                 // PE += -G * m[A] * m[B] * grav_scale / dist; // Gravitational
 
-                const double diffRaRb = R[A] - R[B];
-                const double z = sumRaRb + h;
-                const double two_RaRb = 2 * R[A] * R[B];
-                const double denom_sum = z * z - (sumRaRb * sumRaRb);
-                const double denom_diff = z * z - (diffRaRb * diffRaRb);
-                const double U_vdw =
-                    -vdw.hamaker_constant / 6 *
-                    (two_RaRb / denom_sum + two_RaRb / denom_diff + log(denom_sum / denom_diff));
+                const double U_vdw = interactions::vdw::potential(vdw, Ra, Rb, h);
                 PE += U_vdw;  // Van Der Waals TURN ON FOR REAL SIM
             }
 
