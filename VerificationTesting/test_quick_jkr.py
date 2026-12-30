@@ -113,7 +113,14 @@ class QuickJKRTests(unittest.TestCase):
                  patch.object(runner.shutil, "which", return_value="taskset"), \
                  patch.object(runner.subprocess, "run") as launch:
                 runner.main()
-            return [call.args[0][1:call.args[0].index("--job-list")] for call in launch.call_args_list]
+            # Only the temporary queue path changes between runs. Keep the
+            # suite-specific options that follow it in the command.
+            result = []
+            for call in launch.call_args_list:
+                args = call.args[0][1:]
+                args[args.index("--job-list") + 1] = "<queue>"
+                result.append(args)
+            return result
 
         quick, full = commands("--quick-jkr"), commands("--include-jkr")
         self.assertEqual(quick[:-1], commands("--skip-jkr"))
