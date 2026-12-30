@@ -92,10 +92,20 @@ def run_jobs(folders, cpus):
             stop_process(process)
 
 
+def job_limit(value):
+    if value == 'all':
+        return value
+    try:
+        return int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected a positive integer or 'all'")
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('n', nargs='?', type=int, help='Number of simultaneous simulations (default: 1)')
-    cli.add_argument('-j', '--jobs', type=int, help='Number of simultaneous simulations')
+    cli.add_argument('-j', '--jobs', type=job_limit, metavar='N|all',
+                     help='Maximum simultaneous simulations or all available physical cores')
     cli.add_argument('--attempt-id', type=int, default=1)
     cli.add_argument('--data-dir', type=Path)
     cli.add_argument('--executable', type=Path, help='Use an already-built Collider.x')
@@ -117,11 +127,13 @@ def main():
     if args.n is not None and args.jobs is not None:
         cli.error('Use either positional n or --jobs, not both')
     count = args.jobs if args.jobs is not None else (args.n if args.n is not None else 1)
-    if count < 1:
+    if count != 'all' and count < 1:
         cli.error('Job count must be positive')
     if not hasattr(os, 'sched_getaffinity') or not shutil.which('taskset'):
         cli.error('This local runner requires Linux CPU affinity and taskset')
     cpus = physical_cpus(os.sched_getaffinity(0))
+    if count == 'all':
+        count = len(cpus)
     if count > len(cpus):
         cli.error(f'Requested {count} jobs, but only {len(cpus)} physical cores are available')
     cpus = cpus[:count]
