@@ -22,6 +22,7 @@
 // Authors: Job Guidos and Lucas Kolanz
 
 #pragma once
+#include "../utilities/math_constants.hpp"
 #include "interactions/interaction_parameters.hpp"
 #include "interactions/interaction_state.hpp"
 #ifndef BALL_GROUP_HPP
@@ -62,7 +63,6 @@ enum simType {BPCA, BCCA, BAPA, collider, relax, custom};
 
 
 constexpr double Kb = 1.380649e-16; ///< Boltzmann constant [erg/K].
-constexpr double pi = 3.14159265358979311599796346854; ///< Ratio of circumference to diameter.
 
 
 /**

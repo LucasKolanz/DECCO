@@ -238,3 +238,39 @@ The elastic force magnitude uses half the overlap times the selected stiffness.
 The reported pair potential retains the existing convention of half the
 stiffness times the squared overlap. The integration loop evaluates this
 quantity only on write steps. The model owns no particle or pair storage.
+
+## Evaluate an adhesive contact on the CPU
+
+`initial_forces::init_conditions_JKR` and `Ball_group::sim_one_step_JKR`
+call `interactions::wada_contact::evaluate` for each pair. The template argument
+`Initial` selects initialization (`true`) or integration (`false`) at compile time.
+The caller supplies the packed index, particle data and geometry. The kernel
+has no model selector, owns no arrays and performs no pair traversal.
+
+| Header under `Collider/interactions/` | Responsibility |
+| --- | --- |
+| `jkr_normal.hpp` | Signed separation limit, contact radius, normal force, damping and normal energy |
+| `wada_tangential.hpp` | Local directions, sliding and rolling history corrections, incremental twist, torques and tangential energies |
+| `wada_contact.hpp` | Decide whether the pair interacts and combine normal and tangential contributions |
+
+Pass the displacement from A to B. The normal points from B to A, so a
+positive scalar normal force pushes A away from B. Use CGS units. The caller
+applies the returned forces and torques to the two particles, updates distance
+history during integration and performs any rank reductions.
+
+### Contact history and phase differences
+
+Initialization creates fresh directions only for positive overlap and clears
+the other pairs. During integration, a pair with two stored directions can
+remain active across a gap smaller than the JKR separation limit. A larger
+gap clears both directions to NaNs. The existing strict comparisons leave
+history intact but apply no force at exactly zero overlap or exactly the
+separation limit. A previously detached pair must overlap to make contact.
+
+The two phases retain different damping ratios and arithmetic order. Sliding
+is evaluated before rolling because the sliding correction can change the
+directions used for rolling. Both corrections write back to the existing
+body-frame slots. Twisting uses only the current integration increment.
+Recorded energy is accumulated in sliding, rolling, twisting (integration
+only), then normal order. Resume reads the saved directions directly.
+Reinitializing them on resume would discard the contact history.

@@ -1,6 +1,7 @@
 // Initial-force fixtures only: no time integration or simulation files.
 #include "../Collider/ball_group.hpp"
 #include "../Collider/initial_forces.hpp"
+#include "../Collider/interactions/wada_contact.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -164,6 +165,98 @@ void welded_groups()
     }
 }
 
+void adhesive_history()
+{
+    using namespace interactions;
+    Ball_group b(2, wada);
+    b.R[0] = b.R[1] = 1e-5;
+    b.JKRpropertiesInit(quartz);
+    b.JKRreducedInit();
+    const auto& w = b.wada;
+    const jkr::Pair p{w.reducedR[0], w.reducedE[0], w.reducedGamma[0]};
+    const double alpha = jkr::coefficient<false>(p);
+    const double limit = jkr::break_overlap(alpha, p.radius);
+    assert(limit < 0);
+    const tangential::Directions pair{b.wada, 1, 0, 0};
+    auto active = [&](double overlap) {
+        return wada_contact::engaged<false>(pair, overlap, alpha, p.radius);
+    };
+    pair.clear();
+    assert(!active(limit / 2)); // Adhesion alone cannot start a new contact.
+    assert(active(1e-9));
+    pair.store({-1,0,0}, {1,0,0});
+    assert(active(limit / 2));
+    assert(!active(0) && pair.active());
+    assert(!active(limit) && pair.active());
+    assert(!active(2 * limit) && !pair.active());
+    for (const auto& direction : w.n_hats)
+        for (int i = 0; i < 3; ++i) assert(std::isnan(direction[i]));
+
+    const double a = jkr::contact_radius<false>(p.radius, alpha, limit / 2);
+    const double rest = jkr::force<false>(p, a, 1.0, 0.0);
+    assert(std::isfinite(rest) && rest < 0);
+    assert(jkr::force<false>(p, a, 1.0, 1.0) < rest);
+    assert(jkr::force<true>(p, a, 1.0, 1.0) == jkr::force<true>(p, a, 1.0, 0.0));
+}
+
+void tangential_modes()
+{
+    using namespace interactions;
+    Ball_group b(2, wada);
+    const double r = 1e-5;
+    b.R[0] = b.R[1] = r;
+    b.JKRpropertiesInit(quartz);
+    b.JKRreducedInit();
+    const auto& w = b.wada;
+    const tangential::Directions pair{b.wada, 1, 0, 0};
+    double energy = 0;
+    auto evaluate = [&](double twist, bool record) {
+        return tangential::evaluate<false>(pair, {1,0,0}, {-2*r,0,0}, 1/(2*r), r, r,
+                                           {twist,0,0}, {0,0,0}, 1, 1, record, energy);
+    };
+    const double y = 1e-5, x = std::sqrt(1 - y*y);
+    pair.store({-x,y,0}, {x,-y,0});
+    const auto slide = evaluate(0, true);
+    const double ks = 8 * w.a0[0] * w.reducedGstar[0];
+    const double displacement = 2*r*y;
+    near(slide.force_a, {0,-ks*displacement*x,0}, 1e-20);
+    near(slide.force_b, -slide.force_a, 1e-20);
+    near(energy, 0.5 * ks * displacement * displacement, 1e-30);
+
+    pair.store({-x,y,0}, {x,y,0});
+    energy = 0;
+    const auto roll = evaluate(0, true);
+    const double kr = 12 * pi * w.reducedGamma[0];
+    near(roll.torque_a, {0,0,w.reducedR[0]*kr*x*r*y}, 1e-25);
+    near(roll.torque_b, -roll.torque_a, 1e-25);
+    near(energy, 0.5 * kr * r*y * r*y, 1e-30);
+
+    // Above the rolling threshold, clamp the stored energy and move both
+    // contact directions towards their undeformed orientations.
+    const double tilt = 0.003, cosine = std::sqrt(1 - tilt*tilt);
+    pair.store({-cosine,tilt,0}, {cosine,tilt,0});
+    energy = 0;
+    evaluate(0, true);
+    const double critical = WadaParameters::critical_rolling_displacement;
+    near(energy, 0.5 * kr * critical * critical, 1e-30);
+    for (const auto& direction : w.n_hats) {
+        near(direction.norm(), 1);
+        assert(direction.y > 0 && direction.y < tilt);
+    }
+
+    pair.store({-1,0,0}, {1,0,0});
+    const double previous = energy;
+    const double angle = 1.0 / (16*pi);
+    const double kt = (16.0/3.0) * w.reducedG[0] * std::pow(w.a0[0], 3);
+    const auto twist = evaluate(2 * angle, false);
+    near(twist.torque_a, {-kt*angle,0,0}, 1e-25);
+    near(twist.torque_b, -twist.torque_a, 1e-25);
+    assert(energy == previous);
+    energy = 0;
+    evaluate(angle / 2, true);
+    near(energy, 0.5 * kt * (angle / 2) * (angle / 2), 1e-30);
+}
+
 void jkr_contacts(materials material)
 {
     Ball_group b(3, interactions::wada);
@@ -246,6 +339,8 @@ int main()
     contact_and_friction();
     noncontact_and_pair_history();
     welded_groups();
+    adhesive_history();
+    tangential_modes();
     jkr_contacts(quartz);
     jkr_contacts(amorphousCarbon);
     single_particle(false);
