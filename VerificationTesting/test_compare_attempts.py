@@ -180,6 +180,8 @@ class ComparisonTests(unittest.TestCase):
             (folder / "1_restart.csv").write_text(rows)
         check()
         path = self.right / "1_restart.csv"
+        path.write_text(rows.replace("DECCO_RESTART_V1", "DECCO_RESTART_V2"))
+        check()
         path.write_text(rows.replace("engine A", "engine B"))
         with self.assertRaisesRegex(ValueError, "engine states differ"):
             check()

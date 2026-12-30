@@ -53,11 +53,128 @@ void configure(Ball_group& s)
     s.aacc[0].z = 0.125;
 }
 
+using Rows = std::vector<std::string>;
+
+Rows records(const std::string& file)
+{
+    std::ifstream in(file);
+    Rows rows;
+    for (std::string line; std::getline(in, line); ) rows.push_back(line);
+    assert(rows.back().rfind("checksum,", 0) == 0);
+    rows.pop_back();
+    return rows;
+}
+
+// Recompute the trailer independently so rejection cannot rely on a stale checksum.
+void publish(const std::string& file, const Rows& rows)
+{
+    if (!getRank()) {
+        std::ofstream out(file, std::ios::binary);
+        Step hash = 14695981039346656037ULL;
+        for (const auto& row : rows) {
+            out << row << '\n';
+            for (unsigned char c : row + "\n") hash = (hash ^ c)*1099511628211ULL;
+        }
+        out << "checksum," << hash << '\n';
+    }
+    MPIsafe_barrier();
+}
+
+Rows split(const std::string& row)
+{
+    std::istringstream in(row);
+    Rows fields;
+    for (std::string field; std::getline(in, field, ','); ) fields.push_back(field);
+    return fields;
+}
+
+// Construct an old checkpoint from the shared boundary, RNG and history rows.
+// The V1 header, retired slots and positional physics layout are test-owned.
+Rows legacy_records(const Rows& rows, bool wada)
+{
+    const auto h = split(rows.at(0)), s = split(rows.at(3)), p = split(rows.at(5));
+    const auto l = split(rows.at(7)), v = split(rows.at(8));
+    assert(h.size() == 7 && h[0] == "DECCO_RESTART_V2");
+    assert(s.size() == 8 && p.size() == 3 && l.size() == 8 && v.size() == 3);
+    assert(rows[6] == (wada ? "interactions,1,wada,none,0" :
+                              "interactions,1,linearHysteretic,vdw,0"));
+    Rows old{
+        "DECCO_RESTART_V1,"+h[1]+","+h[2]+","+h[3]+","+h[4]+","+h[5]+
+            (wada ? ",0,1," : ",0,0,")+h[6],
+        rows[1], rows[2],
+        "stage,"+s[1]+","+s[2]+","+s[3]+","+s[4]+",7,"+s[5]+","+s[6]+","+s[7],
+        rows[4],
+        "physics,"+l[6]+","+l[7]+","+p[1]+","+v[1]+","+v[2]+","+l[2]+","+l[3]+
+            ",1,0,0,"+l[1]+","+p[2]+",0,0"
+    };
+    old.insert(old.end(), rows.begin()+9, rows.end());
+    return old;
+}
+
+void compatibility(const std::string& base, bool wada)
+{
+    const auto file = base+"restart.csv", path = base+"trajectory.csv";
+    Ball_group source(2, wada ? interactions::wada : interactions::linear_vdw);
+    configure(source);
+    if (wada) {
+        source.wada.q[1].y = 0.5;
+        source.wada.n_hats[1].z = -0.75;
+    }
+    std::unique_ptr<Writer> writer;
+    if (!getRank()) writer = create_v2_csv(path, 2);
+    save(source, 0, writer.get());
+    writer.reset();
+    MPIsafe_barrier();
+    Rows current;
+    if (!getRank()) current = records(file);
+    Ball_group target;
+    target.attrs.interactions.models = source.attrs.interactions.models;
+    target.attrs.interactions.linear.max_overlap_fraction = 0.125;
+    target.attrs.interactions.linear.stiffness_prefactor = 27;
+    const auto rng = random_engine::serialize_rng_state();
+    auto reject = [&](int index, const std::string& row) {
+        auto invalid = current;
+        if (!getRank()) invalid.at(index) = row;
+        publish(file, invalid);
+        fails([&]{ resume(target, path); });
+        assert(!target.attrs.allocated && random_engine::serialize_rng_state() == rng);
+        MPIsafe_barrier();
+    };
+    reject(0, "DECCO_RESTART_V9,1,1,2,1,0,0");
+    reject(6, wada ? "interactions,2,wada,none,0" : "interactions,2,linearHysteretic,vdw,0");
+    reject(6, wada ? "interactions,1,wada,vdw,0" : "interactions,1,linearHysteretic,none,0");
+    reject(6, wada ? "interactions,1,wada,none,1" : "interactions,1,linearHysteretic,vdw,1");
+    reject(7, "linear,0,0");
+    if (wada) reject(15, "contact,0"); // Truncated Wada history.
+
+    publish(file, getRank() ? Rows{} : legacy_records(current, wada));
+    writer = resume(target, path);
+    const auto& l = target.attrs.interactions.linear;
+    assert(l.max_overlap_fraction == 0.125 && l.stiffness_prefactor == 27);
+    assert(l.loading_stiffness == 8 && l.unloading_stiffness == 4);
+    assert(target.attrs.interactions.vdw.min_effective_separation == 1);
+    assert(target.distances[0] == 2.5);
+    if (wada) assert(target.wada.q[1].y == 0.5 && target.wada.n_hats[1].z == -0.75);
+    target.attrs.simTimeElapsed = target.attrs.dt;
+    save(target, 1, writer.get());
+    writer.reset();
+    if (!getRank()) assert(records(file).front().rfind("DECCO_RESTART_V2,", 0) == 0);
+    MPIsafe_barrier();
+    Ball_group upgraded;
+    upgraded.attrs.interactions.models = source.attrs.interactions.models;
+    writer = resume(upgraded, path);
+    assert(upgraded.attrs.start_step == 2);
+    assert(upgraded.attrs.interactions.linear.stiffness_prefactor == 27);
+    if (wada) assert(upgraded.wada.q[1].y == 0.5 && upgraded.wada.n_hats[1].z == -0.75);
+}
+
 void round_trip(const std::string& base, bool h5, std::size_t capacity)
 {
     const auto path = base + (h5 ? "data.h5" : "trajectory.csv");
     Ball_group original(2, interactions::linear_vdw), restored;
     configure(original);
+    original.attrs.interactions.linear.max_overlap_fraction = 0.015625;
+    original.attrs.interactions.linear.stiffness_prefactor = 123.5;
     original.attrs.dynamicTime = true;
     original.attrs.interactions.linear.coefficient_of_restitution = 0.375;
     original.attrs.interactions.linear.sliding_friction = 0.125;
@@ -82,38 +199,6 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
     save(original, 2, writer.get(), Energy{1,2,3,4,5});
     const auto expected = random_engine::random_gaussian();
     if (!getRank()) {
-        // Preserve V1 widths independently of the reader. The tag precedes
-        // eight stage fields and fourteen physics fields.
-        {
-            std::ifstream archive(base+"restart.csv");
-            std::string line;
-            for (const char* tag : {"DECCO_RESTART_V1", "output", "clock",
-                                    "stage", "aggregate", "physics"}) {
-                const bool read = bool(std::getline(archive, line));
-                assert(read && line.rfind(std::string(tag)+",", 0) == 0);
-                if (line.rfind("stage,", 0) == 0)
-                    assert(std::count(line.begin(), line.end(), ',') == 8);
-            }
-            assert(std::count(line.begin(), line.end(), ',') == 14);
-            // Verify V1 positions independently of the current reader.
-            std::istringstream row(line);
-            std::string field;
-            std::getline(row, field, ',');
-            for (int i = 1; i <= 14; ++i) {
-                std::getline(row, field, ',');
-                if (i == 8) continue; // Retired Boolean.
-                const Step bits = std::stoull(field);
-                double value;
-                std::memcpy(&value, &bits, sizeof value);
-                if (i == 1) assert(value == 8);
-                if (i == 2) assert(value == 4);
-                if (i == 4) assert(value == 0.25);
-                if (i == 5) assert(value == 1);
-                if (i == 6) assert(value == 0.125);
-                if (i == 7) assert(value == 0.0625);
-                if (i == 11) assert(value == 0.375);
-            }
-        }
         // A subsequent output reached disk but its checkpoint did not.
         Frame extra{4,0.5,{{0,0,{},{},{}},{1,0,{},{},{}}},std::nullopt};
         writer->append_frame(extra);
@@ -129,6 +214,11 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
     random_engine::seed_generators(999);
     writer = resume(restored, path);
     assert(random_engine::random_gaussian() == expected);
+    const auto& linear = restored.attrs.interactions.linear;
+    assert(linear.max_overlap_fraction == 0.015625 && linear.stiffness_prefactor == 123.5);
+    assert(linear.loading_stiffness == 8 && linear.unloading_stiffness == 4);
+    assert(restored.attrs.interactions.vdw.min_effective_separation == 1);
+    assert(restored.wada.matches(0, 0));
     assert(restored.attrs.dynamicTime && restored.attrs.isConnectedFails == 2);
     assert(restored.attrs.interactions.linear.coefficient_of_restitution == 0.375 && restored.attrs.density == 2.25);
     assert(restored.attrs.interactions.linear.sliding_friction == 0.125);
@@ -186,12 +276,31 @@ void contact_history(const std::string& path)
     s.rigid.offset_body[2].y = 4;
     s.rigid.moi_inv_body[1][2].x = 0.25;
     s.rigid.wh[0].z = -5;
+    s.attrs.interactions.wada.material = quartz;
+    s.wada.q[1].w = -0.25;
     s.wada.q[1].x = 0.375;
+    s.wada.q[1].y = 0.625;
+    s.wada.q[1].z = -0.875;
+    s.wada.nu[1] = 0.11;
+    s.wada.G[1] = 12;
+    s.wada.E[1] = 13;
+    s.wada.gamma[1] = 14;
+    s.wada.density[1] = 15;
+    s.wada.a0[1] = 16;
+    s.wada.reducedE[1] = 17;
+    s.wada.reducedG[1] = 18;
+    s.wada.reducedGstar[1] = 19;
+    s.wada.reducedGamma[1] = 20;
+    const Step sentinel = 0x7ff8000000000123ULL;
     s.wada.reducedR[1] = 0.4;
     for (int i=0; i<3; ++i) {
         s.distances[i] = i%getSize() == getRank() ? i+1 : -1;
         s.wada.n_hats[2*i].x = i%getSize() == getRank() ? i+2 : -1;
-        s.wada.n_hats[2*i+1].z = std::numeric_limits<double>::quiet_NaN();
+        s.wada.n_hats[2*i].y = -0.0;
+        s.wada.n_hats[2*i].z = i+3;
+        s.wada.n_hats[2*i+1].x = i+4;
+        s.wada.n_hats[2*i+1].y = i+5;
+        std::memcpy(&s.wada.n_hats[2*i+1].z, &sentinel, sizeof sentinel);
     }
     const Step large = (Step{1} << 53) + 1;
     s.attrs.steps = large + 10;
@@ -202,15 +311,26 @@ void contact_history(const std::string& path)
     MPIsafe_barrier();
     Ball_group restored;
     fails([&]{ resume(restored,path); });
+    restored.attrs.interactions.wada.material = quartz;
     restored.attrs.weld = true;
     fails([&]{ resume(restored,path); }); // Matching weld state, different contact model.
     restored.attrs.interactions.models = interactions::wada;
     writer = resume(restored,path);
     assert(restored.attrs.start_step == large+1);
+    const auto& w = restored.wada;
+    assert(w.q[1].w == -0.25 && w.q[1].y == 0.625 && w.q[1].z == -0.875);
+    assert(w.nu[1] == 0.11 && w.G[1] == 12 && w.E[1] == 13);
+    assert(w.gamma[1] == 14 && w.density[1] == 15 && w.a0[1] == 16);
+    assert(w.reducedE[1] == 17 && w.reducedG[1] == 18 && w.reducedGstar[1] == 19);
+    assert(w.reducedGamma[1] == 20);
     assert(restored.wada.q[1].x == 0.375 && restored.wada.reducedR[1] == 0.4);
     for (int i=0; i<3; ++i) {
         assert(restored.distances[i] == i+1 && restored.wada.n_hats[2*i].x == i+2);
-        assert(std::isnan(restored.wada.n_hats[2*i+1].z));
+        assert(std::signbit(w.n_hats[2*i].y) && w.n_hats[2*i].z == i+3);
+        assert(w.n_hats[2*i+1].x == i+4 && w.n_hats[2*i+1].y == i+5);
+        Step bits;
+        std::memcpy(&bits, &w.n_hats[2*i+1].z, sizeof bits);
+        assert(bits == sentinel);
     }
     assert(restored.rigid.mass[1] == 3 && restored.rigid.wh[0].z == -5);
     assert(restored.rigid.offset_body[2].y == 4);
@@ -226,6 +346,8 @@ int main(int argc, char** argv)
     assert(argc == 2);
     const auto dir = std::string(argv[1]) + "/";
     round_trip(dir+"2_",false,0);
+    compatibility(dir+"linear_2_", false);
+    compatibility(dir+"wada_2_", true);
     contact_history(dir+"3_trajectory.csv");
 #ifdef HDF5_ENABLE
     round_trip(dir+"fixed_2_",true,5);

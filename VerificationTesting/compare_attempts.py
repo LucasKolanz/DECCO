@@ -88,7 +88,7 @@ def restart_rng(folder, stage, frames, last_step):
     if not (folder / f"{stage}_checkpoint.txt").is_file():
         raise ValueError(f"Missing completion marker in {folder}")
     with (folder / f"{stage}_restart.csv").open() as stream:
-        if not stream.readline().startswith("DECCO_RESTART_V1,"):
+        if not stream.readline().startswith(("DECCO_RESTART_V1,", "DECCO_RESTART_V2,")):
             raise ValueError("Unknown restart format")
         boundary = stream.readline().strip().split(",")
         if (len(boundary) != 6 or boundary[0] != "output" or

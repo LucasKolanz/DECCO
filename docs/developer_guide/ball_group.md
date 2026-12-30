@@ -176,7 +176,7 @@ digraph interaction_setup {
   ready [label="Integrate", fillcolor="#dbf1ec"];
   source -> generated [label="Generated"];
   source -> existing [label="Snapshot or merge"];
-  source -> resume [label="V1 restart"];
+  source -> resume [label="V1 or V2 restart"];
   generated -> pairs;
   existing -> pairs;
   pairs -> forces -> ready;
@@ -190,3 +190,8 @@ For custom setups, call `initialize_material()` before assigning particle
 properties and `initialize_pairs()` afterward. A fresh merged group needs
 new pair coefficients even when both source groups were already initialized.
 Never call these fresh initialization functions on a resumed checkpoint.
+
+On resume, simulation_restart::resume() calls interactions::allocate_storage()
+and reads the saved arrays directly. See @ref restart_interactions for the
+record order, version checks and V1 fallback. When adding interaction fields,
+update the serializer, compatibility reader and restart fixtures together.

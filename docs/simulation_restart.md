@@ -68,19 +68,53 @@ fields in this internal file are decimal integers representing the raw
 binary64 bits, including NaN contact sentinels. Only one generation is kept.
 Storage and write work scale as O(N²) for dense pair history.
 
-### V1 compatibility
+### Interaction checkpoint compatibility {#restart_interactions}
 
-The stage record retains a slot for the former group append counter.
-The physics record retains slots for friction scaling, Poisson ratio,
-Young's modulus and the two former JKR displacement settings. The reader
-consumes these fields and includes them in checksum verification. The writer
-uses historical defaults for them. Custom values in retired slots are
-discarded on resume. The clock record still preserves dynamicTime.
+The restart file has its own version, independent of the v2 trajectory
+schema. CSV and HDF5 jobs use the same checksummed CSV sidecar.
+
+| Sidecar header | Reading with this build | Next successful save |
+| --- | --- | --- |
+| `DECCO_RESTART_V1` | Decode the original JKR flag and positional physics row | V2 |
+| `DECCO_RESTART_V2` | Require interaction schema 1 and matching model names and material | V2 |
+| Unknown header or interaction version | Reject before reopening output | No write |
+
+A read-only recovery of a completed stage leaves its file unchanged.
+Older V1-only builds cannot read V2. Keep a copy of the original stage
+directory before resuming if you need to return to an older executable.
+
+V1 maps a clear JKR bit to `linearHysteretic,vdw` and a set bit to
+`wada,none`. Both selections must match the job. Retired group, friction,
+elastic and displacement slots are parsed and checksummed, then discarded.
+V1 omitted the maximum overlap fraction and scaled stiffness prefactor.
+They come from the original job configuration. V1 still restores both
+calibrated spring constants directly.
+
+V2 removes the retired slots. Its header carries container, rank count,
+particle count, group count, simulation kind and weld flag. After the output,
+clock, stage and aggregate rows, the physics row holds gravity and density.
+The next three rows precede the random engine state.
+
+- `interactions` holds schema version 1, contact name, attraction name and
+  material ID (0 for amorphous carbon or 1 for quartz).
+- `linear` holds restitution, sliding friction, rolling friction, maximum
+  overlap fraction, scaled stiffness prefactor, loading and unloading stiffness.
+- `vdw` holds the Hamaker constant and minimum effective separation.
+
+Both parameter rows are saved even for inactive models. Compile-time Wada
+constants still depend on the executable. Both versions store a distance
+per packed pair. Wada adds a material row after each particle (orientation,
+Poisson ratio, shear and Young's moduli, surface energy and density) and a
+contact row after each distance (two body-frame directions, equilibrium
+radius, reduced E, G, G-star, radius and surface energy). Resume restores
+these bits directly, including signed zero and inactive NaN payloads.
+It never recomputes material properties, normalizes orientations or runs
+initial forces. A trajectory imported as a fresh snapshot lacks this history.
 
 ## Continuing
 
 Start with the original input configuration, on the same build, with the
-same MPI size, thread settings, simulation kind, material, JKR and weld flags.
+same MPI size, thread settings, simulation kind, material, interaction models and weld flag.
 Close previous file handles first. Use a shared directory accessible to all ranks.
 All ranks call auto writer = simulation_restart::resume(state, trajectory).
 Only rank zero receives a writer. Continue at state.attrs.start_step, the

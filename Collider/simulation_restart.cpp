@@ -2,6 +2,9 @@
 #include "../utilities/rotation.hpp"
 #include "../utilities/matrix3.hpp"
 #include "ball_group.hpp"
+#include "interactions/interaction_restart.hpp"
+#include "interactions/interaction_validation.hpp"
+#include "interactions/interaction_initialization.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include <iostream>
 #include "../utilities/random_engine.hpp"
@@ -12,6 +15,7 @@
 #include <fstream>
 #include <limits>
 #include <type_traits>
+#include <string_view>
 
 namespace simulation_restart {
 namespace {
@@ -89,17 +93,29 @@ struct Archive {
         }
     }
 
-    template<class... T> void row(const std::string& tag, T&... values)
+    std::string_view begin_record(const std::string& tag)
     {
-        if (in) {
-            require(bool(std::getline(*in, line)) && line.compare(0, tag.size(), tag) == 0,
-                    "Missing restart record " + tag);
-            cursor = tag.size();
-        } else line = tag;
+        if (!in) return line = tag;
+        require(bool(std::getline(*in, line)), "Missing restart record " + tag);
+        cursor = line.find(',');
+        require(cursor != std::string::npos, "Malformed restart record " + tag);
+        return std::string_view(line).substr(0, cursor);
+    }
+
+    template<class... T> void fields(T&... values)
+    {
         (field(values), ...);
         if (in) require(cursor == line.size(), "Extra restart field");
         else *out << line << '\n';
         digest();
+    }
+
+    template<class... T> void row(const std::string& tag, T&... values)
+    {
+        if (in) {
+            if (begin_record(tag) != tag) throw std::runtime_error("Expected restart record " + tag);
+        } else line = tag;
+        fields(values...);
     }
 
     void finish()
@@ -124,14 +140,26 @@ void transfer(Archive& ar, Snapshot& snap, Ball_group& s)
     auto& a = s.attrs;
     auto& b = snap.boundary;
     int n = a.num_particles, groups = a.num_groups;
-    int kind = a.typeSim, material = a.interactions.wada.material;
-    // V1 stores one bit. Only the two original model pairs are representable.
-    a.interactions.models.validate();
-    bool jkr = a.interactions.models.uses_wada(), weld = a.weld;
+    int kind = a.typeSim;
+    const bool jkr = a.interactions.models.capabilities().wada_state;
+    bool weld = a.weld;
     const int format = snap.csv;
-    ar.row("DECCO_RESTART_V1", snap.csv, snap.ranks, n, groups, kind, material, jkr, weld);
-    require(snap.csv == format && snap.ranks == getSize() && kind == a.typeSim &&
-            material == a.interactions.wada.material && jkr == a.interactions.models.uses_wada() && weld == a.weld,
+    const auto header = ar.begin_record("DECCO_RESTART_V2");
+    const bool legacy = header == "DECCO_RESTART_V1";
+    if (legacy) {
+        int material = 0;
+        bool old_jkr = false;
+        ar.fields(snap.csv, snap.ranks, n, groups, kind, material, old_jkr, weld);
+        const auto models = old_jkr ? interactions::wada : interactions::linear_vdw;
+        require(material == a.interactions.wada.material &&
+                models.contact_model == a.interactions.models.contact_model &&
+                models.attraction_model == a.interactions.models.attraction_model,
+                "V1 restart interaction mismatch");
+    } else {
+        require(header == "DECCO_RESTART_V2", "Unsupported restart version");
+        ar.fields(snap.csv, snap.ranks, n, groups, kind, weld);
+    }
+    require(snap.csv == format && snap.ranks == getSize() && kind == a.typeSim && weld == a.weld,
             "Restart configuration or MPI size mismatch");
     require(n > 0 && n <= 46341 && (!weld || (groups > 0 && groups <= n)),
             "Bad restart dimensions");
@@ -140,24 +168,22 @@ void transfer(Archive& ar, Snapshot& snap, Ball_group& s)
     require(b.frames && b.step < std::numeric_limits<Step>::max() &&
             std::isfinite(b.time) && a.dt > 0 && std::isfinite(a.dt) && a.skip,
             "Invalid restart clock");
-    // V1 records are positional and checksummed. Read retired fields into
-    // local slots and emit their historical defaults on subsequent saves.
-    int legacy_groups_added = 0;
-    bool legacy_mu_scale = false;
-    double legacy_sigma = 0.29, legacy_young = 2e12;
-    double legacy_rolling = -1.0, legacy_sliding = -1.0;
-    ar.row("stage", a.seed, a.start_index, a.relax_index, a.num_particles_added,
-           legacy_groups_added, a.isConnectedFails, a.v_custom, a.spaceRange);
+    if (legacy) {
+        int retired_groups_added;
+        ar.row("stage", a.seed, a.start_index, a.relax_index, a.num_particles_added,
+               retired_groups_added, a.isConnectedFails, a.v_custom, a.spaceRange);
+    } else {
+        ar.row("stage", a.seed, a.start_index, a.relax_index, a.num_particles_added,
+               a.isConnectedFails, a.v_custom, a.spaceRange);
+    }
     ar.row("aggregate", a.r_min, a.r_max, a.m_total, a.initial_radius, a.v_collapse,
            a.v_max, a.v_max_prev, a.soc);
-    // Keep the V1 positional layout, including its retired fields.
-    auto& linear = a.interactions.linear;
-    auto& vdw = a.interactions.vdw;
-    ar.row("physics", linear.loading_stiffness, linear.unloading_stiffness, a.G,
-           vdw.hamaker_constant, vdw.min_effective_separation,
-           linear.sliding_friction, linear.rolling_friction, legacy_mu_scale,
-           legacy_sigma, legacy_young, linear.coefficient_of_restitution, a.density,
-           legacy_rolling, legacy_sliding);
+    if (legacy) {
+        interactions::restart::read_v1_physics(ar, a.interactions, a.G, a.density);
+    } else {
+        ar.row("physics", a.G, a.density);
+        interactions::restart::parameters(ar, a.interactions);
+    }
     ar.row("rng", snap.rng);
     if (ar.in) {
         // Reject corrupt dimensions before allocating quadratic storage.
@@ -168,7 +194,7 @@ void transfer(Archive& ar, Snapshot& snap, Ball_group& s)
         const int added = a.num_particles_added;
         s.allocate_group(n);
         a.num_particles_added = added;
-        if (jkr) s.allocate_group_JKR(n);
+        interactions::allocate_storage(s); // No material or contact initialization on resume.
         a.simTimeElapsed = b.time;
         a.start_step = b.step+1;
         a.mid_sim_restart = true;
@@ -180,17 +206,14 @@ void transfer(Archive& ar, Snapshot& snap, Ball_group& s)
     for (int i = 0; i < n; ++i) {
         ar.row("particle", s.R[i], s.m[i], s.moi[i], s.group[i], s.pos[i], s.vel[i],
                s.w[i], s.velh[i], s.wh[i], s.acc[i], s.aacc[i]);
-        if (jkr) ar.row("material", s.wada.q[i], s.wada.nu[i], s.wada.G[i], s.wada.E[i], s.wada.gamma[i], s.wada.density[i]);
+        if (jkr) interactions::restart::particle(ar, s.wada, i);
         if (weld) {
             require(s.group[i] >= 0 && s.group[i] < groups, "Bad welded group ID");
             ar.row("offset", s.rigid.offset_body.at(i));
         }
     }
-    for (int i = 0; i < a.num_pairs; ++i) {
-        ar.row("distance", s.distances[i]);
-        if (jkr) ar.row("contact", s.wada.n_hats[2*i], s.wada.n_hats[2*i+1], s.wada.a0[i], s.wada.reducedE[i],
-                        s.wada.reducedG[i], s.wada.reducedGstar[i], s.wada.reducedR[i], s.wada.reducedGamma[i]);
-    }
+    for (int i = 0; i < a.num_pairs; ++i)
+        interactions::restart::pair(ar, s.distances[i], jkr ? &s.wada : nullptr, i);
     auto& r = s.rigid;
     if (weld) for (int g = 0; g < groups; ++g)
         ar.row("body", r.pos.at(g), r.vel.at(g), r.velh.at(g), r.acc.at(g), r.q.at(g),
@@ -268,10 +291,13 @@ void commit(Ball_group& s, Step step, Writer* writer, std::optional<Energy> ener
             const std::vector<Frame>& pending)
 {
     Snapshot snap;
-    require(s.attrs.allocated && s.attrs.num_particles > 0 &&
-            s.attrs.num_pairs == 1LL*s.attrs.num_particles*(s.attrs.num_particles-1)/2 &&
-            (!s.attrs.interactions.models.uses_wada() || s.wada.matches(s.attrs.num_particles, s.attrs.num_pairs)),
-            "Uninitialized restart storage");
+    bool valid = s.attrs.num_particles > 0;
+    try {
+        interactions::validate_storage(s);
+    } catch (const std::logic_error&) {
+        valid = false;
+    }
+    require(MPIsafe_all_true(valid), "Invalid restart storage or models on at least one rank");
     snap.rng = random_engine::shared_rng_state();
     gather_pairs(s);
     root_only([&] {
