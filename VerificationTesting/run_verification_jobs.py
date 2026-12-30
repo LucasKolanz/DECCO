@@ -11,6 +11,8 @@ import sys
 import tempfile
 import time
 
+from quick_jkr import QUICK_DURATION, QUICK_SIZE
+
 SCRIPTS = Path(__file__).resolve().parent
 
 
@@ -101,6 +103,8 @@ def main():
     cli.add_argument('--data-format', choices=('csv', 'h5'), default='csv')
     jkr = cli.add_mutually_exclusive_group()
     jkr.add_argument('--include-jkr', action='store_true', help='Add both non-welded JKR materials in v2')
+    jkr.add_argument('--quick-jkr', action='store_true',
+                     help='Run both v2 JKR materials with 5+5 particles for 20 microseconds')
     jkr.add_argument('--skip-jkr', action='store_true',
                      help='Omit JKR cases from the run and baseline comparison')
     cli.add_argument('--prepare-only', action='store_true', help='Prepare and validate jobs without running them')
@@ -108,8 +112,8 @@ def main():
     args = cli.parse_args()
     if args.compare_to is not None and (args.prepare_only or args.compare_to == args.attempt_id):
         cli.error('--compare-to requires a distinct attempt and cannot be combined with --prepare-only')
-    if args.data_schema == 'legacy' and (args.include_jkr or args.data_format == 'h5'):
-        cli.error('Use --data-schema v2 with --include-jkr or --data-format h5')
+    if args.data_schema == 'legacy' and (args.include_jkr or args.quick_jkr or args.data_format == 'h5'):
+        cli.error('Use --data-schema v2 with --include-jkr, --quick-jkr or --data-format h5')
     if args.n is not None and args.jobs is not None:
         cli.error('Use either positional n or --jobs, not both')
     count = args.jobs if args.jobs is not None else (args.n if args.n is not None else 1)
@@ -122,6 +126,12 @@ def main():
         cli.error(f'Requested {count} jobs, but only {len(cpus)} physical cores are available')
     cpus = cpus[:count]
     print(f'Global job limit: {count}; CPU IDs: {cpus}', flush=True)
+    if args.quick_jkr or args.include_jkr:
+        from validation_plots import test_jobs
+        from quick_jkr import check_baseline_size
+        jobs = test_jobs(args.data_dir)
+        if args.compare_to is not None:
+            check_baseline_size(jobs, args.compare_to, QUICK_SIZE if args.quick_jkr else 15)
     executable = args.executable
     if executable is None:
         subprocess.run(['make', '-C', str(SCRIPTS.parent / 'Collider')], check=True)
@@ -136,9 +146,10 @@ def main():
         ('make_growth_verification.py', ['--num-particles', '8', '--tot-time', '0.00025']),
         ('make_recording_verification.py', ['--N-collide', '15', '--tot-time', '0.00008', '--sparse-writes', '10']),
     ]
-    if args.include_jkr:
+    if args.include_jkr or args.quick_jkr:
+        size, duration = (QUICK_SIZE, QUICK_DURATION) if args.quick_jkr else (15, 8e-5)
         suites.append(('make_jkr_collision_verification.py',
-                       ['--N-collide', '15', '--tot-time', '0.00008', '--particles-only']))
+                       ['--N-collide', str(size), '--tot-time', str(duration), '--particles-only']))
     with tempfile.TemporaryDirectory(prefix='decco-verification-queue-') as temporary:
         queue = Path(temporary) / 'jobs.jsonl'
         queue.touch()
@@ -155,6 +166,11 @@ def main():
         print(f'{len(folders)} jobs ready; completed jobs were skipped.', flush=True)
         if not args.prepare_only:
             run_jobs(folders, cpus)
+            if args.quick_jkr and args.compare_to is None:
+                # Comparisons check both attempts. New baselines need the same
+                # check, including completed jobs omitted from the queue.
+                from compare_attempts import validate_quick_attempt
+                validate_quick_attempt(jobs, args.attempt_id)
     if args.compare_to is not None:
         command = [sys.executable, str(SCRIPTS / 'compare_attempts.py'),
                    str(args.compare_to), str(args.attempt_id)]

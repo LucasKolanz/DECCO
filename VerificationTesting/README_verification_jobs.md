@@ -134,3 +134,30 @@ respectively, but only their initial timestamps matched exactly. The final
 saved times differed slightly because of timestep rounding. A trajectory
 comparison needs a defined interpolation/alignment policy before it can be
 used as an automated pass/fail test.
+
+## Quick JKR regression
+
+Use a fresh v2 attempt for the quick baseline. These examples reserve 230 for
+the baseline and 231 for a later comparison. Keep 220 for full JKR runs.
+
+```bash
+bash VerificationTesting/run_tests.sh -j 4 --attempt-id 230 --data-schema v2 --quick-jkr
+bash VerificationTesting/run_tests.sh -j 4 --attempt-id 231 --data-schema v2 --quick-jkr --compare-to 230
+```
+
+Choose one of `--quick-jkr`, `--include-jkr` (full), or `--skip-jkr`. Only the
+two unwelded material cases change. Quick mode uses five particles per body
+and 20 microseconds, full mode uses fifteen and 80 microseconds. Both use the
+same speed, impact parameter, timestep rule and 50 requested output intervals.
+The quick suite needs `5_simData.csv`, `5_constants.csv` and `input.json` in
+both input directories listed above, in addition to the regular suite inputs.
+Use `--prepare-only` without `--compare-to` to check inputs before launching.
+
+The runner checks both quick cases, including completed jobs skipped on rerun.
+The first frame must start separated or just touching. At least one later
+saved frame must show a strictly positive overlap between an original target
+particle and an original projectile particle, with another frame afterward.
+A saved overlap is evidence of contact, not a measurement of its exact onset.
+A brief collision entirely between saves can fail this check. Inspect the
+reported minimum surface gap and trajectory before accepting a new baseline.
+For full-duration evolution use `--include-jkr`.

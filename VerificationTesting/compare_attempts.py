@@ -10,6 +10,8 @@ from verification_physics_plots import stage_indices, stage_constants, v2_reader
 
 import validation_plots
 from verification_jobs import comparable_settings
+from quick_jkr import JKR_CASES, QUICK_DURATION, QUICK_SIZE, check_contact
+
 SUITES = {
     "weldCollisionVerification": [""],
     "collisionVerification": ["head_on", "off_axis"],
@@ -41,6 +43,24 @@ def read_stage(folder, n):
     if np.any(np.diff(energy[:, 0]) <= 0):
         raise ValueError("Saved times must increase")
     return constants, states.reshape(-1, n, 11), energy, steps
+
+
+def validate_quick_case(folder):
+    n = 2 * QUICK_SIZE
+    if not (folder / "timing.txt").is_file() or stage_indices(folder) != [n]:
+        raise ValueError(f"Missing or incomplete quick JKR stage in {folder}")
+    constants, states, energy, steps = read_stage(folder, n)
+    try:
+        first, closest = check_contact(constants, states, energy[:, 0], steps)
+    except ValueError as error:
+        raise ValueError(f"{folder}: {error}") from error
+    print(f"{folder.parent.name}/{folder.name} — first saved cross-aggregate overlap at step {steps[first]}, "
+          f"t={energy[first, 0]:.6g} s, minimum surface gap={closest:.6g} cm")
+
+
+def validate_quick_attempt(jobs, attempt):
+    for case in JKR_CASES:
+        validate_quick_case(jobs / f"jkrCollisionVerification_{attempt}" / case)
 
 
 def geometry(constants, states):
@@ -186,7 +206,7 @@ def main():
     if args.skip_jkr:
         print("Skipping JKR comparisons and validation plots (--skip-jkr).")
     elif any((jobs/f"jkrCollisionVerification_{i}").exists() for i in attempts):
-        suites["jkrCollisionVerification"] = ["quartz_particles", "amorphousCarbon_particles"]
+        suites["jkrCollisionVerification"] = JKR_CASES
     failures = []
     checked = 0
     with (out/"errors.csv").open("w", newline="") as stream:
@@ -211,9 +231,13 @@ def main():
                     if keys:
                         raise ValueError(f"Different inputs {keys}")
                     a, b = map(stage_indices, folders)
+                    if (suite == "jkrCollisionVerification" and 2 * QUICK_SIZE in a
+                            and configs[0].get("simTimeSeconds") == QUICK_DURATION):
+                        for folder in folders:
+                            validate_quick_case(folder)
                     if a != b:
                         raise ValueError(f"Different stage lists {a} vs {b}")
-                except (OSError, ValueError, KeyError) as exc:
+                except (OSError, ValueError, KeyError, IndexError) as exc:
                     failures.append(f"{label} — {exc}")
                     continue
                 for n in a:
