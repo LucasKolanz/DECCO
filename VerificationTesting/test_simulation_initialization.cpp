@@ -1,6 +1,8 @@
 // Shared setup-stage regression fixtures; no files or simulation timesteps.
 #include "../Collider/ball_group.hpp"
 #include "../Collider/simulation_initialization.hpp"
+#include "../Collider/interactions/interaction_initialization.hpp"
+#include "../Collider/interactions/interaction_validation.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -103,6 +105,46 @@ void centered_setup(bool jkr, bool welded)
     unchanged_output(b);
     b.freeMemory();
 }
+template<class Function>
+void rejects_setup(Function fn)
+{
+    try { fn(); }
+    catch (const std::logic_error&) { return; }
+    assert(false && "Expected invalid interaction setup");
+}
+
+void model_setup()
+{
+    using namespace interactions;
+    validate_execution(linear_vdw, false, Backend::Gpu);
+    validate_execution(linear_vdw, true, Backend::Cpu);
+    validate_execution(wada, false, Backend::Cpu);
+    rejects_setup([] { validate_execution(wada, true, Backend::Cpu); });
+    rejects_setup([] { validate_execution(wada, false, Backend::Gpu); });
+    rejects_setup([] { validate_execution(linear_vdw, true, Backend::Gpu); });
+
+    Ball_group seed(1, wada);
+    initialize_existing(seed);
+    validate_storage(seed);
+    rejects_setup([&] { seed.updateDTK(1.0); });
+
+    Ball_group group(2, linear_vdw);
+    group.attrs.interactions.models = wada;
+    group.attrs.interactions.wada.material = quartz;
+    rejects_setup([&] { validate_storage(group); });
+    group.R[0] = 2;
+    group.R[1] = 3;
+    group.m[0] = 7;
+    initialize_material(group);
+    rejects_setup([&] { validate_wada_timestep(group); });
+    initialize_pairs(group);
+    validate_wada_timestep(group);
+    near(group.wada.reducedR[0], 1.2);
+    near(group.m[0], 7);
+    group.wada.n_hats.pop_back();
+    rejects_setup([&] { validate_storage(group); });
+}
+
 void single_particle(bool jkr)
 {
     Ball_group b(1, jkr ? interactions::wada : interactions::linear_vdw);
@@ -120,6 +162,7 @@ void single_particle(bool jkr)
 }
 int main()
 {
+    model_setup();
     centered_setup(false,false);
     centered_setup(false,true);
     centered_setup(true,false);

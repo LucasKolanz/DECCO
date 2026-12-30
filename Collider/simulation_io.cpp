@@ -1,4 +1,5 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "interactions/interaction_initialization.hpp"
 #include "simulation_io.hpp"
 #include "ball_group.hpp"
 #include "simulation_runner.hpp"
@@ -231,6 +232,7 @@ void simulation_io::loadSim(Ball_group& state, const std::string& path, const st
         MPIsafe_exit(EXIT_FAILURE);
     }
 
+    interactions::initialize_existing(state);
     state.calc_helpfuls();
 
     if (verbose)
@@ -720,11 +722,7 @@ void load_snapshot(Ball_group& state, const std::string& path)
     state.attrs.num_groups = groups;
     state.attrs.num_particles_added = n;
     state.attrs.start_index = n;
-    if (state.attrs.interactions.models.uses_wada()) {
-        state.allocate_group_JKR(n);
-        state.JKRpropertiesInit(state.attrs.interactions.wada.material);
-        state.JKRreducedInit();
-    }
+    interactions::initialize_existing(state);
     if (state.attrs.weld) state.allocate_weld_group(groups);
     state.calc_helpfuls();
 }

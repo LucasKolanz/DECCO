@@ -1,4 +1,5 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "interactions/interaction_validation.hpp"
 #include "initial_forces.hpp"
 #include "ball_group.hpp"
 #include "../utilities/MPI_utilities.hpp"
@@ -9,19 +10,10 @@
 
 void initial_forces::init_conditions_JKR(Ball_group& state)
 {
-    if (state.attrs.interactions.models.uses_wada() && state.attrs.weld)
-    {
-        MPIsafe_print(std::cerr,"ERROR: Wada contacts do not support welded groups.");
-        MPIsafe_exit(0);
-    }
-    // JKRpropertiesInit(attrs.interactions.wada.material);
-    // JKRreducedInit();    //initalize elastic properties for all pairs
-    // SECOND PASS - Check for collisions, apply forces and torques:
-
-    if (state.attrs.weld)
-    {
-        state.init_weld_vectors();
-    }
+    if (!state.attrs.interactions.models.uses_wada())
+        throw std::logic_error("JKR force initialization requires Wada storage");
+    interactions::validate_execution(state.attrs.interactions.models, state.attrs.weld);
+    interactions::validate_storage(state);
 
     for (int i = 0; i < state.attrs.num_particles; ++i)
     {

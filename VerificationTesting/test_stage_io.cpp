@@ -101,6 +101,18 @@ void continuation(const std::string& folder, bool h5)
     assert(snapshot.attrs.num_particles == 2 && snapshot.group[1] == 1);
     assert(snapshot.pos[0].x == restored.pos[0].x);
     assert(snapshot.m[1] == initial.m[1]);
+    assert(snapshot.wada.matches(0, 0));
+
+    // Import the same saved linear particles into a fresh Wada collision.
+    Ball_group adhesive;
+    adhesive.attrs.interactions.models = interactions::wada;
+    adhesive.attrs.interactions.wada.material = quartz;
+    simulation_io::load_snapshot(adhesive, path);
+    assert(adhesive.wada.matches(2, 1));
+    assert(adhesive.wada.density[0] == quartz_mat.density);
+    assert(adhesive.wada.a0[0] > 0);
+    assert(adhesive.R[1] == initial.R[1] && adhesive.m[1] == initial.m[1]);
+    assert(adhesive.moi[1] == initial.moi[1]);
 }
 
 constexpr Step cadence = 2;

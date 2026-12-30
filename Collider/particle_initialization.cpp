@@ -1,4 +1,5 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "interactions/interaction_initialization.hpp"
 #include "particle_initialization.hpp"
 #include "ball_group.hpp"
 #include "../utilities/random_sampling.hpp"
@@ -11,23 +12,8 @@ void particle_initialization::generate_ball_field(Ball_group& state, const int n
 {
     MPIsafe_print(std::cerr,"CLUSTER FORMATION (with "+std::to_string(nBalls)+" balls)\n");
 
-    //Order matters in this block a lot
     state.allocate_group(nBalls);
-    if (state.attrs.interactions.models.uses_wada())
-    {
-        state.allocate_group_JKR(nBalls);
-        state.JKRpropertiesInit(state.attrs.interactions.wada.material);
-        state.setRadii();
-        state.setMass();
-        state.JKRreducedInit();
-    }
-    else
-    {
-        state.setRadii();
-        state.setMass();
-    }
-
-
+    interactions::initialize_generated(state);
     state.sphereInit();
 
     state.calc_helpfuls();

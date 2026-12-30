@@ -14,6 +14,13 @@ enum class ContactModel {
 /// Additional attraction independent of intrinsic contact adhesion.
 enum class AttractionModel { None, VanDerWaals };
 
+/// Storage and execution support for a validated pair of models.
+struct InteractionCapabilities {
+    bool wada_state; ///< Requires per-particle material and pair contact history.
+    bool welded; ///< Supports rigid welded groups on CPU.
+    bool gpu; ///< Supports the GPU integration path for unwelded particles.
+};
+
 /// Model choices travel together when a group is copied or merged.
 struct InteractionModels {
     ContactModel contact_model;
@@ -22,19 +29,22 @@ struct InteractionModels {
     /// Whether this model needs the JKR material and contact history arrays.
     constexpr bool uses_wada() const noexcept { return contact_model == ContactModel::Wada; }
 
-    /// Reject unsupported combinations before allocating or integrating particles.
-    void validate() const
+    /// Return the requirements for a supported combination, or reject it.
+    InteractionCapabilities capabilities() const
     {
         switch (contact_model) {
         case ContactModel::LinearHysteretic:
-            if (attraction_model == AttractionModel::VanDerWaals) return;
+            if (attraction_model == AttractionModel::VanDerWaals) return {false, true, true};
             throw std::invalid_argument("linearHysteretic currently requires attractionModel=vdw");
         case ContactModel::Wada:
-            if (attraction_model == AttractionModel::None) return;
+            if (attraction_model == AttractionModel::None) return {true, false, false};
             throw std::invalid_argument("wada requires attractionModel=none");
         }
         throw std::invalid_argument("Unsupported contact model");
     }
+
+    /// Validate a selection without requiring an execution target.
+    void validate() const { (void)capabilities(); }
 };
 
 /// Explicit model pairs for constructing groups without an input file.

@@ -130,3 +130,27 @@ The Wada model keeps its fixed rolling threshold and normal damping ratios in
 `WadaParameters`. Initialization uses zero normal damping and integration uses
 0.0132. The sliding threshold depends on the particle pair and is computed
 during contact evaluation.
+
+### When Collider checks a model
+
+`InteractionModels::capabilities()` defines which model pairs have an
+implementation, which storage they need and where they can run.
+
+| Model pair | CPU particles | CPU welded groups | GPU particles |
+|---|---|---|---|
+| Linear hysteretic with vdW | Yes | Yes | Yes |
+| Wada without additional attraction | Yes | No | No |
+
+The GPU path also requires legacy output and does not support welded motion.
+A positive `eta` sets the collision speed using long-range potential energy.
+Wada's intrinsic adhesion cannot supply that energy scale. With
+`attractionModel = none`, leave `eta` disabled and use `v_custom` or temperature.
+
+Collider checks a top-level job before creating the simulation. It reads
+source aggregate metadata separately because the new job can use a different
+contact model. Checks that require calibrated stiffness or allocated pair
+storage run after those values become available.
+
+For Wada, a one-particle projectile can be prepared and merged. Calibrating
+a Wada timestep requires at least one pair with positive equilibrium contact
+radius, reduced radius and combined surface energy.

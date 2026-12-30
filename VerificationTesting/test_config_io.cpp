@@ -146,6 +146,15 @@ int main(int argc, char** argv)
     sparse["attractionModel"] = "none";
     assert(rejected(sparse)); // JKR material must be explicit with the supplied template.
     sparse["material"] = "quartz";
+    auto welded_wada = sparse;
+    welded_wada["weld"] = true;
+    assert(rejected(welded_wada));
+    auto eta_wada = sparse;
+    eta_wada["eta"] = 1.0;
+    assert(rejected(eta_wada));
+    auto invalid_linear = tuned;
+    invalid_linear["u_r"] = -0.01;
+    assert(rejected(invalid_linear));
     sparse["lnSigma"] = 0.35;
     sparse["maxConnectedFails"] = 7;
     sparse["OMPthreads"] = 3;

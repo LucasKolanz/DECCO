@@ -12,6 +12,8 @@
 //      wrong type is passed.
 
 
+#include "interactions/interaction_initialization.hpp"
+#include "interactions/interaction_validation.hpp"
 #include <omp.h>
 #include <thread>
 #include <fstream>
@@ -51,11 +53,8 @@ Ball_group::Ball_group(const int nBalls, InteractionModels models) : Ball_group(
     models.validate();
     attrs.interactions.models = models;
     allocate_group(nBalls);
-    if (models.uses_wada())
-    {
-        allocate_group_JKR(nBalls);
-    }
-    
+    interactions::allocate_storage(*this);
+
     for (size_t i = 0; i < nBalls; i++) {
         R[i] = 1;
         m[i] = 1;
@@ -991,17 +990,6 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
 void Ball_group::sim_one_step(int step,bool write_step)
 {
 
-    if (attrs.weld)
-    {
-        MPIsafe_print(std::cerr,"ERROR: weld not implimented for GPU version yet.\n");
-        MPIsafe_exit(-1);
-    }
-    if (attrs.interactions.models.uses_wada())
-    {
-        MPIsafe_print(std::cerr,"ERROR: Wada contact model is unavailable on GPU.\n");
-        MPIsafe_exit(-1);
-    }
-    
     /// FIRST PASS - Update Kinematic Parameters:
     // t.start_event("UpdateKinPar");
     double t0 = omp_get_wtime();
@@ -1361,6 +1349,7 @@ Ball_group::sim_looper(unsigned long long start_step=1)
 bool
 Ball_group::sim_looper(unsigned long long start_step=1)
 {
+    interactions::validate_execution(attrs.interactions.models, attrs.weld);
 
 
     attrs.world_rank = getRank();

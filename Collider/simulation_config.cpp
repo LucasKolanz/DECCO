@@ -1,4 +1,5 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "interactions/interaction_validation.hpp"
 #include "simulation_config.hpp"
 #include "ball_group.hpp"
 #include "../utilities/MPI_utilities.hpp"
@@ -256,6 +257,8 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
     inputs.at("simTimeElapsed").get_to(attrs.simTimeElapsed);
     inputs.at("projectileName").get_to(attrs.projectileName);
     inputs.at("targetName").get_to(attrs.targetName);
+    // Source aggregates can originate from a different execution configuration.
+    if (job) interactions::validate_settings(attrs);
 }
 
 InteractionModels simulation_config::get_interaction_models(const std::string folder)
@@ -265,8 +268,7 @@ InteractionModels simulation_config::get_interaction_models(const std::string fo
 
 void simulation_config::validate_state(Ball_group& O)
 {
-    const auto& linear = O.attrs.interactions.linear;
-    const auto& vdw = O.attrs.interactions.vdw;
+    interactions::validate_stage(O);
     std::cerr << std::flush;
     MPIsafe_barrier();
     if (getRank() == 0)
@@ -313,33 +315,8 @@ void simulation_config::validate_state(Ball_group& O)
         MPIsafe_exit(EXIT_FAILURE);
     }
 
-    if (!O.attrs.interactions.models.uses_wada() && linear.loading_stiffness < 0) {
-        fprintf(stderr, "\nSPRING CONSTANT IN NOT SET for rank %1d\n",getRank());
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-
-    if (!O.attrs.interactions.models.uses_wada() && linear.unloading_stiffness < 0) {
-        fprintf(stderr, "\nSPRING CONSTANT OUT NOT SET for rank %1d\n",getRank());
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-
     if (O.attrs.density < 0) {
         fprintf(stderr, "\ndensity NOT SET for rank %1d\n",getRank());
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-
-    if (linear.sliding_friction < 0) {
-        fprintf(stderr, "\nu_s NOT SET for rank %1d\n",getRank());
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-
-    if (linear.rolling_friction < 0) {
-        fprintf(stderr, "\nu_r NOT SET for rank %1d\n",getRank());
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-
-    if (linear.coefficient_of_restitution < 0) {
-        fprintf(stderr, "\ncor NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }
 
@@ -360,21 +337,6 @@ void simulation_config::validate_state(Ball_group& O)
 
     if (O.attrs.scaleBalls < 0) {
         fprintf(stderr, "\nscaleBalls NOT SET for rank %1d\n",getRank());
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-
-    if (linear.max_overlap_fraction < 0) {
-        fprintf(stderr, "\nmaxOverlap NOT SET for rank %1d\n",getRank());
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-
-    if (linear.stiffness_prefactor < 0) {
-        fprintf(stderr, "\nkConsts NOT SET for rank %1d\n",getRank());
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-
-    if (vdw.hamaker_constant < 0) {
-        fprintf(stderr, "\nHa NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }
 
@@ -405,11 +367,6 @@ void simulation_config::validate_state(Ball_group& O)
 
     if (O.attrs.spaceRangeIncrement < 0) {
         fprintf(stderr, "\nspaceRangeIncrement NOT SET for rank %1d\n",getRank());
-        MPIsafe_exit(EXIT_FAILURE);
-    }
-
-    if (vdw.min_effective_separation < 0) {
-        fprintf(stderr, "\nh_min NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }
 

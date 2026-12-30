@@ -1,4 +1,5 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "interactions/interaction_initialization.hpp"
 #include "aggregate_growth.hpp"
 #include <iostream>
 #include "../utilities/random_sampling.hpp"
@@ -110,18 +111,9 @@ Ball_group aggregate_growth::make_bpca_projectile(Ball_group& target)
 
     Ball_group projectile(1, target.attrs.interactions.models);
     projectile.parse_input_file(target.attrs.output_folder);
-    if (target.attrs.interactions.models.uses_wada())
-    {
-        projectile.JKRpropertiesInit(target.attrs.interactions.wada.material);
-        projectile.setRadii();
-        projectile.setMass();
-        projectile.JKRreducedInit();
-    }
-    else
-    {
-        projectile.setRadii();
-        projectile.setMass();
-    }
+    projectile.attrs.interactions.models = target.attrs.interactions.models;
+    projectile.attrs.interactions.wada = target.attrs.interactions.wada;
+    interactions::initialize_generated(projectile);
     projectile.setGroup(0);
 
     projectile.w[0] = {0, 0, 0};
@@ -311,20 +303,14 @@ Ball_group aggregate_growth::append_projectile(Ball_group& target, const simType
     new_group.merge_ball_group(target);
     new_group.merge_ball_group(projectile);
 
-    if (target.attrs.interactions.models.uses_wada())
-    {
-        // new_group.attrs.interactions.wada.material = target.attrs.interactions.wada.material;
-        new_group.JKRpropertiesInit(target.attrs.interactions.wada.material);
-        new_group.JKRreducedInit();
-    }
-
-    //The next line is important because the previous line overwrites the value of num_particles set in the Ball_group constructor
+    // Preserve combined dimensions while inheriting the target settings.
     const int new_num_pairs = new_group.attrs.num_pairs;
     new_group.attrs = target.attrs;
     new_group.attrs.num_pairs = new_num_pairs;
     new_group.attrs.num_particles_added = new_num_particles;
     new_group.attrs.num_groups = new_num_groups;
     new_group.attrs.num_particles = new_num_particles;
+    interactions::initialize_existing(new_group);
 
     // Hack - if v_custom is less than 1 there are problems if dt is calibrated to this
     //        if v_custom is greater than 1 you need to calibrate dt to that v_custom
@@ -337,15 +323,7 @@ Ball_group aggregate_growth::append_projectile(Ball_group& target, const simType
         new_group.calibrate_dt(0, target.attrs.v_custom);
     }
 
-    if (new_group.attrs.interactions.models.uses_wada())
-    {
-        new_group.init_conditions_JKR();
-    }
-    else
-    {
-        new_group.init_conditions();
-    }
-
+    interactions::initialize_forces(new_group);
     new_group.to_origin();
 
     return new_group;

@@ -1,5 +1,6 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "timestep_control.hpp"
+#include "interactions/interaction_validation.hpp"
 #include "ball_group.hpp"
 #include "../utilities/formatting.hpp"
 #include <iostream>
@@ -94,6 +95,7 @@ void timestep_control::updateDTK(Ball_group& state, const double& velocity)
     std::string initMessage;
     if (state.attrs.interactions.models.uses_wada())
     {
+        interactions::validate_wada_timestep(state);
         initMessage = "Setting dt and k based on critical values for JKR sim.\n";
         double delta0 = state.wada.a0[0]*state.wada.a0[0]/(3.0*state.wada.reducedR[0]);
         double deltac = pow(9.0/16.0,1.0/3.0)*delta0;

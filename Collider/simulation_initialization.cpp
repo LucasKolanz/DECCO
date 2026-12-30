@@ -1,4 +1,6 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "interactions/interaction_initialization.hpp"
+#include "interactions/interaction_validation.hpp"
 #include "simulation_initialization.hpp"
 #include "ball_group.hpp"
 #include "simulation_io.hpp"
@@ -9,6 +11,7 @@
 
 void simulation_initialization::initialize_configured(Ball_group& state, const std::string& path, int index)
 {
+    interactions::validate_execution(state.attrs.interactions.models, state.attrs.weld);
 
 
 
@@ -203,13 +206,7 @@ void simulation_initialization::customInit(Ball_group& state)
     state.attrs.num_particles = nBalls;
     state.attrs.num_groups = 2;
     state.allocate_group(nBalls);
-    if (state.attrs.interactions.models.uses_wada())
-    {
-        state.allocate_group_JKR(nBalls);
-        state.JKRpropertiesInit(state.attrs.interactions.wada.material);
-        // JKRreducedInit();
-    }
-
+    interactions::initialize_material(state);
 
     if (state.attrs.weld)
     {
@@ -294,12 +291,7 @@ void simulation_initialization::customInit(Ball_group& state)
     // vel[2] = {0,0,0};
     // vel[3] = {0,0,0};
 
-    if (state.attrs.interactions.models.uses_wada())
-    {
-        // allocate_group_JKR(nBalls);
-        // JKRpropertiesInit(attrs.interactions.wada.material);
-        state.JKRreducedInit();
-    }
+    interactions::initialize_pairs(state);
 
     state.calc_helpfuls(true);
     state.attrs.m_total = state.getMass();
@@ -340,17 +332,7 @@ void simulation_initialization::simInit_cond_and_center(Ball_group& state)
 
 
     // Compute physics between all balls. Distances, collision forces, energy totals, total mass:
-    if (state.attrs.interactions.models.uses_wada())
-    {
-        // JKRpropertiesInit(); //initalize elastic properties for all balls
-        // JKRreducedInit(); //this is called in init_conditions which is called in all the Init functions below
-        state.init_conditions_JKR();
-    }
-    else
-    {
-        state.init_conditions();
-    }
-
+    interactions::initialize_forces(state);
 
 }
 
@@ -376,8 +358,8 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
 
     Ball_group projectile;
     projectile.parse_input_file(projectilePath);
-    if (state.attrs.v2) {
-        projectile.attrs.v2 = true;
+    if (state.attrs.v2 || state.attrs.interactions.models.uses_wada()) {
+        projectile.attrs.v2 = state.attrs.v2;
         projectile.attrs.interactions.models = state.attrs.interactions.models;
         projectile.attrs.interactions.wada.material = state.attrs.interactions.wada.material;
     }
@@ -387,8 +369,8 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
 
     Ball_group target;
     target.parse_input_file(targetPath);
-    if (state.attrs.v2) {
-        target.attrs.v2 = true;
+    if (state.attrs.v2 || state.attrs.interactions.models.uses_wada()) {
+        target.attrs.v2 = state.attrs.v2;
         target.attrs.interactions.models = state.attrs.interactions.models;
         target.attrs.interactions.wada.material = state.attrs.interactions.wada.material;
     }
@@ -435,10 +417,7 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
     // target.calc_momentum("Target");
 
     state.allocate_group(projectile.attrs.num_particles + target.attrs.num_particles);
-    if (state.attrs.interactions.models.uses_wada())
-    {
-        state.allocate_group_JKR(projectile.attrs.num_particles + target.attrs.num_particles);
-    }
+    interactions::allocate_storage(state);
     if (state.attrs.weld)
     {
         state.allocate_weld_group(projectile.attrs.num_groups + target.attrs.num_groups);
@@ -454,14 +433,7 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
         state.set_num_groups();
     }
 
-    if (state.attrs.v2 && state.attrs.interactions.models.uses_wada()) {
-        state.JKRpropertiesInit(state.attrs.interactions.wada.material);
-        state.JKRreducedInit();
-    }
-    // attrs.v_collapse = new_v_collapse;
-
-
-
+    interactions::initialize_existing(state);
 
     //move center of mass to origin
     state.to_origin();

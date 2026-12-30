@@ -156,3 +156,37 @@ inactive JKR contacts. A raw merge alone does not perform these steps.
 
 Run the focused check with `make -C Collider check-ball-group-storage`.
 For the wider Collider suite use `bash VerificationTesting/unit_tests.sh collider`.
+
+## Initialize a new interaction state
+
+The functions in `Collider/interactions/interaction_initialization.hpp` separate
+fresh particle setup from importing a snapshot and restoring a checkpoint.
+
+@dot
+digraph interaction_setup {
+  graph [bgcolor="transparent", rankdir=TB, nodesep=0.3, ranksep=0.4];
+  node [shape=box, style="rounded,filled", fillcolor="#eef5fc", color="#416785", fontname="Helvetica", fontsize=11];
+  edge [color="#415975", fontname="Helvetica", fontsize=10];
+  source [shape=diamond, fillcolor="#fff1ce", label="Source of particle state?"];
+  generated [label="Initialize material\nSample radii and compute masses"];
+  existing [label="Keep radii and masses\nInitialize material"];
+  pairs [label="Derive pair properties"];
+  forces [label="Position particles and set initial forces"];
+  resume [label="Restore saved arrays, contact history\nand random engine state"];
+  ready [label="Integrate", fillcolor="#dbf1ec"];
+  source -> generated [label="Generated"];
+  source -> existing [label="Snapshot or merge"];
+  source -> resume [label="V1 restart"];
+  generated -> pairs;
+  existing -> pairs;
+  pairs -> forces -> ready;
+  resume -> ready;
+}
+@enddot
+
+Use `interactions::initialize_generated()` after base allocation or
+`interactions::initialize_existing()` when particle radii and masses are known.
+For custom setups, call `initialize_material()` before assigning particle
+properties and `initialize_pairs()` afterward. A fresh merged group needs
+new pair coefficients even when both source groups were already initialized.
+Never call these fresh initialization functions on a resumed checkpoint.
