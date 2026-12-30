@@ -71,7 +71,7 @@ void centered_setup(bool jkr, bool welded)
         b.JKRpropertiesInit(quartz);
         b.JKRreducedInit();
         b.attrs.interactions.vdw.hamaker_constant=6; // JKR's separated-particle branch must not use VDW attraction.
-        b.n_hats[0]=b.n_hats[1]={9,9,9};
+        b.wada.n_hats[0]=b.wada.n_hats[1]={9,9,9};
     }
     b.simInit_cond_and_center();
     near(b.pos[0],{-1,0,0}); near(b.pos[1],{2,0,0});
@@ -87,7 +87,7 @@ void centered_setup(bool jkr, bool welded)
     if (jkr) {
         near(b.distances[0],-99);
         for (int i=0; i<2; ++i)
-            for (int k=0; k<3; ++k) assert(std::isnan(b.n_hats[i][k]));
+            for (int k=0; k<3; ++k) assert(std::isnan(b.wada.n_hats[i][k]));
     } else near(b.distances[0],3);
     if (welded) {
         near(b.rigid.pos[0],{-1,0,0}); near(b.rigid.pos[1],{2,0,0});

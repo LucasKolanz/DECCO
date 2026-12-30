@@ -57,9 +57,9 @@ Inventory | Length per array | Members
 --------- | ---------------- | -------
 `particles` | N | `pos`, `vel`, `velh`, `acc`, `w`, `wh`, `aacc`, `R`, `m`, `moi`, `group`
 `pairs` | P | `distances`
-`jkr_particles` | N | `nu`, `G`, `E`, `gamma`, `density`, `q`
-`jkr_pairs` | P | `a0`, `reducedE`, `reducedG`, `reducedGstar`, `reducedR`, `reducedGamma`
-`contact_normals` | 2P | `n_hats`
+`wada` particle vectors | N | `nu`, `G`, `E`, `gamma`, `density`, `q`
+`wada` pair vectors | P | `a0`, `reducedE`, `reducedG`, `reducedGstar`, `reducedR`, `reducedGamma`
+Contact directions | 2P | `wada.n_hats`
 
 Ball_group::allocate_group() checks that twice the pair count fits in a signed
 integer, even for a run without JKR. It value-initializes the arrays in a temporary
@@ -67,12 +67,18 @@ owner before transferring them. A repeated request of the same size preserves th
 Release existing storage before changing its size. The count constructor also sets
 each radius and mass to one and calculates the corresponding moment of inertia.
 
+Both models keep separation history in `distances`. Linear groups leave all
+WadaState vectors empty. The Wada arrays are contiguous and owned by
+`Ball_group::wada`. For example, `attrs.interactions.wada.material` selects the
+material and `wada.E[i]` holds the resulting Young’s modulus for particle i.
+Copying a group duplicates its vectors. Moving the group transfers them.
+
 Ball_group::allocate_group_JKR() requires matching base storage and preserves existing
 JKR history on a repeated call. Setting `attrs.interactions.models` alone allocates nothing.
 
 For welded motion, `group[i]` selects a rigid body. The offset `rigid.offset_body[i]`
 belongs to particle `i`. The orientation `rigid.q[g]` belongs to body `g`, while
-`q[i]` describes an individual JKR particle. Size the rigid vectors and assign dense
+`wada.q[i]` describes an individual JKR particle. Size the rigid vectors and assign dense
 group IDs with positive mass in every group before calling Ball_group::init_weld_vectors().
 
 ## Trace a two-particle target and a two-particle projectile
@@ -136,7 +142,9 @@ inactive JKR contacts. A raw merge alone does not perform these steps.
 ## Add a field safely
 
 1. Identify its owner and length. Register an owned raw array in exactly one inventory.
-   Check that allocation and deep copying cover that inventory.
+   Register a Wada vector in `particle_fields` or `pair_fields` in
+   `Collider/interactions/interaction_state.cpp`. Fields with a different
+   extent need explicit sizing, validation and remapping like `n_hats`.
 2. Define how an append handles existing history and newly formed pairs. Decide
    whether zero is a valid physical value or just an initialization placeholder.
 3. For metadata, inspect attribute assignment and the explicit count and MPI fields

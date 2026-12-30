@@ -186,12 +186,12 @@ void contact_history(const std::string& path)
     s.rigid.offset_body[2].y = 4;
     s.rigid.moi_inv_body[1][2].x = 0.25;
     s.rigid.wh[0].z = -5;
-    s.q[1].x = 0.375;
-    s.reducedR[1] = 0.4;
+    s.wada.q[1].x = 0.375;
+    s.wada.reducedR[1] = 0.4;
     for (int i=0; i<3; ++i) {
         s.distances[i] = i%getSize() == getRank() ? i+1 : -1;
-        s.n_hats[2*i].x = i%getSize() == getRank() ? i+2 : -1;
-        s.n_hats[2*i+1].z = std::numeric_limits<double>::quiet_NaN();
+        s.wada.n_hats[2*i].x = i%getSize() == getRank() ? i+2 : -1;
+        s.wada.n_hats[2*i+1].z = std::numeric_limits<double>::quiet_NaN();
     }
     const Step large = (Step{1} << 53) + 1;
     s.attrs.steps = large + 10;
@@ -207,10 +207,10 @@ void contact_history(const std::string& path)
     restored.attrs.interactions.models = interactions::wada;
     writer = resume(restored,path);
     assert(restored.attrs.start_step == large+1);
-    assert(restored.q[1].x == 0.375 && restored.reducedR[1] == 0.4);
+    assert(restored.wada.q[1].x == 0.375 && restored.wada.reducedR[1] == 0.4);
     for (int i=0; i<3; ++i) {
-        assert(restored.distances[i] == i+1 && restored.n_hats[2*i].x == i+2);
-        assert(std::isnan(restored.n_hats[2*i+1].z));
+        assert(restored.distances[i] == i+1 && restored.wada.n_hats[2*i].x == i+2);
+        assert(std::isnan(restored.wada.n_hats[2*i+1].z));
     }
     assert(restored.rigid.mass[1] == 3 && restored.rigid.wh[0].z == -5);
     assert(restored.rigid.offset_body[2].y == 4);

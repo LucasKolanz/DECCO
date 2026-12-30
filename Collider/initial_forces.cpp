@@ -47,8 +47,8 @@ void initial_forces::init_conditions_JKR(Ball_group& state)
 
             int e = static_cast<int>(A * (A - 1) * .5) + B;  // a^2-a is always even, so this works.
 
-            const double alpha = 2*pi*state.reducedGamma[e]*state.reducedR[e]*state.reducedR[e] * (1/state.reducedE[e]);
-            const double beta = pow((4*state.reducedR[e]*(1.0/3.0)),3);
+            const double alpha = 2*pi*state.wada.reducedGamma[e]*state.wada.reducedR[e]*state.wada.reducedR[e] * (1/state.wada.reducedE[e]);
+            const double beta = pow((4*state.wada.reducedR[e]*(1.0/3.0)),3);
 
             if (overlap > 0) //overlapping
             {
@@ -57,11 +57,11 @@ void initial_forces::init_conditions_JKR(Ball_group& state)
                 //set contact pointers. This should only be done unconditionally like this in init_conditions_JKR
                 // n_hats[2*e] = worldToLocal(Eu0[A],Eu[A],-n_c);
                 // n_hats[2*e+1] = worldToLocal(Eu0[B],Eu[B],n_c);
-                state.n_hats[2*e] = state.q[A].worldToLocal(-n_c);
-                state.n_hats[2*e+1] = state.q[B].worldToLocal(n_c);
+                state.wada.n_hats[2*e] = state.wada.q[A].worldToLocal(-n_c);
+                state.wada.n_hats[2*e+1] = state.wada.q[B].worldToLocal(n_c);
 
-                const vec3 nA = state.q[A].localToWorld(state.n_hats[2*e]);
-                const vec3 nB = state.q[B].localToWorld(state.n_hats[2*e+1]);
+                const vec3 nA = state.wada.q[A].localToWorld(state.wada.n_hats[2*e]);
+                const vec3 nB = state.wada.q[B].localToWorld(state.wada.n_hats[2*e+1]);
 
                 //normal
                 const double lambda = std::cbrt(alpha/2.0 + sqrt(alpha*alpha/4 + beta*overlap*overlap*overlap))\
@@ -73,11 +73,11 @@ void initial_forces::init_conditions_JKR(Ball_group& state)
                 // a_store[e] = contactRadius;
                 // loading_flag[e] = true;
 
-                const double JKRForce = 4*state.reducedE[e]*contactRadius*contactRadius*contactRadius * (1.0/(3.0*state.reducedR[e]))\
-                                        -4*sqrt(pi*state.reducedE[e]*(state.reducedGamma[e])/2.0)*sqrt(contactRadius)*contactRadius;
+                const double JKRForce = 4*state.wada.reducedE[e]*contactRadius*contactRadius*contactRadius * (1.0/(3.0*state.wada.reducedR[e]))\
+                                        -4*sqrt(pi*state.wada.reducedE[e]*(state.wada.reducedGamma[e])/2.0)*sqrt(contactRadius)*contactRadius;
 
                 const double reduced_mass = (state.m[A]*state.m[B])/(state.m[A]+state.m[B]);
-                const double kt = 2*state.reducedE[e]*contactRadius;
+                const double kt = 2*state.wada.reducedE[e]*contactRadius;
                 constexpr double normViscConst = WadaParameters::initial_normal_damping_ratio;
                 const double relativeVelocity = (state.vel[B] - state.vel[A]).dot((rVecab)/rVecab.norm());
                 const double dampingForceA = -2.0*normViscConst*sqrt(reduced_mass*kt) * relativeVelocity;
@@ -93,7 +93,7 @@ void initial_forces::init_conditions_JKR(Ball_group& state)
                 //sliding
                 const vec3 slidingDisp0 = state.R[A]*nA - state.R[B]*nB + (sumRaRb)*n_c;
                 const vec3 slidingDisp = slidingDisp0 - (slidingDisp0.dot(n_c))*n_c;
-                const double ks = 8.0*state.a0[e]*state.reducedGstar[e];
+                const double ks = 8.0*state.wada.a0[e]*state.wada.reducedGstar[e];
                 const vec3 slidingForceA = -ks*slidingDisp*(state.R[A] + state.R[B] - slidingDisp0.dot(n_c))*dist_reciprocal;
 
                 //////////////////////////////////////////////////////////////////////////////////////////
@@ -124,7 +124,7 @@ void initial_forces::init_conditions_JKR(Ball_group& state)
                 totalTorqueB += slidingTorqueB;
 
                 //rolling
-                const vec3 rollingDisp = state.reducedR[e]*(nA + nB);
+                const vec3 rollingDisp = state.wada.reducedR[e]*(nA + nB);
                 constexpr double critRollingDisp = WadaParameters::critical_rolling_displacement;
                 if (critRollingDisp < rollingDisp.norm())
                 {
@@ -135,9 +135,9 @@ void initial_forces::init_conditions_JKR(Ball_group& state)
 
                 }
 
-                const double kr = 12.0*pi*state.reducedGamma[e];
-                const vec3 rollingTorqueA = -state.reducedR[e]*kr*nA.cross(rollingDisp);
-                const vec3 rollingTorqueB = -state.reducedR[e]*kr*nB.cross(rollingDisp);
+                const double kr = 12.0*pi*state.wada.reducedGamma[e];
+                const vec3 rollingTorqueA = -state.wada.reducedR[e]*kr*nA.cross(rollingDisp);
+                const vec3 rollingTorqueB = -state.wada.reducedR[e]*kr*nB.cross(rollingDisp);
 
                 totalTorqueA += rollingTorqueA;
                 totalTorqueB += rollingTorqueB; //(SHOULD ROLLINGDISP BE NEGATIVE??)
@@ -163,15 +163,15 @@ void initial_forces::init_conditions_JKR(Ball_group& state)
                 state.PE += 0.5*kr*rollingDisp.dot(rollingDisp);
 
                 //JKR normal PE
-                state.PE += 8.0*state.reducedE[e]*std::pow(contactRadius,5)*(1.0/(15.0*state.reducedR[e]*state.reducedR[e])) \
-                        - 8.0*std::sqrt(pi*state.reducedGamma[e]*state.reducedE[e])*std::pow(contactRadius,3.5)*(1/(3.0*state.reducedR[e])) \
-                        + 2.0*pi*state.reducedGamma[e]*contactRadius*contactRadius;
+                state.PE += 8.0*state.wada.reducedE[e]*std::pow(contactRadius,5)*(1.0/(15.0*state.wada.reducedR[e]*state.wada.reducedR[e])) \
+                        - 8.0*std::sqrt(pi*state.wada.reducedGamma[e]*state.wada.reducedE[e])*std::pow(contactRadius,3.5)*(1/(3.0*state.wada.reducedR[e])) \
+                        + 2.0*pi*state.wada.reducedGamma[e]*contactRadius*contactRadius;
             }
             else
             {
                 //set contact pointers to nan if no contact
-                state.n_hats[2*e+1] = {std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN()};
-                state.n_hats[2*e] = {std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN()};
+                state.wada.n_hats[2*e+1] = {std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN()};
+                state.wada.n_hats[2*e] = {std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN()};
 
             }
             state.acc[A] += totalForceA / state.m[A];

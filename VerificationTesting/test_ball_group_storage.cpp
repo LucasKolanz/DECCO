@@ -84,8 +84,8 @@ void copy_and_move(const std::string& folder, bool jkr)
         source.rigid.mass[0] = 6;
         source.rigid.offset_body[2] = {3, 2, 1};
     } else {
-        source.n_hats[5] = {1, 2, 3};
-        source.q[2] = {0.5, {0.5, 0.5, 0.5}};
+        source.wada.n_hats[5] = {1, 2, 3};
+        source.wada.q[2] = {0.5, {0.5, 0.5, 0.5}};
     }
     attach_writer(source, folder, 0);
     DECCOData* writer = source.data;
@@ -113,15 +113,15 @@ void copy_and_move(const std::string& folder, bool jkr)
     near(source.distances[1], 6);
     assert(source.group[2] == 0);
     if (jkr) {
-        assert(copy.nu != source.nu && copy.q != source.q);
-        assert(copy.n_hats != source.n_hats && copy.reducedE != source.reducedE);
-        near(copy.n_hats[5].y, 2);
-        near(copy.q[2].w, 0.5);
-        near(copy.reducedR[2], 0.5);
-        copy.n_hats[5].y = 99;
-        copy.reducedR[2] = 99;
-        near(source.n_hats[5].y, 2);
-        near(source.reducedR[2], 0.5);
+        assert(copy.wada.nu.data() != source.wada.nu.data() && copy.wada.q.data() != source.wada.q.data());
+        assert(copy.wada.n_hats.data() != source.wada.n_hats.data() && copy.wada.reducedE.data() != source.wada.reducedE.data());
+        near(copy.wada.n_hats[5].y, 2);
+        near(copy.wada.q[2].w, 0.5);
+        near(copy.wada.reducedR[2], 0.5);
+        copy.wada.n_hats[5].y = 99;
+        copy.wada.reducedR[2] = 99;
+        near(source.wada.n_hats[5].y, 2);
+        near(source.wada.reducedR[2], 0.5);
     } else {
         copy.rigid.mass[0] = 99;
         copy.rigid.offset_body[2].x = 99;
@@ -150,7 +150,10 @@ void copy_and_move(const std::string& folder, bool jkr)
     attach_writer(assigned, folder, 3);
     auto* positions = assigned.pos;
     auto* moved_writer = assigned.data;
+    const auto* orientations = assigned.wada.q.data();
     Ball_group moved(std::move(assigned));
+    assert(assigned.wada.matches(0, 0));
+    if (jkr) assert(moved.wada.q.data() == orientations);
     assert(moved.pos == positions && moved.data == moved_writer);
     assert(moved.attrs.num_writes == 1 && moved.buffers.particles.size() == 3);
     assert(assigned.pos == nullptr && assigned.data == nullptr);
@@ -159,6 +162,13 @@ void copy_and_move(const std::string& folder, bool jkr)
     assigned.freeMemory();
     Ball_group replacement(4, jkr ? interactions::linear_vdw : interactions::wada);
     replacement = std::move(moved);
+    assert(moved.wada.matches(0, 0));
+    if (jkr) {
+        assert(replacement.wada.matches(3, 3));
+        assert(replacement.wada.q.data() == orientations);
+    } else {
+        assert(replacement.wada.matches(0, 0));
+    }
     assert(replacement.pos == positions && replacement.data == moved_writer);
     assert(moved.pos == nullptr && moved.attrs.num_particles == 0);
     near(replacement.buffers.energy[1], 12);
@@ -200,9 +210,14 @@ void merging(bool jkr)
     projectile.distances[2] = 70;
     for (int i = 0; i < 3; ++i) projectile.group[i] = 7;
     if (jkr) {
-        projectile.q[2] = {0.5, {0.5, 0.5, 0.5}};
-        projectile.n_hats[5] = {1, 2, 3};
-        projectile.reducedE[2] = 456;
+        projectile.wada.q[2] = {0.5, {0.5, 0.5, 0.5}};
+        projectile.wada.n_hats[5] = {1, 2, 3};
+        projectile.wada.reducedE[2] = 456;
+        // Distinguish both normals of each incoming pair and stale cross slots.
+        for (int i = 0; i < 6; ++i) projectile.wada.n_hats[i].x = 10 + i;
+        for (auto& normal : destination.wada.n_hats) normal.x = 99;
+        target.wada.n_hats[1].x = 42;
+        destination.wada.reducedE[1] = 99;
     }
     destination.merge_ball_group(target);
     destination.merge_ball_group(projectile);
@@ -214,13 +229,23 @@ void merging(bool jkr)
     // aggregates: positions 0,3,6,9,12 have COM=6 and maximum distance=6.
     near(destination.attrs.initial_radius, 6);
     if (jkr) {
-        near(destination.q[4].w, 0.5);
-        near(destination.n_hats[19].z, 3);
-        near(destination.reducedE[9], 456);
-        near(destination.reducedE[1], 0); // New cross pair, before reduction.
+        near(destination.wada.q[4].w, 0.5);
+        near(destination.wada.n_hats[19].z, 3);
+        near(destination.wada.n_hats[1].x, 42);
+        const int incoming[] = {5, 8, 9};
+        for (int i = 0; i < 3; ++i) {
+            near(destination.wada.n_hats[2 * incoming[i]].x, 10 + 2*i);
+            near(destination.wada.n_hats[2 * incoming[i] + 1].x, 11 + 2*i);
+        }
+        for (int i : {1, 2, 3, 4, 6, 7}) {
+            near(destination.wada.n_hats[2*i].x, 0);
+            near(destination.wada.n_hats[2*i + 1].x, 0);
+        }
+        near(destination.wada.reducedE[9], 456);
+        near(destination.wada.reducedE[1], 0); // New cross pair, before reduction.
         destination.JKRreducedInit();
-        near(destination.reducedR[1], 0.5);
-        assert(destination.reducedE[1] > 0);
+        near(destination.wada.reducedR[1], 0.5);
+        assert(destination.wada.reducedE[1] > 0);
     }
     target.freeMemory();
     projectile.freeMemory();
@@ -283,15 +308,15 @@ void repeated_growth(const std::string& folder, bool welded)
 void allocation_guards()
 {
     Ball_group b(2, interactions::wada);
-    assert(b.attrs.interactions.models.uses_wada() && b.q && b.n_hats);
-    b.reducedR[0] = 12;
-    auto* q = b.q;
+    assert(b.attrs.interactions.models.uses_wada() && b.wada.matches(2, 1));
+    b.wada.reducedR[0] = 12;
+    auto* q = b.wada.q.data();
     b.allocate_group_JKR(2);
-    assert(b.q == q);
-    near(b.reducedR[0], 12);
+    assert(b.wada.q.data() == q);
+    near(b.wada.reducedR[0], 12);
     rejects<std::logic_error>([&] { b.allocate_group(3); });
     rejects<std::logic_error>([&] { b.allocate_group_JKR(3); });
-    assert(b.attrs.num_particles == 2 && b.q == q);
+    assert(b.attrs.num_particles == 2 && b.wada.q.data() == q);
     rejects<std::invalid_argument>([] {
         Ball_group invalid(2, {ContactModel::Wada, AttractionModel::VanDerWaals});
     });
@@ -300,14 +325,21 @@ void allocation_guards()
     Ball_group no_jkr(1, interactions::linear_vdw), destination(2, interactions::wada);
     rejects<std::logic_error>([&] { destination.merge_ball_group(no_jkr); });
     assert(destination.attrs.num_particles_added == 0);
-    // Cleanup follows pointers, even if configuration flags have changed.
+    assert(no_jkr.wada.matches(0, 0));
+    Ball_group malformed(2, interactions::wada);
+    malformed.wada.n_hats.pop_back();
+    rejects<std::logic_error>([&] { destination.merge_ball_group(malformed); });
+    assert(destination.attrs.num_particles_added == 0);
+    rejects<std::logic_error>([&] { malformed.allocate_group_JKR(2); });
+    // Cleanup follows storage ownership even if the selected model changed.
     b.attrs.interactions.models = interactions::linear_vdw;
     b.freeMemory();
-    assert(b.q == nullptr && b.nu == nullptr && b.n_hats == nullptr);
+    assert(b.wada.matches(0, 0));
     assert(!b.attrs.allocated && b.attrs.num_particles == 0);
     b.allocate_group(1);
     b.allocate_group_JKR(1);
     assert(b.attrs.interactions.models.uses_wada() && b.attrs.num_pairs == 0);
+    assert(b.wada.matches(1, 0) && b.wada.n_hats.empty());
     Ball_group zero(0, interactions::wada);
     Ball_group zero_copy(zero);
     zero_copy.freeMemory();

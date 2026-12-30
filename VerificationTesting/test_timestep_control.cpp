@@ -47,8 +47,8 @@ static void run(bool jkr, bool dynamic)
     }
     if (jkr) {
         // Critical contact timescale: t_c^2 = m * delta_c / F_c.
-        const double delta_c = std::cbrt(9.0/16.0) * b.a0[0]*b.a0[0]/(3*b.reducedR[0]);
-        const double force_c = 3*pi*b.reducedGamma[0]*b.reducedR[0];
+        const double delta_c = std::cbrt(9.0/16.0) * b.wada.a0[0]*b.wada.a0[0]/(3*b.wada.reducedR[0]);
+        const double force_c = 3*pi*b.wada.reducedGamma[0]*b.wada.reducedR[0];
         relative_near(b.attrs.dt, 0.014*std::sqrt(b.m[0]*delta_c/force_c));
     }
     assert(b.attrs.steps == static_cast<unsigned long long>(b.attrs.simTimeSeconds / b.attrs.dt) + 1);

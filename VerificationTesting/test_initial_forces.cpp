@@ -37,7 +37,7 @@ void setup(Ball_group& b, bool jkr = false)
         b.vel[i] = b.velh[i] = b.w[i] = b.wh[i] = {0,0,0};
         b.acc[i] = b.aacc[i] = {99,99,99};
         b.group[i] = i;
-        if (jkr) b.q[i] = {1,{0,0,0}};
+        if (jkr) b.wada.q[i] = {1,{0,0,0}};
     }
     for (int e = 0; e < b.attrs.num_pairs; ++e) b.distances[e] = -99;
 }
@@ -175,18 +175,18 @@ void jkr_contacts(materials material)
     b.JKRreducedInit();
     // Prescribe twice the zero-force contact radius, then derive the overlap
     // independently from the JKR indentation relation (no cubic solver here).
-    const double radius = b.reducedR[0];
-    const double young = b.reducedE[0];
-    const double gamma = b.reducedGamma[0];
+    const double radius = b.wada.reducedR[0];
+    const double young = b.wada.reducedE[0];
+    const double gamma = b.wada.reducedGamma[0];
     const double equilibrium = std::cbrt(9*pi*gamma*radius*radius/(2*young));
     const double contact = 2*equilibrium;
     const double overlap = contact*contact/radius - std::sqrt(2*pi*gamma*contact/young);
     b.pos[1] = {2e-5 - overlap,0,0};
     b.pos[2] = {1e-3,0,0}; // Other two pairs have no contact.
     const double h = std::sqrt(0.5);
-    b.q[0] = {h,{0,0,h}};
-    b.q[1] = {h,{0,h,0}};
-    for (int e = 0; e < 2*b.attrs.num_pairs; ++e) b.n_hats[e] = {9,9,9};
+    b.wada.q[0] = {h,{0,0,h}};
+    b.wada.q[1] = {h,{0,h,0}};
+    for (int e = 0; e < 2*b.attrs.num_pairs; ++e) b.wada.n_hats[e] = {9,9,9};
     b.init_conditions_JKR();
     const double force = 6*pi*gamma*radius*(8 - std::sqrt(8.0));
     near(b.m[0]*b.acc[0], {-force,0,0}, force);
@@ -196,10 +196,10 @@ void jkr_contacts(materials material)
     near(b.moi[1]*b.aacc[1], {0,0,0}, force*radius);
     near(b.aacc[2], {0,0,0});
     // Slot 0 stores A=1, B=0 directions in each particle's local frame.
-    near(b.q[1].localToWorld(b.n_hats[0]), {-1,0,0});
-    near(b.q[0].localToWorld(b.n_hats[1]), {1,0,0});
+    near(b.wada.q[1].localToWorld(b.wada.n_hats[0]), {-1,0,0});
+    near(b.wada.q[0].localToWorld(b.wada.n_hats[1]), {1,0,0});
     for (int e = 2; e < 6; ++e)
-        for (int k = 0; k < 3; ++k) assert(std::isnan(b.n_hats[e][k]));
+        for (int k = 0; k < 3; ++k) assert(std::isnan(b.wada.n_hats[e][k]));
     assert(std::isfinite(b.PE));
     const double energy = b.PE;
     initial_forces::init_conditions_JKR(b);
@@ -214,7 +214,7 @@ void jkr_contacts(materials material)
         near(b.aacc[i], {0,0,0});
     }
     for (int e = 0; e < 6; ++e)
-        for (int k = 0; k < 3; ++k) assert(std::isnan(b.n_hats[e][k]));
+        for (int k = 0; k < 3; ++k) assert(std::isnan(b.wada.n_hats[e][k]));
     b.freeMemory();
 }
 

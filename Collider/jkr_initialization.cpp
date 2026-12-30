@@ -24,11 +24,11 @@ void jkr_initialization::JKRpropertiesInit(Ball_group& state, const materials ma
 
     for (int i = 0; i < state.attrs.num_particles; ++i)
     {
-        state.nu[i] = mat.poissonRatio;
-        state.E[i] = mat.youngsModulus;
-        state.gamma[i] = mat.surfaceEnergyperUnitArea;
-        state.density[i] = mat.density;
-        state.G[i] = mat.shearModulus;
+        state.wada.nu[i] = mat.poissonRatio;
+        state.wada.E[i] = mat.youngsModulus;
+        state.wada.gamma[i] = mat.surfaceEnergyperUnitArea;
+        state.wada.density[i] = mat.density;
+        state.wada.G[i] = mat.shearModulus;
     }
 }
 
@@ -41,12 +41,12 @@ void jkr_initialization::JKRreducedInit(Ball_group& state)
         {
             int e = static_cast<int>(A * (A - 1) * .5) + B;  // a^2-a is always even, so this works.
 
-            state.reducedE[e] = 1.0/( ((1.0-state.nu[A]*state.nu[A])/state.E[A]) + ((1.0-state.nu[B]*state.nu[B])/state.E[B]) );
-            state.reducedG[e] = 1.0/(1.0/state.G[A] + 1.0/state.G[B]);
-            state.reducedGstar[e] = 1.0/((2.0-state.nu[A])/state.G[A] + (2.0-state.nu[B])/state.G[B]);
-            state.reducedR[e] = 1.0/(1.0/state.R[A] + 1.0/state.R[B]);
-            state.reducedGamma[e] = state.gamma[A] + state.gamma[B];// - 2*gamma_ab; add this term in for different surface energies. need to find gamma_ab (interface energy) for the different materials
-            state.a0[e] = std::pow(9.0*pi*state.reducedGamma[e]*state.reducedR[e]*state.reducedR[e]/state.reducedE[e],1.0/3.0);
+            state.wada.reducedE[e] = 1.0/( ((1.0-state.wada.nu[A]*state.wada.nu[A])/state.wada.E[A]) + ((1.0-state.wada.nu[B]*state.wada.nu[B])/state.wada.E[B]) );
+            state.wada.reducedG[e] = 1.0/(1.0/state.wada.G[A] + 1.0/state.wada.G[B]);
+            state.wada.reducedGstar[e] = 1.0/((2.0-state.wada.nu[A])/state.wada.G[A] + (2.0-state.wada.nu[B])/state.wada.G[B]);
+            state.wada.reducedR[e] = 1.0/(1.0/state.R[A] + 1.0/state.R[B]);
+            state.wada.reducedGamma[e] = state.wada.gamma[A] + state.wada.gamma[B];// - 2*gamma_ab; add this term in for different surface energies. need to find gamma_ab (interface energy) for the different materials
+            state.wada.a0[e] = std::pow(9.0*pi*state.wada.reducedGamma[e]*state.wada.reducedR[e]*state.wada.reducedR[e]/state.wada.reducedE[e],1.0/3.0);
         }
     }
 }

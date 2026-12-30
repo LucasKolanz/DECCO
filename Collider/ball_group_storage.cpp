@@ -25,19 +25,8 @@ constexpr auto particles = std::make_tuple(
     &Ball_group::R, &Ball_group::m, &Ball_group::moi, &Ball_group::group);
 /// @brief Distance history with one entry per unordered pair.
 constexpr auto pairs = std::make_tuple(&Ball_group::distances);
-/// @brief Material and orientation fields for each JKR particle.
-constexpr auto jkr_particles = std::make_tuple(
-    &Ball_group::nu, &Ball_group::G, &Ball_group::E,
-    &Ball_group::gamma, &Ball_group::density, &Ball_group::q);
-/// @brief Contact coefficients for each unordered JKR pair.
-constexpr auto jkr_pairs = std::make_tuple(
-    &Ball_group::a0, &Ball_group::reducedE, &Ball_group::reducedG,
-    &Ball_group::reducedGstar, &Ball_group::reducedR, &Ball_group::reducedGamma);
-/// @brief Two body-frame normals per JKR pair.
-constexpr auto contact_normals = std::make_tuple(&Ball_group::n_hats);
-/// @brief Complete inventory of owned raw host arrays.
-constexpr auto host_arrays = std::tuple_cat(
-    particles, pairs, jkr_particles, jkr_pairs, contact_normals);
+/// @brief Shared raw arrays. WadaState owns its vectors independently.
+constexpr auto host_arrays = std::tuple_cat(particles, pairs);
 
 /**
  * @brief Visits each pointer-to-member in an inventory.
@@ -173,9 +162,7 @@ Ball_group::Ball_group(const Ball_group& rhs) : Ball_group()
     rigid = rhs.rigid;
     copy_arrays(*this, rhs, particles, attrs.num_particles);
     copy_arrays(*this, rhs, pairs, count);
-    copy_arrays(*this, rhs, jkr_particles, attrs.num_particles);
-    copy_arrays(*this, rhs, jkr_pairs, count);
-    copy_arrays(*this, rhs, contact_normals, 2 * static_cast<std::size_t>(count));
+    wada = rhs.wada;
     // A physical copy (e.g. a symmetric projectile) must never share a writer
     // or replay the source's pending output. init_data() attaches a new writer.
 }
@@ -205,6 +192,7 @@ Ball_group& Ball_group::operator=(Ball_group&& rhs)
     attrs.world_size = rhs.attrs.world_size;
     release_host_storage();
     take_arrays(*this, rhs, host_arrays);
+    wada = std::exchange(rhs.wada, WadaState{});
     rigid = std::move(rhs.rigid);
     data = std::exchange(rhs.data, nullptr);
     buffers = std::move(rhs.buffers);
@@ -224,6 +212,7 @@ void Ball_group::release_host_storage() noexcept
         delete[] (this->*member);
         this->*member = nullptr;
     });
+    wada = {};
     rigid.release();
     delete data;
     data = nullptr;
@@ -278,17 +267,7 @@ void Ball_group::allocate_group_JKR(const int nBalls)
     const int count = pair_count(nBalls);
     if (!attrs.allocated || attrs.num_particles != nBalls || attrs.num_pairs != count)
         throw std::logic_error("JKR allocation requires matching base particle storage");
-    if (q) {
-        attrs.interactions.models = interactions::wada;
-        return; // Already allocated; do not leak or erase existing contact state.
-    }
-    Ball_group storage;
-    allocate_arrays(storage, jkr_particles, nBalls);
-    allocate_arrays(storage, jkr_pairs, count);
-    allocate_arrays(storage, contact_normals, 2 * static_cast<std::size_t>(count));
-    take_arrays(*this, storage, jkr_particles);
-    take_arrays(*this, storage, jkr_pairs);
-    take_arrays(*this, storage, contact_normals);
+    wada.allocate(nBalls, count);
     attrs.interactions.models = interactions::wada;
 }
 
@@ -316,21 +295,15 @@ void Ball_group::merge_ball_group(const Ball_group& src, const bool includeRadiu
     require_arrays(src, particles);
     require_arrays(*this, pairs);
     require_arrays(src, pairs);
-    if (attrs.interactions.models.uses_wada()) {
-        require_arrays(*this, jkr_particles);
-        require_arrays(src, jkr_particles);
-        require_arrays(*this, jkr_pairs);
-        require_arrays(src, jkr_pairs);
-        require_arrays(*this, contact_normals);
-        require_arrays(src, contact_normals);
-    }
+    const bool use_wada = attrs.interactions.models.uses_wada();
+    if (use_wada && (!wada.matches(attrs.num_particles, attrs.num_pairs) ||
+                     !src.wada.matches(count, src.attrs.num_pairs)))
+        throw std::logic_error("Merge requires complete Wada particle and pair storage");
     // Validate everything above before modifying any destination field.
     each(particles, [&](auto member) {
         std::copy_n(src.*member, count, (this->*member) + offset);
     });
-    if (attrs.interactions.models.uses_wada()) each(jkr_particles, [&](auto member) {
-        std::copy_n(src.*member, count, (this->*member) + offset);
-    });
+    if (use_wada) wada.append(src.wada, offset);
 
     // Pair storage uses A*(A-1)/2+B, not a per-particle offset. Preserve
     // internal history and initialize new cross-aggregate separations.
@@ -338,23 +311,11 @@ void Ball_group::merge_ball_group(const Ball_group& src, const bool includeRadiu
         for (int b = 0; b < offset; ++b) {
             const int dst = pair_index(a + offset, b);
             distances[dst] = (pos[a + offset] - pos[b]).norm();
-            if (attrs.interactions.models.uses_wada()) {
-                each(jkr_pairs, [&](auto member) { (this->*member)[dst] = 0; });
-                n_hats[2 * dst] = {};
-                n_hats[2 * dst + 1] = {};
-            }
         }
         for (int b = 0; b < a; ++b) {
             const int from = pair_index(a, b);
             const int to = pair_index(a + offset, b + offset);
             distances[to] = src.distances[from];
-            if (attrs.interactions.models.uses_wada()) {
-                each(jkr_pairs, [&](auto member) {
-                    (this->*member)[to] = (src.*member)[from];
-                });
-                n_hats[2 * to] = src.n_hats[2 * from];
-                n_hats[2 * to + 1] = src.n_hats[2 * from + 1];
-            }
         }
     }
     attrs.num_particles_added += count;

@@ -41,7 +41,7 @@ static void generation(bool jkr, int n)
     assert(b.attrs.num_particles==n);
     for (int i=0; i<n; ++i) {
         near(b.R[i],1e-5);
-        const double rho=jkr ? b.density[i] : 2.25;
+        const double rho=jkr ? b.wada.density[i] : 2.25;
         near(b.m[i],rho*4*pi/3*1e-15);
         near(b.moi[i],0.4*b.m[i]*1e-10);
         near(b.w[i],{0,0,0});
@@ -56,8 +56,8 @@ static void generation(bool jkr, int n)
         near(b.vel[0],{0,jkr ? -0.1 : 0,0});
         near(b.vel[1],{0,jkr ? 0.1 : 0,0});
         if (jkr) {
-            near(b.reducedR[0],5e-6);
-            assert(std::isfinite(b.a0[0]) && b.a0[0]>0);
+            near(b.wada.reducedR[0],5e-6);
+            assert(std::isfinite(b.wada.a0[0]) && b.wada.a0[0]>0);
         }
     }
     b.freeMemory();
@@ -69,7 +69,7 @@ int main()
         Ball_group b(2, jkr ? interactions::wada : interactions::linear_vdw);
         configure(b,jkr);
         b.R[0]=1; b.R[1]=2;
-        if (jkr) { b.density[0]=2; b.density[1]=5; }
+        if (jkr) { b.wada.density[0]=2; b.wada.density[1]=5; }
         b.setMass();
         near(b.m[0],(jkr ? 2 : 2.25)*4*pi/3);
         near(b.m[1],(jkr ? 5 : 2.25)*32*pi/3);

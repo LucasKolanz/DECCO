@@ -180,7 +180,7 @@ void transfer(Archive& ar, Snapshot& snap, Ball_group& s)
     for (int i = 0; i < n; ++i) {
         ar.row("particle", s.R[i], s.m[i], s.moi[i], s.group[i], s.pos[i], s.vel[i],
                s.w[i], s.velh[i], s.wh[i], s.acc[i], s.aacc[i]);
-        if (jkr) ar.row("material", s.q[i], s.nu[i], s.G[i], s.E[i], s.gamma[i], s.density[i]);
+        if (jkr) ar.row("material", s.wada.q[i], s.wada.nu[i], s.wada.G[i], s.wada.E[i], s.wada.gamma[i], s.wada.density[i]);
         if (weld) {
             require(s.group[i] >= 0 && s.group[i] < groups, "Bad welded group ID");
             ar.row("offset", s.rigid.offset_body.at(i));
@@ -188,8 +188,8 @@ void transfer(Archive& ar, Snapshot& snap, Ball_group& s)
     }
     for (int i = 0; i < a.num_pairs; ++i) {
         ar.row("distance", s.distances[i]);
-        if (jkr) ar.row("contact", s.n_hats[2*i], s.n_hats[2*i+1], s.a0[i], s.reducedE[i],
-                        s.reducedG[i], s.reducedGstar[i], s.reducedR[i], s.reducedGamma[i]);
+        if (jkr) ar.row("contact", s.wada.n_hats[2*i], s.wada.n_hats[2*i+1], s.wada.a0[i], s.wada.reducedE[i],
+                        s.wada.reducedG[i], s.wada.reducedGstar[i], s.wada.reducedR[i], s.wada.reducedGamma[i]);
     }
     auto& r = s.rigid;
     if (weld) for (int g = 0; g < groups; ++g)
@@ -241,7 +241,7 @@ void gather_pairs(Ball_group& s)
             };
             field(s.distances[i]);
             if (s.attrs.interactions.models.uses_wada()) for (int h=2*i; h<2*i+2; ++h) {
-                auto& v = s.n_hats[h];
+                auto& v = s.wada.n_hats[h];
                 field(v.x); field(v.y); field(v.z);
             }
         };
@@ -270,7 +270,7 @@ void commit(Ball_group& s, Step step, Writer* writer, std::optional<Energy> ener
     Snapshot snap;
     require(s.attrs.allocated && s.attrs.num_particles > 0 &&
             s.attrs.num_pairs == 1LL*s.attrs.num_particles*(s.attrs.num_particles-1)/2 &&
-            (!s.attrs.interactions.models.uses_wada() || (s.q && (!s.attrs.num_pairs || s.n_hats))),
+            (!s.attrs.interactions.models.uses_wada() || s.wada.matches(s.attrs.num_particles, s.attrs.num_pairs)),
             "Uninitialized restart storage");
     snap.rng = random_engine::shared_rng_state();
     gather_pairs(s);

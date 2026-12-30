@@ -72,7 +72,7 @@ void particle_initialization::setMass(Ball_group& state)
     {
         if (state.attrs.interactions.models.uses_wada())
         {
-            state.m[i] = state.density[i] * 4. / 3. * pi * std::pow(state.R[i], 3);
+            state.m[i] = state.wada.density[i] * 4. / 3. * pi * std::pow(state.R[i], 3);
         }
         else
         {

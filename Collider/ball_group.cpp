@@ -618,8 +618,8 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
         //Update contact pointers
         ///////////////////2nd order verlet///////////////////
         
-        const vec3 w_body = q[Ball].worldToLocal(wh[Ball]);
-        q[Ball].exponential_integrate(w_body,attrs.dt);
+        const vec3 w_body = wada.q[Ball].worldToLocal(wh[Ball]);
+        wada.q[Ball].exponential_integrate(w_body,attrs.dt);
 
         
         // Reinitialize acceleration to be recalculated:
@@ -658,23 +658,23 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
         const double dist_reciprocal = 1.0/dist;
         double overlap = sumRaRb - dist;
 
-        // double delta0 = a0[e]*a0[e]/(3.0*reducedR[e]);
+        // double delta0 = wada.a0[e]*wada.a0[e]/(3.0*wada.reducedR[e]);
         // double deltac = pow(9.0/16.0,1.0/3.0)*delta0;
-        const double alpha = 2.0*pi*reducedGamma[e]*reducedR[e]*reducedR[e]/reducedE[e];
-        const double beta = pow((4.0*reducedR[e]/3.0),3);
+        const double alpha = 2.0*pi*wada.reducedGamma[e]*wada.reducedR[e]*wada.reducedR[e]/wada.reducedE[e];
+        const double beta = pow((4.0*wada.reducedR[e]/3.0),3);
             
-        const double deltab = -0.75 * std::cbrt(0.25) * std::pow(alpha, 2.0/3.0) / reducedR[e];
+        const double deltab = -0.75 * std::cbrt(0.25) * std::pow(alpha, 2.0/3.0) / wada.reducedR[e];
 
         //If we aren't touching, are we inside or outside the critical distance?
         const bool in_crit_dist = (overlap < 0.0 && std::abs(overlap) < std::abs(deltab));
         const bool out_crit_dist = (overlap < 0.0 && std::abs(overlap) > std::abs(deltab));
         //Balls split from eachother
-        // if (overlap < 0 && (!std::isnan(n_hats[2*e][0]) && !std::isnan(n_hats[2*e+1][0])))
-        if (out_crit_dist && (!std::isnan(n_hats[2*e+1][0]) && !std::isnan(n_hats[2*e][0])))
+        // if (overlap < 0 && (!std::isnan(wada.n_hats[2*e][0]) && !std::isnan(wada.n_hats[2*e+1][0])))
+        if (out_crit_dist && (!std::isnan(wada.n_hats[2*e+1][0]) && !std::isnan(wada.n_hats[2*e][0])))
         {
             // std::cout<<"apart on STEP: "<<step<<" overlap: "<<overlap<<std::endl;
-            n_hats[2*e+1] = {std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN()};
-            n_hats[2*e] = {std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN()};
+            wada.n_hats[2*e+1] = {std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN()};
+            wada.n_hats[2*e] = {std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::quiet_NaN()};
 
         }
         //////////////////////
@@ -691,7 +691,7 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
 
         // Check for collision between Ball and otherBall.
         // if (overlap > delta_b) 
-        if (overlap > 0 || (in_crit_dist && (!std::isnan(n_hats[2*e+1][0]) && !std::isnan(n_hats[2*e][0])))) 
+        if (overlap > 0 || (in_crit_dist && (!std::isnan(wada.n_hats[2*e+1][0]) && !std::isnan(wada.n_hats[2*e][0]))))
         {
             
             const vec3 n_c = -rVecab*dist_reciprocal;
@@ -706,8 +706,8 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
             // Now compute Fn from a_now (JKR), and the centroid/lever arm from a_now.
 
 
-            const double JKRForce = 4.0*reducedE[e]*contactRadius*contactRadius*contactRadius / (3.0*reducedR[e])\
-                                    -4.0*sqrt(0.5*pi*reducedE[e]*(reducedGamma[e]))*sqrt(contactRadius)*contactRadius;
+            const double JKRForce = 4.0*wada.reducedE[e]*contactRadius*contactRadius*contactRadius / (3.0*wada.reducedR[e])\
+                                    -4.0*sqrt(0.5*pi*wada.reducedE[e]*(wada.reducedGamma[e]))*sqrt(contactRadius)*contactRadius;
 
             // std::ofstream outfile;
             // outfile.open("/mnt/49f170a6-c9bd-4bab-8e52-05b43b248577/SpaceLab_branch/SpaceLab_data/jobs/JKRTest/contactRadii.txt", std::ios_base::app);
@@ -716,7 +716,7 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
 
 
             const double reduced_mass = (m[A]*m[B])/(m[A]+m[B]);
-            const double kn = 2*reducedE[e]*contactRadius;
+            const double kn = 2*wada.reducedE[e]*contactRadius;
             constexpr double normViscConst = WadaParameters::normal_damping_ratio;
             const double relativeVelocity = (vel[B] - vel[A]).dot((rVecab)*dist_reciprocal);
             const double dampingForceA = -2.0*normViscConst*sqrt(reduced_mass*kn) * relativeVelocity;
@@ -734,24 +734,24 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
            //  //if the x values are nan, the y and z should be too. 
            //  //if these are nan, there was previously not a contact between this pair
            //  //if these are not nan then update n_hat based on the last time steps eulerian parameters
-            if (std::isnan(n_hats[2*e+1][0]) && std::isnan(n_hats[2*e][0]))
+            if (std::isnan(wada.n_hats[2*e+1][0]) && std::isnan(wada.n_hats[2*e][0]))
             {
-                // n_hats[2*e] = worldToLocal(Eu0[A],Eu[A],-n_c);
-                // n_hats[2*e+1] = worldToLocal(Eu0[B],Eu[B],n_c);
-                n_hats[2*e] = q[A].worldToLocal(-n_c);
-                n_hats[2*e+1] = q[B].worldToLocal(n_c);
+                // wada.n_hats[2*e] = worldToLocal(Eu0[A],Eu[A],-n_c);
+                // wada.n_hats[2*e+1] = worldToLocal(Eu0[B],Eu[B],n_c);
+                wada.n_hats[2*e] = wada.q[A].worldToLocal(-n_c);
+                wada.n_hats[2*e+1] = wada.q[B].worldToLocal(n_c);
 
-                // nA = localToWorld(Eu0[A],Eu[A],n_hats[2*e]);
-                // nB = localToWorld(Eu0[B],Eu[B],n_hats[2*e+1]);
-                nA = q[A].localToWorld(n_hats[2*e]);
-                nB = q[B].localToWorld(n_hats[2*e+1]);
+                // nA = localToWorld(Eu0[A],Eu[A],wada.n_hats[2*e]);
+                // nB = localToWorld(Eu0[B],Eu[B],wada.n_hats[2*e+1]);
+                nA = wada.q[A].localToWorld(wada.n_hats[2*e]);
+                nB = wada.q[B].localToWorld(wada.n_hats[2*e+1]);
             }
             else
             {
-                // nA = localToWorld(Eu0[A],Eu[A],n_hats[2*e]);
-                // nB = localToWorld(Eu0[B],Eu[B],n_hats[2*e+1]);
-                nA = q[A].localToWorld(n_hats[2*e]);
-                nB = q[B].localToWorld(n_hats[2*e+1]);  
+                // nA = localToWorld(Eu0[A],Eu[A],wada.n_hats[2*e]);
+                // nB = localToWorld(Eu0[B],Eu[B],wada.n_hats[2*e+1]);
+                nA = wada.q[A].localToWorld(wada.n_hats[2*e]);
+                nB = wada.q[B].localToWorld(wada.n_hats[2*e+1]);
 
             }
 
@@ -759,8 +759,8 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
             vec3 totalTorqueB{0, 0, 0};
 
             //calculate effective radius for torques
-            const double effectiveStiffnessA = E[A]/(1.0-nu[A]*nu[A]);
-            const double effectiveStiffnessB = E[B]/(1.0-nu[B]*nu[B]);
+            const double effectiveStiffnessA = wada.E[A]/(1.0-wada.nu[A]*wada.nu[A]);
+            const double effectiveStiffnessB = wada.E[B]/(1.0-wada.nu[B]*wada.nu[B]);
             const double Sab = effectiveStiffnessA/effectiveStiffnessB;
             const double Sba = 1.0/Sab;
             const double rAeff = R[A];//(R[A] - overlap/(1+Sab));
@@ -771,7 +771,7 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
             const vec3 slidingDisp0 = R[A]*nA - R[B]*nB + (sumRaRb)*n_c;
             vec3 slidingDisp = slidingDisp0 - (slidingDisp0.dot(n_c))*n_c;
 
-            const double critSlideDisp = reducedG[e]*a0[e]/(16.0*pi*reducedGstar[e]);
+            const double critSlideDisp = wada.reducedG[e]*wada.a0[e]/(16.0*pi*wada.reducedGstar[e]);
 
             if (critSlideDisp < slidingDisp.norm())
             {
@@ -785,16 +785,16 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
                 nA = (nA - 0.5*deltaSlidingDisp*correctionFactorA/R[A]).normalized();
                 nB = (nB - 0.5*deltaSlidingDisp*correctionFactorB/R[B]).normalized();
 
-                // n_hats[2*e] = worldToLocal(Eu0[A],Eu[A],nA);
-                // n_hats[2*e+1] = worldToLocal(Eu0[B],Eu[B],nB);
-                n_hats[2*e] = q[A].worldToLocal(nA);
-                n_hats[2*e+1] = q[B].worldToLocal(nB);
+                // wada.n_hats[2*e] = worldToLocal(Eu0[A],Eu[A],nA);
+                // wada.n_hats[2*e+1] = worldToLocal(Eu0[B],Eu[B],nB);
+                wada.n_hats[2*e] = wada.q[A].worldToLocal(nA);
+                wada.n_hats[2*e+1] = wada.q[B].worldToLocal(nB);
 
                 slidingDisp = critSlideDisp*slidingDisp/slidingDisp.norm();
 
             }
 
-            const double ks = 8.0*a0[e]*reducedGstar[e];
+            const double ks = 8.0*wada.a0[e]*wada.reducedGstar[e];
             vec3 slidingForceA = (-ks*slidingDisp*(R[A] + R[B] - slidingDisp0.dot(n_c))*dist_reciprocal);// + slidingDamping*(slidingDisp.normalized());
             // vec3 slidingForceA = -ks*slidingDisp;// + slidingDamping*(slidingDisp.normalized());
             // if (slidingForceA.norm() > normalForceA.norm())
@@ -841,10 +841,10 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
             //////////////////////////////////////////////////////////////////////////////////////////
             //rolling
             const double reducedReff = rAeff*rBeff/(rAeff+rBeff);
-            // vec3 rollingDisp = reducedR[e]*(nA + nB);
+            // vec3 rollingDisp = wada.reducedR[e]*(nA + nB);
             vec3 rollingDisp = reducedReff*(nA + nB);
             constexpr double critRollingDisp = WadaParameters::critical_rolling_displacement;
-            const double kr = 12.0*pi*reducedGamma[e];
+            const double kr = 12.0*pi*wada.reducedGamma[e];
             if (critRollingDisp < rollingDisp.norm())
             {
 
@@ -858,10 +858,10 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
                 nA = (nA - 0.5*deltaRollingDisp*correctionFactorA/R[A]).normalized();
                 nB = (nB - 0.5*deltaRollingDisp*correctionFactorB/R[B]).normalized();
 
-                // n_hats[2*e] = worldToLocal(Eu0[A],Eu[A],nA);
-                // n_hats[2*e+1] = worldToLocal(Eu0[B],Eu[B],nB);
-                n_hats[2*e] = q[A].worldToLocal(nA);
-                n_hats[2*e+1] = q[B].worldToLocal(nB);
+                // wada.n_hats[2*e] = worldToLocal(Eu0[A],Eu[A],nA);
+                // wada.n_hats[2*e+1] = worldToLocal(Eu0[B],Eu[B],nB);
+                wada.n_hats[2*e] = wada.q[A].worldToLocal(nA);
+                wada.n_hats[2*e+1] = wada.q[B].worldToLocal(nB);
 
                 rollingDisp = critRollingDisp*rollingDisp/rollingDisp.norm();
 
@@ -870,8 +870,8 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
             // const double reducedReff = rAeff*rBeff/(rAeff+rBeff);
             // const vec3 rollingTorqueA = -reducedReff*kr*nA.cross(rollingDisp);
             // const vec3 rollingTorqueB = -reducedReff*kr*nB.cross(rollingDisp);
-            const vec3 rollingTorqueA = -reducedR[e]*kr*nA.cross(rollingDisp);
-            const vec3 rollingTorqueB = -reducedR[e]*kr*nB.cross(rollingDisp);
+            const vec3 rollingTorqueA = -wada.reducedR[e]*kr*nA.cross(rollingDisp);
+            const vec3 rollingTorqueB = -wada.reducedR[e]*kr*nB.cross(rollingDisp);
 
             //////////////////////////////////////////////////////////////////////////////////////////
             //Verify this conserves conserved quantities
@@ -889,7 +889,7 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
             //twisting
             // const vec3 w_diff = w[A] - w[B];
             vec3 twistingAngularVector = (w[A] - w[B]).dot(n_c) * attrs.dt * n_c; //Is this good enough?
-            const double kt = (16.0/3.0)*reducedG[e]*a0[e]*a0[e]*a0[e];
+            const double kt = (16.0/3.0)*wada.reducedG[e]*wada.a0[e]*wada.a0[e]*wada.a0[e];
             const double critTwistingDisp = 1.0/(16.0*pi);
             if (critTwistingDisp < twistingAngularVector.norm())
             {
@@ -936,9 +936,9 @@ void Ball_group::sim_one_step_JKR(int step,bool write_step)
                 PE += 0.5*kt*twistingAngularVector.dot(twistingAngularVector);
 
                 //JKR normal PE
-                PE += 8.0*reducedE[e]*std::pow(contactRadius,5)/(15.0*reducedR[e]*reducedR[e]) \
-                        - 8.0*std::sqrt(pi*reducedGamma[e]*reducedE[e])*std::pow(contactRadius,3.5)/(3.0*reducedR[e]) \
-                        + 2.0*pi*reducedGamma[e]*contactRadius*contactRadius;
+                PE += 8.0*wada.reducedE[e]*std::pow(contactRadius,5)/(15.0*wada.reducedR[e]*wada.reducedR[e]) \
+                        - 8.0*std::sqrt(pi*wada.reducedGamma[e]*wada.reducedE[e])*std::pow(contactRadius,3.5)/(3.0*wada.reducedR[e]) \
+                        + 2.0*pi*wada.reducedGamma[e]*contactRadius*contactRadius;
 
             }
         } 

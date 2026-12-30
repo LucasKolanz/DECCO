@@ -23,6 +23,7 @@
 
 #pragma once
 #include "interactions/interaction_parameters.hpp"
+#include "interactions/interaction_state.hpp"
 #ifndef BALL_GROUP_HPP
 #define BALL_GROUP_HPP
 
@@ -331,24 +332,7 @@ public:
     double PE = 0, ///< Potential energy accumulator [erg].
            KE = 0; ///< Kinetic energy accumulator [erg].
 
-    vec3* n_hats = nullptr; ///< Two body-frame contact directions per pair. Inactive contacts can carry NaNs.
-    double* nu = nullptr; ///< Per-particle Poisson ratio [dimensionless].
-    double* G = nullptr; ///< Per-particle shear modulus [dyn/cm²], distinct from the gravitational constant in attrs.
-    double* E = nullptr; ///< Per-particle Young's modulus [dyn/cm²].
-    double* gamma = nullptr; ///< Single-surface energy per area [erg/cm²].
-    double* density = nullptr; ///< Per-particle material density [g/cm³].
-    double* a0 = nullptr; ///< Equilibrium contact radius per pair [cm].
-    double* reducedE = nullptr; ///< Reduced Young's modulus per pair [dyn/cm²].
-    double* reducedG = nullptr; ///< Reduced shear modulus per pair [dyn/cm²].
-    double* reducedGstar = nullptr; ///< Effective shear modulus per pair [dyn/cm²].
-    double* reducedR = nullptr; ///< Reduced particle radius per pair [cm].
-    double* reducedGamma = nullptr; ///< Combined surface energy per area per pair [erg/cm²].
-    rotation* q = nullptr; ///< Particle orientation as a scalar-first unit quaternion.
-    // double* Eu0 = nullptr;//0th eulerian parameter for each particle
-    // double* Eu0p = nullptr;//0th eulerian half step parameter for each particle for integration
-    // vec3* Eu = nullptr;//The rest of the eulerian parameters for each particle
-    // vec3* Eup = nullptr;//The rest of the eulerian half step parameters for each particle for integration
-
+    WadaState wada; ///< Per-particle material, orientation and pair history for Wada contacts.
 
     double* distances = nullptr; ///< Center separation history per unordered pair [cm].
     // double* a_store = nullptr; //pairwise

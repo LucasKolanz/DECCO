@@ -95,9 +95,9 @@ void timestep_control::updateDTK(Ball_group& state, const double& velocity)
     if (state.attrs.interactions.models.uses_wada())
     {
         initMessage = "Setting dt and k based on critical values for JKR sim.\n";
-        double delta0 = state.a0[0]*state.a0[0]/(3.0*state.reducedR[0]);
+        double delta0 = state.wada.a0[0]*state.wada.a0[0]/(3.0*state.wada.reducedR[0]);
         double deltac = pow(9.0/16.0,1.0/3.0)*delta0;
-        double Fc = 3.0*pi*(state.reducedGamma[0])*state.reducedR[0];
+        double Fc = 3.0*pi*(state.wada.reducedGamma[0])*state.wada.reducedR[0];
         state.attrs.dt = 0.014*sqrt(state.m[0]*deltac/Fc);
     }
     else
