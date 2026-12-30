@@ -102,7 +102,9 @@ void timestep_control::updateDTK(Ball_group& state, const double& velocity)
     {
         initMessage = "Setting dt and k based on a velocity of "+formatting::scientific(velocity, 6)+" cm/s\n";
         state.attrs.kin = state.attrs.kConsts * state.attrs.r_max * velocity * velocity;
-        state.attrs.kout = state.attrs.cor * state.attrs.kin;
+        // Both branches use F = k * overlap / 2. Integrating to the same
+        // peak overlap gives W_out / W_in = kout / kin = cor^2 for dry impact.
+        state.attrs.kout = state.attrs.cor * state.attrs.cor * state.attrs.kin;
         const double h2 = state.attrs.h_min * state.attrs.h_min;
 
         const double twoRminh = 2 * state.attrs.r_min * state.attrs.h_min;

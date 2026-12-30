@@ -1,4 +1,5 @@
 #include "../Collider/ball_group.hpp"
+#include "../Collider/simulation_runner.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -41,7 +42,7 @@ static void run(bool jkr, bool dynamic)
     assert(b.attrs.steps > 0 && b.attrs.skip > 0);
     if (!jkr) {
         relative_near(b.attrs.kin, 1e8*2e-5*4);
-        relative_near(b.attrs.kout, 0.4*b.attrs.kin);
+        relative_near(b.attrs.kout, 0.16*b.attrs.kin);
         // Elastic criterion reduces to dt=0.01*sqrt(m_min/kin).
         relative_near(b.attrs.dt, 0.01*std::sqrt(b.m[0]/b.attrs.kin));
     }
@@ -106,9 +107,55 @@ static void run(bool jkr, bool dynamic)
     b.freeMemory();
 }
 
+// Measure the normal speed ratio through the CPU integrator, independently
+// of how the two stiffnesses are calculated. Start at first contact.
+#ifndef GPU_ENABLE
+static void dry_rebound(double cor)
+{
+    Ball_group b(2, false);
+    auto& a = b.attrs;
+    a.JKR = a.weld = false;
+    a.OMPthreads = 1;
+    a.Ha = a.G = a.u_s = a.u_r = 0;
+    a.h_min = 0.01;
+    a.maxOverlap = 0.1;
+    a.cor = cor;
+    a.kConsts = 100;
+    a.fourThirdsPiRho = 1;
+    b.PE = 0;
+    for (int i = 0; i < 2; ++i) {
+        b.R[i] = b.m[i] = 1;
+        b.moi[i] = 0.4;
+        b.group[i] = i;
+        b.pos[i] = {2.0*i, 0, 0};
+        b.vel[i] = {0.5-i, 0, 0};
+        b.w[i] = b.acc[i] = b.aacc[i] = {0, 0, 0};
+    }
+    b.distances[0] = 2;
+    b.calc_helpfuls();
+    b.updateDTK(1.0);
+    const double approach = b.vel[0].x - b.vel[1].x;
+    for (int step = 1; step <= 2000; ++step) {
+        simulation_runner::step(b, step, false);
+        if (b.pos[1].x - b.pos[0].x >= 2) {
+            const double rebound = b.vel[1].x - b.vel[0].x;
+            // Allow finite-step error in the detected turning point.
+            assert(std::abs(rebound / approach - cor) < 1e-3);
+            b.freeMemory();
+            return;
+        }
+    }
+    assert(false && "Dry particles failed to separate");
+}
+#endif
+
 int main()
 {
     std::cout << "==============STARTING TIMESTEP SELECTION AND SCHEDULING TESTS=============="<<std::endl;
+#ifndef GPU_ENABLE
+    dry_rebound(0.4);
+    dry_rebound(1.0);
+#endif
     for (bool jkr : {false, true})
         for (bool dynamic : {false, true}) run(jkr, dynamic);
     std::cout << "Timestep selection and scheduling checks passed.\n";

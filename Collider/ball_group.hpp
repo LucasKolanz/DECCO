@@ -154,7 +154,7 @@ struct Ball_group_attributes
     double density = -1.0; ///< Bulk material density [g/cm³].
     double u_s = -1.0; ///< Sliding friction coefficient [dimensionless].
     double u_r = -1.0; ///< Rolling friction coefficient [dimensionless].
-    double cor = -1.0; ///< Coefficient of restitution [dimensionless].
+    double cor = -1.0; ///< Dry normal rebound speed divided by approach speed [dimensionless].
     double simTimeSeconds = -1.0; ///< Requested duration [s].
     double timeResolution = -1.0; ///< Requested interval between recorded states [s].
     double fourThirdsPiRho = -1.0; ///< Sphere mass prefactor, four thirds times pi times density [g/cm³].
