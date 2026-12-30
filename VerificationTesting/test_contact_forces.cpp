@@ -1,6 +1,8 @@
 // CPU force-stage fixtures; no simulation files or trajectories.
 #include "../Collider/ball_group.hpp"
 #include "../Collider/contact_forces.hpp"
+#include "../Collider/initial_forces.hpp"
+#include "../Collider/interactions/linear_hysteretic.hpp"
 #include "../Collider/interactions/van_der_waals.hpp"
 #include "../Collider/simulation_runner.hpp"
 
@@ -111,6 +113,40 @@ void loading_and_unloading()
             recording_unchanged(b);
             b.freeMemory();
         }
+    }
+}
+
+void unequal_contact()
+{
+    using namespace interactions::linear_hysteretic;
+    LinearHystereticParameters p;
+    p.sliding_friction = 0.25;
+    p.rolling_friction = 0.1;
+    // Arms +0.8 and -1.6. The original slip convention gives 1.2 - 0.8.
+    // Sliding contributes +0.6 and +1.2 in z, rolling adds +/-0.36.
+    const auto c = evaluate(p, 10, {2.4,0,0}, 2.4, 0.6, 1, 2,
+                            {0,0,0}, {0,1.2,0}, {0,0,0}, {0,0,1});
+    near(c.force_a, {-3,0.75,0});
+    near(c.torque_a, {0,0,0.96});
+    near(c.torque_b, {0,0,0.84});
+    near(potential(10, 0.6), 1.8);
+}
+
+void axial_spin()
+{
+    // Relative spin parallel to the line of centers has no rolling direction.
+    for (bool initial : {false, true}) {
+        Ball_group b(2, interactions::linear_vdw);
+        setup(b);
+        b.attrs.interactions.linear.rolling_friction = 0.2;
+        b.attrs.interactions.linear.sliding_friction = 0.3;
+        b.w[1] = {2,0,0};
+        if (initial) initial_forces::init_conditions(b);
+        else contact_forces::accumulate(b, true, 0, 1);
+        near(b.acc[0], {-2,0,0});
+        near(b.acc[1], {2,0,0});
+        near(b.aacc[0], {0,0,0});
+        near(b.aacc[1], {0,0,0});
     }
 }
 
@@ -263,6 +299,8 @@ int main()
 {
     device_parameters();
     loading_and_unloading();
+    unequal_contact();
+    axial_spin();
     friction();
     unequal_sphere_attraction();
     attraction_and_contact();

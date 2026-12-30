@@ -1,4 +1,5 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "interactions/linear_hysteretic.hpp"
 #include "interactions/van_der_waals.hpp"
 #include "interactions/interaction_validation.hpp"
 #include "initial_forces.hpp"
@@ -226,97 +227,25 @@ void initial_forces::init_conditions(Ball_group& state)
 
             const double sumRaRb = state.R[A] + state.R[B];
             const vec3 rVecab = state.pos[B] - state.pos[A];  // Vector from a to b.
-            const vec3 rVecba = -rVecab;
-            const double dist = (rVecab).norm();
-
-            // Check for collision between Ball and otherBall:
-            double overlap = sumRaRb - dist;
-
+            const double dist = rVecab.norm();
+            const double overlap = sumRaRb - dist;
+            const int e = static_cast<int>(A * (A - 1) * 0.5) + B;
             vec3 totalForceOnA{0, 0, 0};
 
-            // Distance array element: 1,0    2,0    2,1    3,0    3,1    3,2 ...
-            int e = static_cast<int>(A * (A - 1) * .5) + B;  // a^2-a is always even, so this works.
-            // double oldDist = distances[e];
-
-            // Check for collision between Ball and otherBall.
             if (overlap > 0) {
-                double k;
-                k = linear.loading_stiffness;
-                // Apply coefficient of restitution to balls leaving collision.
-                // if (dist >= oldDist) {
-                //     k = kout;
-                // } else {
-                //     k = kin;
-                // }
-
-                // Cohesion (in contact) h must always be h_min:
-                // constexpr double h = h_min;
-                const double h = vdw.min_effective_separation;
                 const double Ra = state.R[A];
                 const double Rb = state.R[B];
-                const vec3 vdwForceOnA = interactions::vdw::initial_force(vdw, Ra, Rb, h) * rVecab.normalized();
-
-                // Elastic force:
-                const vec3 elasticForceOnA = -k * overlap * .5 * (rVecab / dist);
-
-                // Match the linear integration loop, which omits self-gravity.
-                // Sliding and Rolling Friction:
-                vec3 slideForceOnA{0, 0, 0};
-                vec3 rollForceA{0, 0, 0};
-                vec3 torqueA{0, 0, 0};
-                vec3 torqueB{0, 0, 0};
-
-                // Shared terms:
-                const double elastic_force_A_mag = elasticForceOnA.norm();
-                const vec3 r_a = rVecab * state.R[A] / sumRaRb;  // Center to contact point
-                const vec3 r_b = rVecba * state.R[B] / sumRaRb;
-                const vec3 w_diff = state.w[A] - state.w[B];
-
-                // Sliding friction terms:
-                const vec3 d_vel = state.vel[B] - state.vel[A];
-                const vec3 frame_A_vel_B = d_vel - d_vel.dot(rVecab) * (rVecab / (dist * dist)) -
-                                           state.w[A].cross(r_a) - state.w[B].cross(r_a);
-
-                // Compute sliding friction force:
-                const double rel_vel_mag = frame_A_vel_B.norm();
-                if (rel_vel_mag > 1e-13)  // Divide by zero protection.
-                {
-                    // In the frame of A, B applies force in the direction of B's velocity.
-                    slideForceOnA = linear.sliding_friction * elastic_force_A_mag * (frame_A_vel_B / rel_vel_mag);
-                }
-
-                // Compute rolling friction force:
-                const double w_diff_mag = w_diff.norm();
-                if (w_diff_mag > 1e-13)  // Divide by zero protection.
-                {
-                    rollForceA =
-                        -linear.rolling_friction * elastic_force_A_mag * (w_diff).cross(r_a) / (w_diff).cross(r_a).norm();
-                }
-
-                // Total forces on a:
-                totalForceOnA = elasticForceOnA + slideForceOnA + vdwForceOnA;
-
-                // Total torque a and b:
-                // torqueA = r_a.cross(slideForceOnA + rollForceA);
-                // torqueB = r_b.cross(-slideForceOnA + rollForceA);
-
-                const vec3 rollTorqueA =
-                    (0.5 * (r_a - r_b)).cross(rollForceA);
-
-                torqueA = r_a.cross(slideForceOnA) + rollTorqueA;
-                torqueB = r_b.cross(-slideForceOnA) - rollTorqueA;
-
-                state.aacc[A] += torqueA / state.moi[A];
-                state.aacc[B] += torqueB / state.moi[B];
-
-
-                // No factor of 1/2. Includes both spheres:
-                // PE += -G * m[A] * m[B] / dist + 0.5 * k * overlap * overlap;
-
-                // Van Der Waals + elastic:
-                const double U_vdw = interactions::vdw::potential(vdw, Ra, Rb, h);
-                state.PE += U_vdw + 0.5 * k * overlap * overlap;
-
+                const double k = linear.loading_stiffness;
+                const auto contact = interactions::linear_hysteretic::evaluate(
+                    linear, k, rVecab, dist, overlap, Ra, Rb,
+                    state.vel[A], state.vel[B], state.w[A], state.w[B]);
+                const double h = vdw.min_effective_separation;
+                const vec3 attraction = interactions::vdw::initial_force(vdw, Ra, Rb, h) * rVecab.normalized();
+                totalForceOnA = contact.force_a + attraction;
+                state.aacc[A] += contact.torque_a / state.moi[A];
+                state.aacc[B] += contact.torque_b / state.moi[B];
+                state.PE += interactions::vdw::potential(vdw, Ra, Rb, h)
+                      + interactions::linear_hysteretic::potential(k, overlap);
             } else  // Non-contact forces:
             {
                 // Separated particles interact through van der Waals attraction.

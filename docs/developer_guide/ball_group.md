@@ -214,3 +214,27 @@ The force loops enforce the minimum gap. The legacy energy estimators supply
 their own gaps. The collapse-speed estimate in `timestep_control.cpp` uses
 the minimum separation in the numerator and a varying distance in the
 denominator, so it remains separate from the single-gap force routines.
+
+## Evaluate a linear hysteretic contact on the CPU
+
+Both `initial_forces::init_conditions` and `contact_forces::accumulate` use
+`interactions::linear_hysteretic` from `Collider/interactions/linear_hysteretic.hpp`.
+Call `evaluate` only for a positive overlap and noncoincident centers.
+Pass the displacement from A to B and the full-step velocities and spins.
+
+Initialization uses the loading stiffness. Integration calls `step_stiffness`
+before updating the stored distance. Decreasing separation selects loading,
+and constant or increasing separation selects unloading. The caller adds
+van der Waals attraction to the returned force on A and applies the opposite
+force to B. Apply each returned torque about its own particle center.
+
+The slip formula retains the original use of A's contact arm for both spin
+terms. Rolling resistance contributes an equal and opposite torque pair.
+If relative spin is parallel to the contact normal, the rolling direction
+has zero length and the rolling torque is zero. The previous CPU loops
+divided by zero in this case.
+
+The elastic force magnitude uses half the overlap times the selected stiffness.
+The reported pair potential retains the existing convention of half the
+stiffness times the squared overlap. The integration loop evaluates this
+quantity only on write steps. The model owns no particle or pair storage.
