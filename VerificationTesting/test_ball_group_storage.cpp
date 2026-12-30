@@ -258,10 +258,17 @@ void merging(bool jkr)
     destination.merge_ball_group(empty);
 }
 
-void repeated_growth(const std::string& folder, bool welded)
+void repeated_growth(const std::string& folder, bool welded,
+                     InteractionModels models = interactions::linear_vdw,
+                     materials material = amorphousCarbon)
 {
-    Ball_group target(2, interactions::linear_vdw);
+    Ball_group target(2, models);
     initialize(target, 0);
+    if (models.uses_wada()) {
+        target.attrs.interactions.wada.material = material;
+        target.JKRpropertiesInit(material);
+        target.JKRreducedInit();
+    }
     target.attrs.typeSim = BCCA;
     target.attrs.symmetric = true;
     target.attrs.weld = welded;
@@ -296,6 +303,26 @@ void repeated_growth(const std::string& folder, bool welded)
         assert(target.attrs.num_particles_added == n);
         assert(target.attrs.allocated && target.data == nullptr);
         near(target.getMass(), 2.0 * n);
+        const auto& params = target.attrs.interactions;
+        assert(params.models.contact_model == models.contact_model);
+        assert(params.models.attraction_model == models.attraction_model);
+        if (models.uses_wada()) {
+            assert(params.wada.material == material);
+            const auto& w = target.wada;
+            assert(w.matches(n, n * (n - 1) / 2));
+            for (int i = 0; i < n; ++i) {
+                near(w.density[i], material == quartz ? 2.6 : 2.7);
+                near(w.nu[i], material == quartz ? 0.17 : 0.2);
+            }
+            // Includes old, incoming and newly formed cross-aggregate pairs.
+            for (int i = 0; i < target.attrs.num_pairs; ++i) {
+                near(w.reducedR[i], 0.5);
+                near(w.reducedGamma[i], 50.0);
+                assert(std::isfinite(w.a0[i]) && w.a0[i] > 0);
+            }
+        } else {
+            assert(target.wada.matches(0, 0));
+        }
         for (int i = 0; i < n; ++i) assert(std::isfinite(target.pos[i].x));
         if (welded) {
             assert(target.rigid.mass.size() == static_cast<std::size_t>(n / 2));
@@ -356,5 +383,7 @@ int main(int argc, char** argv)
     allocation_guards();
     repeated_growth(argv[1], false);
     repeated_growth(argv[1], true);
+    for (auto material : {amorphousCarbon, quartz})
+        repeated_growth(argv[1], false, interactions::wada, material);
     std::cout << "Ball-group ownership, copying, moving, merging, and cleanup checks passed.\n";
 }

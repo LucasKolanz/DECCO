@@ -148,6 +148,13 @@ void compatibility(const std::string& base, bool wada)
     if (wada) reject(15, "contact,0"); // Truncated Wada history.
 
     publish(file, getRank() ? Rows{} : legacy_records(current, wada));
+    // A valid V1 archive must reject the opposite model before adopting state.
+    Ball_group incompatible;
+    incompatible.attrs.interactions.models = wada ? interactions::linear_vdw : interactions::wada;
+    fails([&]{ resume(incompatible, path); });
+    assert(!incompatible.attrs.allocated && incompatible.wada.matches(0, 0));
+    assert(random_engine::serialize_rng_state() == rng);
+    MPIsafe_barrier();
     writer = resume(target, path);
     const auto& l = target.attrs.interactions.linear;
     assert(l.max_overlap_fraction == 0.125 && l.stiffness_prefactor == 27);
@@ -265,6 +272,57 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
     assert(restored.attrs.simTimeElapsed == 0.375);
 }
 
+#ifndef GPU_ENABLE
+// Advance a live, sliding contact across a checkpoint. A fresh force
+// initialization on resume would lose the accumulated tangential displacement.
+void wada_continuation(const std::string& path, materials material)
+{
+    Ball_group source(2, interactions::wada), restored;
+    configure(source);
+    source.attrs.interactions.wada.material = material;
+    source.attrs.dt = 1e-13;
+    source.R[0] = source.R[1] = 1e-5;
+    source.JKRpropertiesInit(material);
+    source.setMass();
+    for (int i = 0; i < 2; ++i)
+        source.moi[i] = 0.4 * source.m[i] * source.R[i] * source.R[i];
+    source.JKRreducedInit();
+    source.pos[1] = {2e-5 - 1e-9, 0, 0};
+    source.vel[1].y = 1.0;
+    source.distances[0] = source.pos[1].x;
+    source.init_conditions_JKR();
+    std::unique_ptr<Writer> writer;
+    if (!getRank()) writer = create_v2_csv(path, 2);
+    save(source, 0, writer.get());
+    for (int i = 1; i <= 2; ++i) source.sim_one_step_JKR(i, false);
+    source.attrs.simTimeElapsed = 2 * source.attrs.dt;
+    save(source, 2, writer.get());
+    writer.reset();
+    MPIsafe_barrier();
+
+    restored.attrs.interactions.models = interactions::wada;
+    restored.attrs.interactions.wada.material = material;
+    writer = resume(restored, path);
+    assert(restored.attrs.start_step == 3);
+    assert(std::isfinite(source.w[0].z) && source.w[0].z != 0.0);
+    for (int step = 3; step <= 5; ++step) {
+        source.sim_one_step_JKR(step, false);
+        restored.sim_one_step_JKR(step, false);
+        for (int i = 0; i < 2; ++i) {
+            const auto& a = source.wada.q[i];
+            const auto& b = restored.wada.q[i];
+            assert(a.w == b.w && a.x == b.x && a.y == b.y && a.z == b.z);
+            for (int k = 0; k < 3; ++k) {
+                assert(source.pos[i][k] == restored.pos[i][k]);
+                assert(source.vel[i][k] == restored.vel[i][k]);
+                assert(source.w[i][k] == restored.w[i][k]);
+                assert(source.wada.n_hats[i][k] == restored.wada.n_hats[i][k]);
+            }
+        }
+    }
+}
+#endif
+
 void contact_history(const std::string& path)
 {
     Ball_group s(3, interactions::wada);
@@ -349,6 +407,12 @@ int main(int argc, char** argv)
     compatibility(dir+"linear_2_", false);
     compatibility(dir+"wada_2_", true);
     contact_history(dir+"3_trajectory.csv");
+#ifndef GPU_ENABLE
+    if (getSize() == 1) {
+        wada_continuation(dir+"carbon_2_trajectory.csv", amorphousCarbon);
+        wada_continuation(dir+"quartz_2_trajectory.csv", quartz);
+    }
+#endif
 #ifdef HDF5_ENABLE
     round_trip(dir+"fixed_2_",true,5);
     round_trip(dir+"extend_2_",true,0);

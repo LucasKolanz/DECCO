@@ -7,6 +7,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 namespace {
 void near(double actual, double expected)
@@ -113,6 +114,46 @@ void rejects_setup(Function fn)
     assert(false && "Expected invalid interaction setup");
 }
 
+void parameter_boundaries()
+{
+    using namespace interactions;
+    Ball_group group(2, linear_vdw);
+    auto& params = group.attrs.interactions;
+    auto& l = params.linear;
+    l.sliding_friction = l.rolling_friction = l.coefficient_of_restitution = 0;
+    l.stiffness_prefactor = l.loading_stiffness = l.unloading_stiffness = 1;
+    l.max_overlap_fraction = 0.1;
+    params.vdw = {0.0, 0.01};
+    validate_stage(group);
+
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    for (double* field : {&l.sliding_friction, &l.rolling_friction, &l.coefficient_of_restitution,
+                          &l.stiffness_prefactor, &l.max_overlap_fraction, &params.vdw.hamaker_constant,
+                          &params.vdw.min_effective_separation}) {
+        const double saved = *field;
+        for (double invalid : {-1.0, nan, inf}) {
+            *field = invalid;
+            rejects_setup([&] { validate_settings(group.attrs); });
+        }
+        *field = saved;
+    }
+    l.max_overlap_fraction = 0;
+    rejects_setup([&] { validate_settings(group.attrs); });
+    l.max_overlap_fraction = 0.1;
+
+    // Calibration can still be pending at configuration time, but not at stage entry.
+    for (double* field : {&l.loading_stiffness, &l.unloading_stiffness}) {
+        for (double invalid : {-1.0, nan, inf}) {
+            *field = invalid;
+            validate_settings(group.attrs);
+            rejects_setup([&] { validate_stage(group); });
+        }
+        *field = 1;
+    }
+    validate_stage(group);
+}
+
 void model_setup()
 {
     using namespace interactions;
@@ -139,6 +180,18 @@ void model_setup()
     rejects_setup([&] { validate_wada_timestep(group); });
     initialize_pairs(group);
     validate_wada_timestep(group);
+    // A correctly sized array alone does not make calibration safe.
+    for (double* field : {&group.wada.a0[0], &group.wada.reducedR[0],
+                          &group.wada.reducedGamma[0], &group.m[0]}) {
+        const double saved = *field;
+        for (double invalid : {0.0, -1.0, std::numeric_limits<double>::infinity(),
+                               std::numeric_limits<double>::quiet_NaN()}) {
+            *field = invalid;
+            rejects_setup([&] { validate_wada_timestep(group); });
+        }
+        *field = saved;
+    }
+    validate_wada_timestep(group);
     near(group.wada.reducedR[0], 1.2);
     near(group.m[0], 7);
     group.wada.n_hats.pop_back();
@@ -162,6 +215,7 @@ void single_particle(bool jkr)
 }
 int main()
 {
+    parameter_boundaries();
     model_setup();
     centered_setup(false,false);
     centered_setup(false,true);

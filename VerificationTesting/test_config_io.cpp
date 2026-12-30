@@ -145,6 +145,12 @@ int main(int argc, char** argv)
     sparse["contactModel"] = "wada";
     sparse["attractionModel"] = "none";
     assert(rejected(sparse)); // JKR material must be explicit with the supplied template.
+    auto carbon = sparse;
+    carbon["material"] = "amorphousCarbon";
+    const auto carbon_params = parse_job(carbon).attrs.interactions;
+    assert(carbon_params.models.uses_wada() && carbon_params.wada.material == amorphousCarbon);
+    carbon["material"] = "unknown";
+    assert(rejected(carbon));
     sparse["material"] = "quartz";
     auto welded_wada = sparse;
     welded_wada["weld"] = true;
