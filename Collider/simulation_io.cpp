@@ -1,3 +1,9 @@
+/**
+ * @file simulation_io.cpp
+ * @brief Coordinate particle recording, stage discovery and completion.
+ * @ingroup decco_stage_io
+ * @see @ref decco_execution_guide
+ */
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "interactions/interaction_dispatch.hpp"
 #include "interactions/interaction_initialization.hpp"

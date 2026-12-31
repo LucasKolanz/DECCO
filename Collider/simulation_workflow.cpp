@@ -2,6 +2,7 @@
  * @file simulation_workflow.cpp
  * @brief Select the job workflow, seed fresh runs and coordinate continuation.
  * @ingroup decco_simulation_setup
+ * @see @ref decco_execution_guide
  */
 #include "interactions/interaction_dispatch.hpp"
 #include "simulation_workflow.hpp"

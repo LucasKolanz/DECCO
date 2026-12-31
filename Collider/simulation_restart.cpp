@@ -1,3 +1,9 @@
+/**
+ * @file simulation_restart.cpp
+ * @brief Publish and restore collective CPU checkpoints.
+ * @ingroup decco_stage_io
+ * @see @ref decco_execution_guide
+ */
 #include "simulation_restart.hpp"
 #include "../utilities/rotation.hpp"
 #include "../utilities/matrix3.hpp"
@@ -269,6 +275,7 @@ void gather_pairs(Ball_group& s)
             }
         };
         for (int j=0; j<n; ++j) if ((start+j)%ranks == rank) copy(j,false);
+        // Each slot has one owner. All other ranks contribute zero bits.
         MPI_Reduce(send.data(), received.data(), n*width, MPI_UINT64_T, MPI_BOR, 0, MPI_COMM_WORLD);
         if (!rank) for (int j=0; j<n; ++j) copy(j,true);
     }
@@ -328,6 +335,7 @@ void commit(Ball_group& s, Step step, Writer* writer, std::optional<Energy> ener
         Archive ar{nullptr, &out};
         transfer(ar, snap, s);
         out.close();
+        // Publish the boundary only after flushing output and closing the archive.
         fs::rename(tmp, files.restart());
     });
 }

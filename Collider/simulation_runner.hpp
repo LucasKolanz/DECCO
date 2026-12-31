@@ -3,6 +3,7 @@
  * @brief Advance CPU trajectories and coordinate saving and completion.
  * @ingroup decco_integration
  * @see @ref decco_integration_guide
+ * @see @ref decco_execution_guide
  */
 #pragma once
 class Ball_group;

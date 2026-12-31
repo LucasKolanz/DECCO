@@ -94,6 +94,8 @@ On export, decco::io::Writer::append_frame() validates a snapshot before enterin
 
 ## Which writer handles a running simulation?
 
+See @ref decco_execution_guide for the calling sequence and a worked recovery example.
+
 The CPU entry points `run` and `run_v2` in `Collider/simulation_runner.cpp` call the same integration loop. On a save, `simulation_io::record_frame` chooses the output path. This distinction matters when a change appears in converted data but has no effect on a running legacy job.
 
 | Path | Code responsible for output |

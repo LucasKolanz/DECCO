@@ -1,7 +1,9 @@
 /**
  * @file simulation_restart.hpp
  * @brief Collective CPU checkpoints for CSV and HDF5 trajectories.
+ * @ingroup decco_stage_io
  * @details See @ref restart_interactions for wire versions and migration.
+ * @see @ref decco_execution_guide
  */
 #pragma once
 #include "../data/data_io.hpp"
@@ -10,22 +12,31 @@
 
 class Ball_group;
 
+/// @ingroup decco_stage_io
+/// @brief Coordinate rank-local state with the published v2 output boundary.
 namespace simulation_restart {
 using namespace decco::io;
 
-// One buffer per integration run. Each rank counts saves, only rank zero
-// holds snapshots. Discarding a partial batch leaves the last checkpoint valid.
+/// @ingroup decco_stage_io
+/// @brief Count saves on every rank and hold pending frames on rank zero.
+/// @details Destruction discards pending frames. The final scheduled save commits them.
 class FrameBuffer {
 public:
+    /// Borrow the stage writer for this run. Non-root ranks pass null.
     explicit FrameBuffer(Writer* writer) : writer_(writer) {}
     FrameBuffer(const FrameBuffer&) = delete;
     FrameBuffer& operator=(const FrameBuffer&) = delete;
+    /// @brief Queue a snapshot or publish a batch collectively.
+    /// @param[in,out] state Live stage with a positive output buffer size.
+    /// @param[in] completed Update index at the current physical time.
+    /// @param[in] energy Diagnostics for the frame on rank zero.
+    /// @details Step zero, the final update and a full batch force a commit.
     void record(Ball_group& state, Step completed, const Energy& energy);
 
 private:
-    Writer* writer_;
-    std::vector<Frame> pending_;
-    int queued_ = 0;
+    Writer* writer_; ///< Borrowed until the runner returns.
+    std::vector<Frame> pending_; ///< Root snapshots preceding the live frame.
+    int queued_ = 0; ///< Same count on every participating rank.
 };
 
 /// Call collectively on the CPU at a completed step. Only rank zero owns a

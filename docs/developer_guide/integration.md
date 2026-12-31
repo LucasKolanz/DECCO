@@ -156,6 +156,8 @@ v2 stage, the next update is the committed step plus one.
 
 ### Regular saves and the final frame
 
+See @ref decco_execution_guide for the distinction between a requested frame and a committed restart.
+
 Let @f$D@f$ be `timeResolution` in seconds. The implementation uses
 
 - `floor(D / dt)` when `D / dt > 1`.

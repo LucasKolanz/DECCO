@@ -1,5 +1,7 @@
 # CPU restart API for v2 output
 
+See @ref decco_execution_guide for stage selection, acceptance and an interrupted run.
+
 Set `"dataSchema": "v2"` in input.json to use the CPU stage runner.
 Choose `"dataFormat": "csv"` or `"dataFormat": "h5"`. The latter requires
 a build with HDF5_TEST=1. Missing dataSchema inherits the shared default, currently legacy. The two CPU paths share the integration loop. GPU output
