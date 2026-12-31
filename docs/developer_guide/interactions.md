@@ -18,6 +18,7 @@ To trace a run, start with the question that matches the behavior you see.
 
 See @ref decco_interactions for the API and @ref decco_configuration_defaults
 for the input keys, units and supported combinations.
+See @ref decco_force_math for the equations and recorded energy conventions.
 
 ## From two input keys to one CPU workflow
 

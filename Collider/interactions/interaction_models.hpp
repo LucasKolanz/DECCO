@@ -3,6 +3,7 @@
  * @ingroup decco_ball_group
  * @brief Model selection, stage state, pair traversal and contact laws.
  * @details See @ref decco_interaction_guide for the path from input to checkpoint.
+ * See @ref decco_force_math for forces, torques and timestep selection.
  */
 
 /**
