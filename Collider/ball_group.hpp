@@ -403,6 +403,7 @@ public:
      * @param[in] path Directory containing input.json.
      * @param[in] index Explicit stage index for aggregation input, or a negative value for normal job
      * initialization.
+     * @see @ref decco_startup_guide
      * @warning Automatic legacy restart discovery can remove incomplete output. Construction can
      * perform file I/O and terminate on invalid input.
      */

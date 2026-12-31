@@ -7,6 +7,9 @@ the strict JSON template. Keep the backward compatibility warning in the
 
 ## From job input to simulation state
 
+See @ref decco_startup_guide for constructor selection, mode-specific setup
+and the choice between a fresh stage and checkpoint continuation.
+
 @dot
 digraph settings {
   graph [bgcolor="transparent", nodesep=0.25, ranksep=0.33, pad=0.1];

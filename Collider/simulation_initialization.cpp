@@ -1,3 +1,8 @@
+/**
+ * @file simulation_initialization.cpp
+ * @brief Build a stage from generated particles or an input trajectory.
+ * @ingroup decco_simulation_setup
+ */
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "interactions/interaction_initialization.hpp"
 #include "interactions/interaction_validation.hpp"

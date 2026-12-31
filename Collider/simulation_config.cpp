@@ -1,3 +1,8 @@
+/**
+ * @file simulation_config.cpp
+ * @brief Resolve defaults and translate input into simulation settings.
+ * @ingroup decco_simulation_setup
+ */
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "interactions/interaction_validation.hpp"
 #include "simulation_config.hpp"
