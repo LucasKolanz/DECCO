@@ -1,4 +1,5 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "interactions/interaction_dispatch.hpp"
 #include "simulation_runner.hpp"
 #ifndef GPU_ENABLE
 #include "ball_group.hpp"
@@ -117,23 +118,30 @@ Counter integrate_impl(Ball_group& s, Counter first, Output output, decco::io::W
     return current;
 }
 
-Counter integrate(Ball_group& s, Counter first, Output output, decco::io::Writer* writer)
-{
-    const auto models = s.attrs.interactions.models;
-    if (models.uses_wada())
-        return integrate_impl<ContactModel::Wada, AttractionModel::None>(s, first, output, writer);
-    if (models.dry_linear())
-        return integrate_impl<ContactModel::LinearHysteretic, AttractionModel::None>(s, first, output, writer);
-    return integrate_impl<ContactModel::LinearHysteretic, AttractionModel::VanDerWaals>(s, first, output, writer);
-}
 } // namespace
 
 void simulation_runner::run_v2(Ball_group& state, decco::io::Writer* writer)
 {
-    integrate(state, state.attrs.start_step, Output::v2, writer);
+    interactions::dispatch(state.attrs.interactions.models, [&](auto physics) {
+        run_v2(physics, state, writer);
+    });
+}
+
+template<class Physics>
+void simulation_runner::run_v2(Physics, Ball_group& state, decco::io::Writer* writer)
+{
+    integrate_impl<Physics::contact, Physics::attraction>(state, state.attrs.start_step, Output::v2, writer);
 }
 
 bool simulation_runner::run(Ball_group& state, unsigned long long start_step)
+{
+    return interactions::dispatch(state.attrs.interactions.models, [&](auto physics) {
+        return run(physics, state, start_step);
+    });
+}
+
+template<class Physics>
+bool simulation_runner::run(Physics, Ball_group& state, unsigned long long start_step)
 {
     if (!state.attrs.skip && start_step < state.attrs.steps)
         throw std::invalid_argument("Legacy recording interval must be positive");
@@ -157,7 +165,8 @@ bool simulation_runner::run(Ball_group& state, unsigned long long start_step)
     MPIsafe_print(std::cerr,message);
 
 
-    const auto next_step = integrate(state, start_step, Output::legacy, nullptr);
+    const auto next_step = integrate_impl<Physics::contact, Physics::attraction>(
+        state, start_step, Output::legacy, nullptr);
 
     //if this is an aggregation job, make sure the final state is all connected (we didnt miss the target)
     if (state.isAggregation())
@@ -200,4 +209,11 @@ bool simulation_runner::run(Ball_group& state, unsigned long long start_step)
     state.attrs.isConnectedFails = 0;
     return true;
 }
+
+template bool simulation_runner::run(interactions::LinearVdw, Ball_group&, unsigned long long);
+template bool simulation_runner::run(interactions::LinearNone, Ball_group&, unsigned long long);
+template bool simulation_runner::run(interactions::Wada, Ball_group&, unsigned long long);
+template void simulation_runner::run_v2(interactions::LinearVdw, Ball_group&, decco::io::Writer*);
+template void simulation_runner::run_v2(interactions::LinearNone, Ball_group&, decco::io::Writer*);
+template void simulation_runner::run_v2(interactions::Wada, Ball_group&, decco::io::Writer*);
 #endif

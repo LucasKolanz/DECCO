@@ -1,4 +1,7 @@
+#include "interactions/interaction_dispatch.hpp"
 #include "simulation_workflow.hpp"
+#include "simulation_runner.hpp"
+#include "aggregate_growth.hpp"
 #include "ball_group.hpp"
 #include "simulation_initialization.hpp"
 #include "simulation_config.hpp"
@@ -32,30 +35,46 @@ int set_seed_from_input(const std::string& directory, const std::string& seed_fi
 }
 
 namespace {
-void runCustom(std::string path)
+template<class Physics>
+bool run_legacy(Physics physics, Ball_group& state, unsigned long long first)
+{
+#ifdef GPU_ENABLE
+    return state.sim_looper(first);
+#else
+    return simulation_runner::run(physics, state, first);
+#endif
+}
+
+template<class Physics>
+void runCustom(Physics physics, std::string path)
 {
     Ball_group O = Ball_group(path,-1);
+    Physics::check_input(O.attrs.interactions.models);
     O.sim_init_write(O.attrs.num_particles);
-    O.sim_looper(1);
+    run_legacy(physics, O, 1);
     O.freeMemory();
 }
 
-void runCollider(std::string path, StateCheck check)
+template<class Physics>
+void runCollider(Physics physics, std::string path, StateCheck check)
 {
     Ball_group O = Ball_group(path);
+    Physics::check_input(O.attrs.interactions.models);
 
     if (check) check(O);
     O.sim_init_write(O.attrs.num_particles);
-    O.sim_looper(O.attrs.start_step);
+    run_legacy(physics, O, O.attrs.start_step);
     O.freeMemory();
     return;
 }
 
-void runAggregation(std::string path, int num_balls, StateCheck check)
+template<class Physics>
+void runAggregation(Physics physics, std::string path, int num_balls, StateCheck check)
 {
     int world_rank = getRank();
 
     Ball_group O = Ball_group(path);
+    Physics::check_input(O.attrs.interactions.models);
     if (check) check(O);
 
     std::string message;
@@ -68,7 +87,7 @@ void runAggregation(std::string path, int num_balls, StateCheck check)
     }
     else if (O.attrs.mid_sim_restart && (O.attrs.typeSim == BCCA || O.attrs.typeSim == BPCA))
     {
-        O.sim_looper(O.attrs.start_step);
+        run_legacy(physics, O, O.attrs.start_step);
         O.attrs.start_index = O.attrs.num_particles;
     }
 
@@ -77,7 +96,7 @@ void runAggregation(std::string path, int num_balls, StateCheck check)
 
     while (O.attrs.num_particles < num_balls || loop_counter >= max_loops)
     {
-        O = O.add_projectile(O.attrs.typeSim);
+        O = aggregate_growth::append_projectile(physics, O, O.attrs.typeSim);
 
         if (world_rank == 0)
         {
@@ -85,12 +104,13 @@ void runAggregation(std::string path, int num_balls, StateCheck check)
             std::cerr<<"Asking for "<<O.attrs.OMPthreads<<" thread(s)."<<std::endl;
         }
 
-        bool success = O.sim_looper(1);
+        bool success = run_legacy(physics, O, 1);
         if (!success)
         {
             O.data->deleteData();
             int isConnectedFails = O.attrs.isConnectedFails;
             O = Ball_group(path);
+            Physics::check_input(O.attrs.interactions.models);
             if (check) check(O);
             O.attrs.isConnectedFails = isConnectedFails;
         }
@@ -112,23 +132,24 @@ void runAggregation(std::string path, int num_balls, StateCheck check)
     return;
 }
 
-void runRelax(std::string path, StateCheck check)
+template<class Physics>
+void runRelax(Physics physics, std::string path, StateCheck check)
 {
     int world_rank = getRank();
     Ball_group O = Ball_group(path);
+    Physics::check_input(O.attrs.interactions.models);
     if (check) check(O);
 
     if (world_rank == 0)
     {
         O.sim_init_write(O.attrs.relax_index);
     }
-    O.sim_looper(1);
+    run_legacy(physics, O, 1);
 }
 
-} // namespace
-
 #ifndef GPU_ENABLE
-void run_v2(Ball_group& s, const std::string& input, StateCheck check)
+template<class Physics>
+void run_v2_job(Physics physics, Ball_group& s, const std::string& input, StateCheck check)
 {
     auto& a = s.attrs;
     const bool growth = s.isAggregation();
@@ -147,7 +168,7 @@ void run_v2(Ball_group& s, const std::string& input, StateCheck check)
         simulation_initialization::initialize_configured(s,folder,-1);
         if (check && a.typeSim != custom) check(s);
         if (!growth || a.num_particles == a.N) {
-            simulation_io::run_stage(s,nullptr);
+            simulation_io::run_stage(physics, s,nullptr);
             return;
         }
     } else {
@@ -162,7 +183,7 @@ void run_v2(Ball_group& s, const std::string& input, StateCheck check)
         auto writer = simulation_io::resume_stage(s,path,done);
         if (a.num_particles != n)
             throw std::runtime_error("Restart does not match stage name");
-        if (!done && !simulation_io::run_stage(s,std::move(writer))) {
+        if (!done && !simulation_io::run_stage(physics, s,std::move(writer))) {
             // Rebuild the target but keep the draws consumed by the failed attempt.
             const auto rng = random_engine::serialize_rng_state();
             const int failures = a.isConnectedFails + 1;
@@ -189,23 +210,24 @@ void run_v2(Ball_group& s, const std::string& input, StateCheck check)
         target.attrs.start_index = a.num_particles;
         target.attrs.simTimeElapsed = 0;
         target.attrs.mid_sim_restart = false;
-        auto candidate = target.add_projectile(a.typeSim);
+        auto candidate = aggregate_growth::append_projectile(physics, target, a.typeSim);
         if (candidate.attrs.num_particles <= a.num_particles)
             throw std::runtime_error("Growth stage did not add particles");
         candidate.attrs.simTimeElapsed = 0;
-        if (simulation_io::run_stage(candidate,nullptr)) s = std::move(candidate);
+        if (simulation_io::run_stage(physics, candidate,nullptr)) s = std::move(candidate);
         else if (++a.isConnectedFails >= a.maxConnectedFails)
             throw std::runtime_error("Too many disconnected aggregates");
     }
 }
 #endif
 
-void run(Ball_group& job, const std::string& location)
+template<class Physics>
+void run_job(Physics physics, Ball_group& job, const std::string& location)
 {
     auto& a = job.attrs;
     if (a.v2) {
 #ifndef GPU_ENABLE
-        run_v2(job, location, simulation_config::validate_state);
+        run_v2_job(physics, job, location, simulation_config::validate_state);
         return;
 #else
         throw std::runtime_error("v2 requires the CPU build");
@@ -214,21 +236,38 @@ void run(Ball_group& job, const std::string& location)
     a.seed = set_seed_from_input(location, a.output_folder + "seedFile.txt");
     switch (a.typeSim) {
     case collider:
-        runCollider(a.output_folder, simulation_config::validate_state);
+        runCollider(physics, a.output_folder, simulation_config::validate_state);
         break;
     case BPCA:
     case BCCA:
     case BAPA:
-        runAggregation(a.output_folder, a.N, simulation_config::validate_state);
+        runAggregation(physics, a.output_folder, a.N, simulation_config::validate_state);
         break;
     case relax:
-        runRelax(a.output_folder, simulation_config::validate_state);
+        runRelax(physics, a.output_folder, simulation_config::validate_state);
         break;
     case custom:
-        runCustom(a.output_folder);
+        runCustom(physics, a.output_folder);
         break;
     default:
         throw std::invalid_argument("Unknown simulation type");
     }
+}
+} // namespace
+
+#ifndef GPU_ENABLE
+void run_v2(Ball_group& state, const std::string& input, StateCheck check)
+{
+    interactions::dispatch(state.attrs.interactions.models, [&](auto physics) {
+        run_v2_job(physics, state, input, check);
+    });
+}
+#endif
+
+void run(Ball_group& job, const std::string& location)
+{
+    interactions::dispatch(job.attrs.interactions.models, [&](auto physics) {
+        run_job(physics, job, location);
+    });
 }
 } // namespace simulation_workflow

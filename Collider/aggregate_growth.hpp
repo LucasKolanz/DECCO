@@ -13,6 +13,9 @@ Ball_group make_bpca_projectile(Ball_group& target);
 Ball_group make_bcca_projectile(Ball_group& target, const bool symmetric);
 Ball_group make_bapa_projectile(Ball_group& target);
 Ball_group append_projectile(Ball_group& target, const simType simtype);
+/// Production overload for a job with its physics already selected.
+template<class Physics>
+Ball_group append_projectile(Physics, Ball_group& target, const simType simtype);
 }
 
 #endif

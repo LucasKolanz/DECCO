@@ -1,6 +1,9 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "interactions/interaction_dispatch.hpp"
 #include "interactions/interaction_initialization.hpp"
 #include "aggregate_growth.hpp"
+#include "initial_forces.hpp"
+#include "interactions/interaction_validation.hpp"
 #include <iostream>
 #include "../utilities/random_sampling.hpp"
 #include "../utilities/random_engine.hpp"
@@ -263,6 +266,14 @@ Ball_group aggregate_growth::make_bapa_projectile(Ball_group& target)
 
 Ball_group aggregate_growth::append_projectile(Ball_group& target, const simType simtype)
 {
+    return interactions::dispatch(target.attrs.interactions.models, [&](auto physics) {
+        return append_projectile(physics, target, simtype);
+    });
+}
+
+template<class Physics>
+Ball_group aggregate_growth::append_projectile(Physics, Ball_group& target, const simType simtype)
+{
     // Load file data:
     MPIsafe_print(std::cerr,"Add Projectile\n");
 
@@ -323,8 +334,18 @@ Ball_group aggregate_growth::append_projectile(Ball_group& target, const simType
         new_group.calibrate_dt(0, target.attrs.v_custom);
     }
 
-    interactions::initialize_forces(new_group);
+    if constexpr (Physics::contact == ContactModel::Wada) {
+        initial_forces::init_conditions_JKR(new_group);
+    } else {
+        interactions::validate_execution(new_group.attrs.interactions.models, new_group.attrs.weld);
+        interactions::validate_storage(new_group);
+        initial_forces::init_conditions<Physics::attraction>(new_group);
+    }
     new_group.to_origin();
 
     return new_group;
 }
+
+template Ball_group aggregate_growth::append_projectile(interactions::LinearVdw, Ball_group&, simType);
+template Ball_group aggregate_growth::append_projectile(interactions::LinearNone, Ball_group&, simType);
+template Ball_group aggregate_growth::append_projectile(interactions::Wada, Ball_group&, simType);

@@ -20,12 +20,12 @@
 namespace {
 using namespace decco::io;
 
-void continuation(const std::string& folder, bool h5)
+void continuation(const std::string& folder, bool h5, bool dry = false)
 {
     if (!getRank()) fs::create_directories(folder);
     MPIsafe_barrier();
     const auto path = folder + (h5 ? "2_data.h5" : "2_trajectory.csv");
-    Ball_group initial(2, interactions::linear_vdw);
+    Ball_group initial(2, dry ? interactions::linear_none : interactions::linear_vdw);
     auto& a = initial.attrs;
     a.typeSim = collider;
     a.output_folder = folder;
@@ -36,7 +36,7 @@ void continuation(const std::string& folder, bool h5)
     a.steps = 6;
     a.simTimeElapsed = 0;
     a.G = 0;
-    a.interactions.vdw.hamaker_constant = 0;
+    a.interactions.vdw.hamaker_constant = dry ? 10 : 0;
     a.interactions.linear.sliding_friction = 0;
     a.interactions.linear.rolling_friction = 0;
     a.interactions.linear.loading_stiffness = 8;
@@ -66,7 +66,7 @@ void continuation(const std::string& folder, bool h5)
     if (!getRank()) {
         const nlohmann::json input = {{"simType", "collider"}, {"output_folder", folder},
             {"dataSchema", "v2"}, {"dataFormat", h5 ? "h5" : "csv"},
-            {"contactModel", "linearHysteretic"}, {"attractionModel", "vdw"}, {"weld", false}};
+            {"contactModel", "linearHysteretic"}, {"attractionModel", dry ? "none" : "vdw"}, {"weld", false}};
         std::ofstream(folder+"input.json") << input;
     }
     MPIsafe_barrier();
@@ -93,6 +93,7 @@ void continuation(const std::string& folder, bool h5)
     reader.reset();
 
     Ball_group restored;
+    restored.attrs.interactions.models = a.interactions.models;
     restored.attrs.typeSim = collider;
     auto closed = simulation_restart::resume(restored,path,true);
     assert(!closed && !restored.attrs.mid_sim_restart);
@@ -419,6 +420,7 @@ int main(int argc, char** argv)
     assert(argc == 2);
 #ifndef GPU_ENABLE
     continuation(std::string(argv[1])+"/csv/",false);
+    continuation(std::string(argv[1])+"/dry/",false,true);
     if (getSize() == 1) compare_schemas(std::string(argv[1])+"/csv/",Format::csv);
 #ifdef HDF5_ENABLE
     continuation(std::string(argv[1])+"/h5/",true);

@@ -50,5 +50,8 @@ std::unique_ptr<decco::io::Writer> resume_stage(Ball_group& state, const std::st
 std::string output(const Ball_group& state);
 // Own the writer through integration and finalize or reject the stage.
 bool run_stage(Ball_group& state, std::unique_ptr<decco::io::Writer> writer);
+/// Production overload for a job with its physics already selected.
+template<class Physics>
+bool run_stage(Physics, Ball_group& state, std::unique_ptr<decco::io::Writer> writer);
 #endif
 }

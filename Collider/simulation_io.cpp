@@ -1,4 +1,5 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
+#include "interactions/interaction_dispatch.hpp"
 #include "interactions/interaction_initialization.hpp"
 #include "simulation_io.hpp"
 #include "ball_group.hpp"
@@ -839,6 +840,14 @@ void complete_stage(const std::string& base)
 
 bool run_stage(Ball_group& s, std::unique_ptr<Writer> writer)
 {
+    return interactions::dispatch(s.attrs.interactions.models, [&](auto physics) {
+        return run_stage(physics, s, std::move(writer));
+    });
+}
+
+template<class Physics>
+bool run_stage(Physics physics, Ball_group& s, std::unique_ptr<Writer> writer)
+{
     auto& a = s.attrs;
     const auto path = output(s);
     const auto base = prefix(path);
@@ -849,7 +858,7 @@ bool run_stage(Ball_group& s, std::unique_ptr<Writer> writer)
         a.start_step = 1;
         writer = open_stage(s, path);
     }
-    simulation_runner::run_v2(s, writer.get());
+    simulation_runner::run_v2(physics, s, writer.get());
     writer.reset();
     a.mid_sim_restart = false;
     if (s.isAggregation() && !connectivity::is_connected(s.pos,s.R,a.num_particles)) {
@@ -860,5 +869,9 @@ bool run_stage(Ball_group& s, std::unique_ptr<Writer> writer)
     a.isConnectedFails = 0;
     return true;
 }
+
+template bool run_stage(interactions::LinearVdw, Ball_group&, std::unique_ptr<Writer>);
+template bool run_stage(interactions::LinearNone, Ball_group&, std::unique_ptr<Writer>);
+template bool run_stage(interactions::Wada, Ball_group&, std::unique_ptr<Writer>);
 #endif
 } // namespace simulation_io

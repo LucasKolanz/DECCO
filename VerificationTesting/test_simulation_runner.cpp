@@ -1,6 +1,7 @@
 // Short CPU orchestration fixtures with temporary CSV output; no contact events.
 #include "../Collider/ball_group.hpp"
 #include "../Collider/simulation_runner.hpp"
+#include "../Collider/interactions/interaction_dispatch.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -10,6 +11,32 @@
 #include <stdexcept>
 
 namespace {
+void model_dispatch()
+{
+    using namespace interactions;
+    for (auto models : {linear_vdw, linear_none, wada}) {
+        int calls = 0;
+        const auto selected = dispatch(models, [&](auto physics) {
+            using Selected = decltype(physics);
+            ++calls;
+            assert(Selected::contact == models.contact_model);
+            assert(Selected::attraction == models.attraction_model);
+            Selected::check_input(models);
+            bool changed = false;
+            try { Selected::check_input(models.dry_linear() ? linear_vdw : linear_none); }
+            catch (const std::invalid_argument&) { changed = true; }
+            assert(changed);
+            return Selected::contact;
+        });
+        assert(selected == models.contact_model && calls == 1);
+    }
+    bool rejected = false;
+    try {
+        dispatch({ContactModel::Wada, AttractionModel::VanDerWaals}, [](auto) { assert(false); });
+    } catch (const std::invalid_argument&) { rejected = true; }
+    assert(rejected);
+}
+
 void near(double actual, double expected)
 {
     assert(std::isfinite(actual));
@@ -126,6 +153,7 @@ void connectivity(const std::string& folder, bool connected)
 }
 int main(int argc, char** argv)
 {
+    model_dispatch();
     assert(argc==2);
     const std::string root=argv[1];
     cadence(root+"/sparse",1,6,2,false,0,{2,4},{0.2,0.4});

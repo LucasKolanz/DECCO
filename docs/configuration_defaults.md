@@ -132,6 +132,18 @@ The Wada model keeps its fixed rolling threshold and normal damping ratios in
 0.0132. The sliding threshold depends on the particle pair and is computed
 during contact evaluation.
 
+### CPU model selection
+
+After input parsing, `simulation_workflow::run` calls `interactions::dispatch`
+once per job. The selected C++ type carries both models through the legacy or
+v2 workflow. Growth stages, retries and resumed trajectories use that same
+type for integration. The timestep loop calls the specialized force kernel
+directly. An independent call to a standalone runner selects its own model.
+
+Initialization, storage checks, timestep calibration and checkpoint I/O still
+use the model settings as needed. A legacy job that rereads a different model
+pair fails before integration. A v2 restart must match the saved model pair.
+
 ### When Collider checks a model
 
 `InteractionModels::capabilities()` defines which model pairs have an

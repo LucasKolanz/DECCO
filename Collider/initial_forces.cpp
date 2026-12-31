@@ -29,6 +29,15 @@ void initial_forces::init_conditions_JKR(Ball_group& state)
 
 void initial_forces::init_conditions(Ball_group& state)
 {
+    if (state.attrs.interactions.models.dry_linear())
+        init_conditions<AttractionModel::None>(state);
+    else
+        init_conditions<AttractionModel::VanDerWaals>(state);
+}
+
+template<AttractionModel Attraction>
+void initial_forces::init_conditions(Ball_group& state)
+{
     if (state.attrs.weld)
     {
         state.init_weld_vectors();
@@ -40,11 +49,8 @@ void initial_forces::init_conditions(Ball_group& state)
         state.aacc[i] = {0.0,0.0,0.0};
     }
 
-    if (state.attrs.interactions.models.dry_linear())
-        pair_interactions::accumulate<ContactModel::LinearHysteretic, true, AttractionModel::None>(
-            state, 0, 1, 0, true);
-    else
-        pair_interactions::accumulate<ContactModel::LinearHysteretic, true>(state, 0, 1, 0, true);
+    pair_interactions::accumulate<ContactModel::LinearHysteretic, true, Attraction>(
+        state, 0, 1, 0, true);
 
     if (state.attrs.weld)
     {
@@ -59,3 +65,6 @@ void initial_forces::init_conditions(Ball_group& state)
     }
 
 }
+
+template void initial_forces::init_conditions<AttractionModel::None>(Ball_group&);
+template void initial_forces::init_conditions<AttractionModel::VanDerWaals>(Ball_group&);
