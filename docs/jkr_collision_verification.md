@@ -1,5 +1,7 @@
 # Verify JKR collisions with both materials {#decco_jkr_verification}
 
+See @ref decco_verification_guide for test selection and comparison criteria.
+
 Use the two **unwelded CPU** cases, `quartz_particles` and
 `amorphousCarbon_particles`. Their jobs set `contactModel` to `wada`,
 `attractionModel` to `none` and `weld` to false. The name JKR remains in

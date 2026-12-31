@@ -1,5 +1,7 @@
 # From job dispatch to a completed stage {#decco_execution_guide}
 
+See @ref decco_verification_guide for test selection and comparison criteria.
+
 A job selects its physics once. A growth job can then run many stages,
 each with its own clock and output files. Within a stage, a **step**
 advances the particles, a **frame** captures one state, and a **commit**

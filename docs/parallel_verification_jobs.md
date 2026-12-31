@@ -1,10 +1,15 @@
 # Parallel local verification jobs
 
-Run up to four simulations globally across the enabled suites:
+See @ref decco_verification_guide for test selection and interpreting reports.
+
+The following commands are alternatives. Each launches simulations.
+Choose a fresh attempt ID for each new result set.
 
 ```sh
 bash VerificationTesting/run_tests.sh -j 4 --attempt-id 2
-# Positional count is also accepted:
+# Use all allowed physical cores for the 11-job profile
+bash VerificationTesting/run_tests.sh -j all --data-schema v2 --include-jkr --attempt-id 3
+# Positional count is also accepted
 bash VerificationTesting/run_tests.sh 4 --attempt-id 2
 ```
 
@@ -18,9 +23,9 @@ restricts these jobs, but does not reserve cores against unrelated programs.
 The runner builds once, prepares the welding, collision, growth and recording
 suites sequentially, then runs one shared queue of individual simulation jobs.
 This avoids simultaneous make commands and separate per-suite concurrency limits.
-Growth stages stay sequential within their simulation. The previously disabled
-big-box and large welding cases remain excluded. Edit the suites list in
-VerificationTesting/run_verification_jobs.py to adjust the enabled cases.
+Growth stages stay sequential within their simulation. Both schemas have nine
+standard jobs. Explicitly requesting quick or full JKR adds two v2 jobs.
+Big-box and large welding cases remain excluded.
 
 Options:
 
@@ -40,8 +45,5 @@ prepared job folders as JSON lines instead of executing them. Existing direct
 local and Slurm usage is retained; run_tests.sh itself is a local Linux runner.
 The welding generator now accepts --executable and --data-dir as well.
 
-Tests: test_parallel_verification.py covers physical-core selection, global
-concurrency, affinity, logs and failure cleanup with fake executables/mocks.
-A deferred-queue test is added to test_verification_jobs.py. They are discovered
-by unit_tests.sh. Python and shell syntax were checked; unit tests and simulations
-were not run during preparation, as requested.
+Run `bash VerificationTesting/unit_tests.sh python` for tests of physical
+core selection, concurrency, affinity, logs, failure cleanup and job preparation.

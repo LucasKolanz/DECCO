@@ -21,7 +21,11 @@ for DECCO's dissipative collisions; these plots do not assume otherwise.
 
 ## Run
 
-Use the same attempt ID as `run_tests.sh` (currently 1), and replace the data root:
+Use the same attempt ID as `run_tests.sh`. To generate all enabled figures
+and CSV exports for attempt 1 without opening windows, run
+`bash VerificationTesting/plot_tests.sh --attempt-id 1 --output plots_1 --no-show`.
+See the [verification guide](../docs/developer_guide/verification.md)
+for baseline comparisons. To plot individual cases, replace the data root below.
 
 ```bash
 python3 VerificationTesting/gen_collision_verification_plots.py \
@@ -35,14 +39,14 @@ python3 VerificationTesting/gen_growth_verification_plots.py \
 
 These write `head_on.png`, `head_on_energy.png`, `BPCA.png`, and
 `BPCA_energy.png`. Use `--energy-output` to choose the energy filename separately.
-Omit `--no-show` to display figures as well as saving them. `plot_tests.sh` now
-includes both collision cases and both growth modes, saves their new plots
-without opening windows, and retains its existing welding invocation. Output
-files are written to the current working directory and replaced if rerun.
-Run from an output directory if you want to keep different attempts separate.
+Omit `--no-show` to display figures as well as saving them. The wrapper includes welding,
+collision, growth and recording plots. It also processes both JKR cases
+when the attempt has a JKR directory. Its default output directory is the
+current directory. Choose a separate output directory for each attempt
+to avoid replacing earlier figures.
 
 For large growth runs, select a readable subset with `--stages 3 5 8`.
-Without that option, every numeric `<index>_simData.csv` stage is included.
+Without that option, the plotter includes all discovered stages.
 The collision plotter chooses the largest index by default; `--data-index`
 selects another. Stage index and actual particle count are both shown in legends.
 
@@ -139,5 +143,4 @@ and initial states. It loads both particle trajectories into memory, appropriate
 for these small verification jobs.
 
 For headless use, invoke the script with `--no-show`. Alignment unit tests are
-included in the existing Python discovery runner. Tests and simulations were not
-run during preparation; Python and shell syntax were checked.
+included in `bash VerificationTesting/unit_tests.sh python`.

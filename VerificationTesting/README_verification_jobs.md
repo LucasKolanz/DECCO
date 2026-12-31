@@ -1,9 +1,11 @@
 # Additional simulation verification jobs
 
-These generators follow `make_weld_verification.py`: build/copy `Collider.x`,
-write each job's `input.json`, and optionally run locally or submit to Slurm.
-They use only the Python standard library. Existing welding and big-box
-generators are unchanged.
+Start with the [verification guide](../docs/developer_guide/verification.md)
+to choose unit tests, backend checks or a physics regression. This page
+covers individual generators, cluster submission and benchmarking.
+
+The generators below build or copy `Collider.x`, write each job's
+`input.json` and optionally run locally or submit to Slurm.
 
 | Generator | Default cases | Purpose |
 | --- | --- | --- |
@@ -11,7 +13,7 @@ generators are unchanged.
 | `make_growth_verification.py` | BPCA and symmetric BCCA to 8 particles | Exercise projectile creation, copying/merging, and repeated output initialization |
 | `make_recording_verification.py` | Sparse/dense output for non-welded and welded collisions | Check whether recording frequency changes the simulated trajectory |
 
-All cases use a fixed seed (101 by default), CSV output, one thread, and the
+By default these three generators use a fixed seed (101 by default), CSV output, one thread, and the
 non-JKR force model used by the existing welding generator. They inherit
 material/force constants from `default_files/default_input.json`. For comparisons
 across code versions, keep that file, executable build settings, and source
@@ -40,13 +42,11 @@ Jobs go under `<data_directory>/testJobs/<suite>_<attempt>/<case>/`.
 For growth, `--tot-time` is the duration of **each addition**, not the whole job.
 `--mode BPCA` or `--mode BCCA` selects one growth mode.
 
-`run_tests.sh` now runs welding plus these three generators. Its existing
-big-box invocation remains commented out, as it was before this change.
-The commands in that file include `-r`: **running the shell script launches
-simulations**. Edit its attempt IDs/paths/compute options as needed; remove `-r`
-from each active command to prepare only. The shell script stops on command
-failure; the unchanged welding generator still has its original subprocess
-error-handling behavior.
+The local queue runs welding plus these three suites. Use
+`bash VerificationTesting/run_tests.sh --attempt-id 2 --prepare-only`
+with an unused ID to inspect the generated jobs. Omit `--prepare-only`
+to launch. The queue excludes big-box cases. Add `--data-schema v2`
+with either `--quick-jkr` or `--include-jkr` for both materials.
 
 ## Inputs you may need to fill in
 
@@ -84,11 +84,13 @@ Build in the appropriate environment first. The generated batch script uses
 one Slurm task with OpenMP threads. Submission is not a verification pass;
 inspect the resulting output after the job finishes.
 
-## Analysis still to fill in
+## Reviewing the generated cases
 
-Every job contains `verification.json` with a `checks_to_implement` checklist.
-These are simulation generators, not automatic physics validators. The local
-runner checks the exit code and presence of output/timing files only.
+Use `compare_attempts.py` to compare saved fields with a trusted attempt
+and `plot_tests.sh` to examine the candidate's physical behavior. See the
+[plot definitions](README_physics_plots.md) for scales and interpolation.
+Successful process exit and the presence of output files alone cannot
+establish physical agreement.
 
 - **Collisions:** verify finite data, mass/particle count, momentum drift,
   contact occurrence, energy loss, and final geometry against a trusted baseline.
@@ -103,12 +105,10 @@ runner checks the exit code and presence of output/timing files only.
   times. Check simulated duration before comparing states, then choose tolerances
   for position, velocity, spin, momentum, and welded pair distances.
 
-Adaptive stepping is not included: in the current source the calls guarded by
-`dynamicTime` in the integration loops are commented out. A fixed/adaptive test
-needs that behavior restored/defined first. A mid-step restart comparison is
-also deferred: the CSV loader explicitly does not support mid-simulation
-restart. That test should use an HDF5 build and a deliberately controlled
-checkpoint, with restart timing and random-state expectations defined.
+For CPU v2 restart coverage, run
+`make -C Collider check-restart check-stage-io`. These tests exercise
+continuation from a committed step with CSV and, in an enabled build,
+HDF5. A legacy snapshot alone lacks the complete restart state.
 
 Check the job-generator plumbing without running simulations:
 
@@ -117,7 +117,7 @@ python3 -m unittest discover -s VerificationTesting -p test_verification_jobs.py
 bash -n VerificationTesting/run_tests.sh
 ```
 
-## Validation performed for this addition
+## Historical smoke test at 184a287
 
 The six Python launcher tests and shell syntax check passed. Using the CPU build
 at repository commit `184a287`, both default growth modes completed at N=8.
@@ -137,8 +137,8 @@ used as an automated pass/fail test.
 
 ## Quick JKR regression
 
-Use a fresh v2 attempt for the quick baseline. These examples reserve 230 for
-the baseline and 231 for a later comparison. Keep 220 for full JKR runs.
+Use fresh v2 attempts for quick checks. These examples use 230 for
+the baseline and 231 for a later comparison. Use separate IDs for full JKR runs.
 
 ```bash
 bash VerificationTesting/run_tests.sh -j 4 --attempt-id 230 --data-schema v2 --quick-jkr
