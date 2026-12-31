@@ -5,7 +5,8 @@ namespace decco::io { class Writer; }
 /// CPU run orchestration, progress, recording cadence, and completion checks.
 namespace simulation_runner {
 #ifndef GPU_ENABLE
-/// Advance one ordinary (non-JKR) CPU step: motion prediction, pair forces,
+/// Standalone linear step. The typed runner selects attraction once per job.
+/// This wrapper selects it per call and performs motion prediction, pair forces,
 /// MPI reduction, optional welded-group reduction, velocity completion, recording.
 /// Requires initialized motion/pair history, positive OMPthreads, and rigid state
 /// when welded. Legacy recording requires an initialized buffer. The v2 runner

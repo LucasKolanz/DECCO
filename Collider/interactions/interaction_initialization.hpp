@@ -1,6 +1,7 @@
 /**
  * @file interaction_initialization.hpp
  * @brief Prepares fresh contact state. Restart archives restore their own history.
+ * @ingroup decco_interactions
  */
 #pragma once
 class Ball_group;

@@ -198,7 +198,7 @@ update the serializer, compatibility reader and restart fixtures together.
 
 ## Evaluate van der Waals attraction on the CPU
 
-For the linear contact model, use the scalar helpers in
+For linear contact with `attractionModel = vdw`, use the scalar helpers in
 `Collider/interactions/van_der_waals.hpp`. Supply both radii and the effective
 surface gap in cm. The force routines return a magnitude in dyn. The caller
 applies the direction from particle A toward B and accumulates forces.
@@ -217,16 +217,18 @@ denominator, so it remains separate from the single-gap force routines.
 
 ## Evaluate a linear hysteretic contact on the CPU
 
-Both `initial_forces::init_conditions` and `contact_forces::accumulate` use
+Initial forces and the typed CPU runner call `pair_interactions::accumulate`
+directly. The standalone `contact_forces::accumulate` wrapper also delegates
+to this traversal. All three paths use
 `interactions::linear_hysteretic` from `Collider/interactions/linear_hysteretic.hpp`.
 Call `evaluate` only for a positive overlap and noncoincident centers.
 Pass the displacement from A to B and the full-step velocities and spins.
 
 Initialization uses the loading stiffness. Integration calls `step_stiffness`
 before updating the stored distance. Decreasing separation selects loading,
-and constant or increasing separation selects unloading. The caller adds
-van der Waals attraction to the returned force on A and applies the opposite
-force to B. Apply each returned torque about its own particle center.
+and constant or increasing separation selects unloading. When enabled, the caller adds
+van der Waals attraction to the returned force on A. In both variants, B
+receives the opposite force. Apply each returned torque about its own particle center.
 
 The slip formula retains the original use of A's contact arm for both spin
 terms. Rolling resistance contributes an equal and opposite torque pair.
@@ -277,8 +279,11 @@ Reinitializing them on resume would discard the contact history.
 
 ## Traverse CPU particle pairs
 
+See @ref decco_interaction_guide for a worked example with two MPI ranks
+and two OpenMP threads per rank.
+
 `Collider/interactions/pair_interactions.hpp` supplies one packed traversal
-for the linear and Wada CPU paths. The contact model and initialization
+for the linear and Wada CPU paths. The contact model, attraction and initialization
 phase are C++17 template arguments. The visitor is a concrete callable.
 There is no runtime model lookup inside the traversal.
 

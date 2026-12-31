@@ -1,6 +1,14 @@
 /**
+ * @defgroup decco_interactions Particle interactions
+ * @ingroup decco_ball_group
+ * @brief Model selection, stage state, pair traversal and contact laws.
+ * @details See @ref decco_interaction_guide for the path from input to checkpoint.
+ */
+
+/**
  * @file interaction_models.hpp
  * @brief Selects contact physics and additional attraction for one simulation.
+ * @ingroup decco_interactions
  */
 #pragma once
 #include <stdexcept>
@@ -53,7 +61,8 @@ struct InteractionModels {
     void validate() const { (void)capabilities(); }
 };
 
-/// Explicit model pairs for constructing groups without an input file.
+/// Model pairs, typed workflows and interaction kernels.
+/// @ingroup decco_interactions
 namespace interactions {
 inline constexpr InteractionModels linear_vdw{ContactModel::LinearHysteretic, AttractionModel::VanDerWaals};
 inline constexpr InteractionModels linear_none{ContactModel::LinearHysteretic, AttractionModel::None};

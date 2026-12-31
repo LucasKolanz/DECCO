@@ -1,6 +1,7 @@
 /**
  * @file interaction_validation.cpp
  * @brief Applies interaction requirements at job and stage boundaries.
+ * @ingroup decco_interactions
  */
 #include "interaction_validation.hpp"
 #include "../ball_group.hpp"

@@ -1,7 +1,7 @@
 /**
  * @file wada_contact.hpp
  * @brief Combine JKR normal and Wada tangential mechanics for one CPU pair.
- * @ingroup decco_ball_group
+ * @ingroup decco_interactions
  */
 #pragma once
 #include "jkr_normal.hpp"

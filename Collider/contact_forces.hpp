@@ -1,7 +1,8 @@
 #pragma once
 class Ball_group;
 
-/// CPU spring/VDW pair forces during time integration; owns no state.
+/// Standalone CPU linear force wrapper with optional van der Waals attraction.
+/// The typed runner calls pair_interactions::accumulate directly.
 namespace contact_forces {
 #ifndef GPU_ENABLE
 /// Accumulate monomer accelerations and update pair-distance history.

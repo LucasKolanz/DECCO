@@ -3,7 +3,7 @@
  * @brief JKR normal contact mechanics in CGS units.
  * @details The initialization and integration paths retain their respective
  * floating-point evaluation orders and damping coefficients.
- * @ingroup decco_ball_group
+ * @ingroup decco_interactions
  */
 #pragma once
 #include "interaction_parameters.hpp"

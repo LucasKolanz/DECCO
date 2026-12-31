@@ -3,6 +3,7 @@
  * @brief Describes the state owned by one aggregate or collision stage.
  * @details Start with Ball_group for particle arrays and Ball_group_attributes for configuration
  * and counts. See @ref decco_storage_guide for allocation, copying and pair remapping.
+ * See @ref decco_interaction_guide for model selection and force evaluation.
  */
 
 /**

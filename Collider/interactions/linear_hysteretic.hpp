@@ -2,7 +2,7 @@
  * @file linear_hysteretic.hpp
  * @brief CPU linear spring, kinetic sliding and rolling resistance for one contact.
  * @details Pair traversal, distance history and attraction belong to the caller.
- * @ingroup decco_ball_group
+ * @ingroup decco_interactions
  */
 #pragma once
 

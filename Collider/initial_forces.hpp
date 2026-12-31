@@ -6,7 +6,7 @@ class Ball_group;
 /// Operates on allocated, initialized particles; owns no storage.
 /// Accelerations are reset, but KE/PE/mom/ang_mom are accumulated, as before.
 namespace initial_forces {
-/// Spring/VDW initialization, including welded-group acceleration reduction.
+/// Initialize linear contact with optional vdW and reduce welded loads when needed.
 void init_conditions(Ball_group& state);
 template<AttractionModel Attraction>
 void init_conditions(Ball_group& state);

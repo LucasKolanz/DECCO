@@ -3,7 +3,7 @@
  * @brief CPU attraction between two spheres with radii and surface gap in cm.
  * @details Callers supply the effective gap h. Force evaluation uses a positive
  * minimum gap. Legacy energy estimates have their own separation conventions.
- * @ingroup decco_ball_group
+ * @ingroup decco_interactions
  */
 #pragma once
 

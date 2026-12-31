@@ -1,6 +1,7 @@
 /**
  * @file interaction_validation.hpp
  * @brief Checks the selected physics before allocation and after calibration.
+ * @ingroup decco_interactions
  */
 #pragma once
 #include "interaction_models.hpp"

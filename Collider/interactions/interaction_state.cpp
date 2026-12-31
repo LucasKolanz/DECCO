@@ -1,6 +1,7 @@
 /**
  * @file interaction_state.cpp
  * @brief Allocates Wada state and remaps packed rows during aggregate growth.
+ * @ingroup decco_interactions
  */
 #include "interaction_state.hpp"
 #include <algorithm>

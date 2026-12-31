@@ -4,7 +4,7 @@
  * @details The enclosing archive owns checksums and binary64 encoding. Both
  * generations stream history in particle and packed pair order without a
  * second copy. A new history layout requires a new interaction version.
- * @ingroup decco_ball_group
+ * @ingroup decco_interactions
  */
 #pragma once
 #include "interaction_parameters.hpp"

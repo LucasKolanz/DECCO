@@ -1,6 +1,7 @@
 /**
  * @file interaction_initialization.cpp
  * @brief Orders the material, radius, mass, pair and initial force calculations.
+ * @ingroup decco_interactions
  */
 #include "interaction_initialization.hpp"
 #include "interaction_validation.hpp"

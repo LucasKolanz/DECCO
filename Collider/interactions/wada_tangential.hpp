@@ -1,7 +1,7 @@
 /**
  * @file wada_tangential.hpp
  * @brief Wada sliding, rolling and twisting mechanics for an active contact.
- * @ingroup decco_ball_group
+ * @ingroup decco_interactions
  */
 #pragma once
 #include "interaction_parameters.hpp"

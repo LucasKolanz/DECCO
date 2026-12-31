@@ -3,6 +3,7 @@
  * @brief Groups scalar model settings and calibrated coefficients for a stage.
  * @details Job defaults come from default_input.json. Negative initializers mark
  * values awaiting configuration. Particle arrays and pair history stay in Ball_group.
+ * @ingroup decco_interactions
  */
 #pragma once
 

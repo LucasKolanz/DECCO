@@ -1,7 +1,7 @@
 /**
  * @file interaction_state.hpp
  * @brief Stores the evolving contact state separately from scalar model settings.
- * @ingroup decco_ball_group
+ * @ingroup decco_interactions
  */
 #pragma once
 

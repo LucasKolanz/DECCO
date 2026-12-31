@@ -134,6 +134,8 @@ during contact evaluation.
 
 ### CPU model selection
 
+See @ref decco_interaction_guide to trace these settings through a simulation.
+
 After input parsing, `simulation_workflow::run` calls `interactions::dispatch`
 once per job. The selected C++ type carries both models through the legacy or
 v2 workflow. Growth stages, retries and resumed trajectories use that same

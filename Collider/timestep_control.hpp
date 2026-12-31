@@ -13,7 +13,8 @@ void calibrate_dt(Ball_group& state, int Step, const double& customSpeed);
 /// derived group properties. Requires valid radii/material data; JKR additionally
 /// requires initialized pair data at index zero.
 void updateDTK(Ball_group& state, const double& velocity);
-/// Estimate and store v_collapse using the legacy VDW fall calculation.
+/// Store zero v_collapse for dry linear contact. Other selections retain
+/// the legacy vdW fall estimate with the following preconditions.
 /// Requires at least one particle with positive mass, valid radii/material data,
 /// and initial_radius >= h_min. Retains the 10,000-iteration fallback to 1 cm/s.
 void calc_v_collapse(Ball_group& state);

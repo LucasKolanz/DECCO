@@ -1,3 +1,8 @@
+/**
+ * @file interaction_dispatch.hpp
+ * @brief Bind a validated model selection to a typed workflow.
+ * @ingroup decco_interactions
+ */
 #pragma once
 #include "interaction_models.hpp"
 
@@ -20,7 +25,13 @@ using LinearVdw = Physics<linear_vdw>;
 using LinearNone = Physics<linear_none>;
 using Wada = Physics<wada>;
 
-/// Invoke a typed workflow once. Each specialization calls its kernels directly.
+/// @brief Invoke a workflow once with the selected physics tag.
+/// @tparam Workflow Callable accepting all three tags with a common return type.
+/// @param[in] models Contact and additional attraction for the job.
+/// @param[in] workflow Callable that carries the tag through the stage loop.
+/// @return The result of the selected invocation.
+/// @throws std::invalid_argument If the model pair is unsupported.
+/// @see @ref decco_interaction_guide
 template<class Workflow>
 decltype(auto) dispatch(InteractionModels models, Workflow&& workflow)
 {

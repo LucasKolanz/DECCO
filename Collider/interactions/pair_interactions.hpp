@@ -3,7 +3,7 @@
  * @brief Packed CPU pair traversal for initialization and integration.
  * @details Each rank owns indices rank + k * ranks. Workers split that
  * sequence into contiguous blocks. Physics and phase are compile-time choices.
- * @ingroup decco_ball_group
+ * @ingroup decco_interactions
  */
 #pragma once
 #include "../ball_group.hpp"
@@ -15,6 +15,8 @@
 #include <omp.h>
 #endif
 
+/// CPU pair ownership and accumulation for all supported model pairs.
+/// @ingroup decco_interactions
 namespace pair_interactions {
 
 /// First packed index in row a. Widen before multiplying.
@@ -138,8 +140,18 @@ inline void apply(Ball_group& s, Output out, int a, int b, int e, int step, bool
         s.distances[e] = distance;
 }
 
-/// Initialization visits all pairs on every rank. Integration partitions
-/// by rank and uses OpenMP only for the existing linear CPU force stage.
+/// @brief Add pair contributions to the supplied stage and update its history.
+/// @tparam Model Contact law matching the stage storage.
+/// @tparam Initial Select fresh force initialization or time integration.
+/// @tparam Attraction Additional attraction enabled for the job.
+/// @param[in,out] s Prepared stage with caller-initialized acceleration and energy totals.
+/// @param[in] rank Zero-based rank in the pair partition.
+/// @param[in] ranks Positive rank count. Initializers pass rank 0 and count 1 on every process.
+/// @param[in] step Integration step for contact diagnostics.
+/// @param[in] record Request potential energy accumulation.
+/// @details Only linear integration splits a rank's slots among OpenMP threads.
+/// The caller combines ranks and reduces particle loads to rigid bodies.
+/// @see @ref decco_interaction_guide
 template<ContactModel Model, bool Initial,
          AttractionModel Attraction = Model == ContactModel::Wada ? AttractionModel::None : AttractionModel::VanDerWaals>
 inline void accumulate(Ball_group& s, int rank, int ranks, int step, bool record)
