@@ -1,3 +1,8 @@
+/**
+ * @file collision_setup.cpp
+ * @brief Resolve the relative speed and prepare two aggregates for impact.
+ * @ingroup decco_collision_setup
+ */
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "collision_setup.hpp"
 #include "potential_energy.hpp"

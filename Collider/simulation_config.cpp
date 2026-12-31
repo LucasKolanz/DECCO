@@ -6,6 +6,7 @@
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "interactions/interaction_validation.hpp"
 #include "simulation_config.hpp"
+#include "aggregate_growth.hpp"
 #include "ball_group.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include "../utilities/json_io.hpp"
@@ -205,6 +206,9 @@ void simulation_config::parse_input_file(Ball_group_attributes& attrs, std::stri
                 throw std::invalid_argument("Expected two integers separated by a colon in M_range");
         }
     }
+
+    // A historical aggregate can still be imported without starting its original job.
+    if (job && attrs.typeSim == BAPA) aggregate_growth::validate_bapa_size(attrs);
 
     attrs.dynamicTime = flag(inputs, "dynamicTime");
     inputs.at("G").get_to(attrs.G);

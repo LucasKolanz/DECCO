@@ -41,8 +41,10 @@ only for a lognormal distribution. The connectivity retry limit is
 
 Provide `simType` and a real `output_folder` explicitly for a top-level job.
 Growth requires an appropriate `N`, relaxation requires a positive `relaxIndex`,
-and Wada requires a supported `material`. With the supplied defaults, the
-following example selects an eight-particle growth job with a fixed seed.
+and Wada requires a supported `material`. Use `BPCA` for single-monomer growth.
+Fixed `BAPA` with `M=1` is rejected. See @ref decco_collision_guide for mixed sizes.
+With the supplied defaults, this example selects an eight-particle growth
+job with a fixed seed.
 
 ```json
 {

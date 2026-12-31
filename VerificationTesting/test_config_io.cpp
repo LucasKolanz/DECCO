@@ -3,6 +3,7 @@
 #include "../Collider/aggregate_growth.hpp"
 #include "../Collider/simulation_workflow.hpp"
 #include "../utilities/random_engine.hpp"
+#include "../utilities/random_sampling.hpp"
 #include "../utilities/json_io.hpp"
 #include "../Collider/simulation_config.hpp"
 #include <stdexcept>
@@ -82,6 +83,69 @@ int main(int argc, char** argv)
         catch (const std::invalid_argument&) { return true; }
         return false;
     };
+    // One-monomer jobs use BPCA. Historical metadata remains readable as a source.
+    for (const auto schema : {"legacy", "v2"}) {
+        json growth = {{"simType", "BAPA"}, {"output_folder", folder}, {"N", 8},
+                       {"dataSchema", schema}, {"dataFormat", "csv"}, {"M", 1}};
+        try {
+            parse_job(growth);
+            assert(false);
+        } catch (const std::invalid_argument& error) {
+            assert(std::string(error.what()).find("BPCA") != std::string::npos);
+        }
+        Ball_group source;
+        source.parse_input_file(folder);
+        assert(source.attrs.M == 1 && source.attrs.typeSim == BAPA);
+        growth["M"] = 2;
+        assert(parse_job(growth).attrs.M == 2);
+        growth["M"] = 1;
+        growth["simType"] = "BPCA";
+        assert(parse_job(growth).attrs.typeSim == BPCA);
+    }
+    Ball_group target(1, interactions::linear_vdw);
+    target.attrs.typeSim = BAPA;
+    target.attrs.M = 1;
+    target.pos[0] = {3, 0, 0};
+    target.attrs.m_total = target.m[0];
+    for (bool append : {false, true}) {
+        try {
+            if (append) aggregate_growth::append_projectile(target, BAPA);
+            else aggregate_growth::make_bapa_projectile(target);
+            assert(false);
+        } catch (const std::invalid_argument& error) {
+            assert(std::string(error.what()).find("BPCA") != std::string::npos);
+        }
+        assert(target.pos[0].x == 3);
+    }
+
+    // Replay the accepted size draw, then compare the mixed path with a single BPCA placement.
+    auto mixed = parse_job({{"simType", "BAPA"}, {"output_folder", folder}, {"N", 8},
+                            {"M", -1}, {"M_range", "1:2"}, {"genBalls", 2},
+                            {"v_custom", "5"}, {"temp", -1}, {"eta", -1},
+                            {"impactParameter", 0}, {"radiiDistribution", "constant"}});
+    mixed.generate_ball_field(2);
+    mixed.setGroup(0);
+    mixed.to_origin();
+    Ball_group reference(mixed);
+    random_engine::seed_generators(101);
+    std::string before;
+    for (int i = 0; i < 10000; ++i) {
+        before = random_engine::serialize_rng_state();
+        const double draw = random_sampling::lognorm_dist(2.0, 0.75);
+        if (draw >= 1 && draw < 1.5) break;
+        before.clear();
+    }
+    assert(!before.empty());
+    auto expected = aggregate_growth::make_bpca_projectile(reference);
+    const auto after = random_engine::serialize_rng_state();
+    random_engine::restore_rng_state(before);
+    auto actual = aggregate_growth::make_bapa_projectile(mixed);
+    assert(actual.attrs.num_particles == 1);
+    assert(random_engine::serialize_rng_state() == after);
+    assert((actual.pos[0] - expected.pos[0]).norm() == 0);
+    assert((actual.vel[0] - expected.vel[0]).norm() == 0);
+    assert((mixed.vel[0] - reference.vel[0]).norm() == 0);
+
     // Exercise actual job parsing with a sparse historical input.
     json sparse = {{"simType", "collider"}, {"output_folder", folder},
                    {"dataSchema", "v2"}, {"dataFormat", "csv"},

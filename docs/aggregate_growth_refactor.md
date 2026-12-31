@@ -1,5 +1,8 @@
 # Aggregate growth extraction
 
+Current behavior is documented in @ref decco_collision_guide. The historical
+M=1 BAPA behavior below has been superseded. Use BPCA for fixed monomer growth.
+
 Moves projectile creation and addition out of `Ball_group` into
 `Collider/aggregate_growth.hpp/.cpp`. Existing public methods remain wrappers:
 

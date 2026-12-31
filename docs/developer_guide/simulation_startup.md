@@ -9,6 +9,7 @@ in the output directory.
 See @ref decco_simulation_setup for the API, @ref decco_configuration_defaults
 for the template and input example, and @ref decco_interaction_guide for
 the physics selected at job entry.
+See @ref decco_collision_guide for particle generation, growth and placement.
 
 ## Trace a launch
 

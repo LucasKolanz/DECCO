@@ -1,3 +1,8 @@
+/**
+ * @file aggregate_growth.cpp
+ * @brief Select a growth projectile and assemble the next candidate stage.
+ * @ingroup decco_collision_setup
+ */
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "interactions/interaction_dispatch.hpp"
 #include "interactions/interaction_initialization.hpp"
@@ -188,8 +193,15 @@ Ball_group aggregate_growth::make_bcca_projectile(Ball_group& target, const bool
     return projectile;
 }
 
+void aggregate_growth::validate_bapa_size(const Ball_group_attributes& attrs)
+{
+    if (attrs.M == 1)
+        throw std::invalid_argument("BAPA with M=1 is monomer growth. Use simType=BPCA instead.");
+}
+
 Ball_group aggregate_growth::make_bapa_projectile(Ball_group& target)
 {
+    validate_bapa_size(target.attrs);
 
     int projectile_size = target.attrs.M;
 
@@ -238,7 +250,10 @@ Ball_group aggregate_growth::make_bapa_projectile(Ball_group& target)
     }
     else if (projectile_size == 1)
     {
+        // A mixed-size draw can be a monomer. BPCA already resolves speed and placement.
         projectile = target.BPCA_projectile_init();
+        if (target.attrs.weld) projectile.setGroup(target.attrs.num_groups);
+        return projectile;
     }
     else
     {
@@ -274,7 +289,8 @@ Ball_group aggregate_growth::append_projectile(Ball_group& target, const simType
 template<class Physics>
 Ball_group aggregate_growth::append_projectile(Physics, Ball_group& target, const simType simtype)
 {
-    // Load file data:
+    // Reject invalid requests before centering or kicking a caller-owned target.
+    if (simtype == BAPA) validate_bapa_size(target.attrs);
     MPIsafe_print(std::cerr,"Add Projectile\n");
 
     target.to_origin();

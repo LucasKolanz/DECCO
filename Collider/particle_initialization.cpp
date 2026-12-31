@@ -1,3 +1,8 @@
+/**
+ * @file particle_initialization.cpp
+ * @brief Generate monomer properties and place the initial population.
+ * @ingroup decco_collision_setup
+ */
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "interactions/interaction_initialization.hpp"
 #include "particle_initialization.hpp"
