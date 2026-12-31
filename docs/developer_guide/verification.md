@@ -1,5 +1,7 @@
 # Choosing and interpreting verification tests {#decco_verification_guide}
 
+For a first growth run and a collision using its saved stages, see @ref decco_user_guide.
+
 Start with the behavior that could have changed. A recording change can
 leave positions untouched while breaking restart. A contact change can
 match the serial implementation on every backend and still disagree with

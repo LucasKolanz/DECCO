@@ -1,5 +1,7 @@
 # DECCO trajectory file formats {#decco_formats}
 
+For a first growth run and a collision using its saved stages, see @ref decco_user_guide.
+
 A **trajectory** is the sequence of saved particle states for one growth or relaxation stage. Each stage has a fixed particle count `N`. Its constants describe each particle once. Its trajectory records how the particles move. Its energy records describe the system as a whole.
 
 For reader selection, buffering and restart flowcharts, see @ref decco_data_guide "How Collider reads and saves a stage".

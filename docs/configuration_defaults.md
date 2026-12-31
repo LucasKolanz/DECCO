@@ -1,5 +1,7 @@
 # How Collider resolves job settings {#decco_configuration_defaults}
 
+For a first growth run and a collision using its saved stages, see @ref decco_user_guide.
+
 Edit `default_files/default_input.json` to change optional settings for new jobs.
 The annotated `default_input_verbose.json` is a reference. Collider reads only
 the strict JSON template. Keep the backward compatibility warning in the
