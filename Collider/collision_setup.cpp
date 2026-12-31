@@ -57,6 +57,8 @@ double collision_setup::calc_group_noncontact_PE(const Ball_group_attributes& at
 double collision_setup::calc_eta_velocity(Ball_group_attributes& attrs, double eta, Ball_group& projectile, Ball_group& target)
 {
 
+    if (eta > 0 && attrs.interactions.models.attraction_model == AttractionModel::None)
+        throw std::invalid_argument("Positive eta requires a long-range attraction model");
     const double proj_PE = projectile.calc_noncontact_PE();
     const double targ_PE = target.calc_noncontact_PE();
     const double PEsys = proj_PE + targ_PE + calc_group_noncontact_PE(attrs,projectile,target);

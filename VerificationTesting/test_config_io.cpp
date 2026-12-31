@@ -116,9 +116,15 @@ int main(int argc, char** argv)
     assert(rejected(retired));
     retired["JKR"] = "false";
     assert(!parse_job(retired).attrs.interactions.models.uses_wada());
+    auto dry = sparse;
+    dry["attractionModel"] = "none";
+    dry["Ha"] = 10.0;
+    dry["h_min"] = 0.0;
+    const auto dry_params = parse_job(dry).attrs.interactions;
+    assert(dry_params.models.dry_linear() && dry_params.vdw.hamaker_constant == 0);
+    dry["eta"] = 1.0;
+    assert(rejected(dry));
     auto unsupported = sparse;
-    unsupported["attractionModel"] = "none";
-    assert(rejected(unsupported));
     unsupported["contactModel"] = "wada";
     unsupported["material"] = "quartz";
     unsupported["attractionModel"] = "vdw";

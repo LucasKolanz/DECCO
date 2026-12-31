@@ -100,6 +100,17 @@ static void run(bool jkr, bool dynamic)
         relative_near(b.attrs.dt, adhesion_dt);
         assert(std::isfinite(b.attrs.dt) && b.attrs.dt > 0);
     }
+    if (!jkr) {
+        b.attrs.interactions.models = interactions::linear_none;
+        b.attrs.v_max_prev = HUGE_VAL;
+        b.attrs.v_collapse = 99;
+        b.calibrate_dt(0, -1.0);
+        relative_near(b.attrs.interactions.linear.loading_stiffness, 1e8*2e-5*4);
+        b.vel[0] = b.vel[1] = {0,0,0};
+        b.calibrate_dt(0, -1.0);
+        relative_near(b.attrs.interactions.linear.loading_stiffness, 1e8*2e-5);
+        assert(b.attrs.v_collapse == 0 && std::isfinite(b.attrs.dt) && b.attrs.dt > 0);
+    }
     b.attrs.timeResolution = 1e-30;
     b.calibrate_dt(0, 2.0); // Existing output-interval fallback.
     assert(b.attrs.skip == static_cast<unsigned long long>(std::floor(1.0/b.attrs.dt)));
@@ -109,9 +120,9 @@ static void run(bool jkr, bool dynamic)
 // Measure the normal speed ratio through the CPU integrator, independently
 // of how the two stiffnesses are calculated. Start at first contact.
 #ifndef GPU_ENABLE
-static void dry_rebound(double cor)
+static void dry_rebound(double cor, InteractionModels models = interactions::linear_vdw)
 {
-    Ball_group b(2, interactions::linear_vdw);
+    Ball_group b(2, models);
     auto& a = b.attrs;
     a.weld = false;
     a.OMPthreads = 1;
@@ -135,7 +146,14 @@ static void dry_rebound(double cor)
     }
     b.distances[0] = 2;
     b.calc_helpfuls();
+    if (models.dry_linear()) {
+        a.interactions.vdw = {10, 0};
+        a.v_collapse = 99;
+        b.calc_v_collapse();
+        assert(a.v_collapse == 0);
+    }
     b.updateDTK(1.0);
+    assert(std::abs(a.dt - 0.001) < 1e-14);
     const double approach = b.vel[0].x - b.vel[1].x;
     for (int step = 1; step <= 2000; ++step) {
         simulation_runner::step(b, step, false);
@@ -157,6 +175,8 @@ int main()
 #ifndef GPU_ENABLE
     dry_rebound(0.4);
     dry_rebound(1.0);
+    dry_rebound(0.4, interactions::linear_none);
+    dry_rebound(1.0, interactions::linear_none);
 #endif
     for (bool jkr : {false, true})
         for (bool dynamic : {false, true}) run(jkr, dynamic);

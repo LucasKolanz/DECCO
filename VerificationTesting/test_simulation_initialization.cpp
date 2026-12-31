@@ -157,6 +157,9 @@ void parameter_boundaries()
 void model_setup()
 {
     using namespace interactions;
+    validate_execution(linear_none, false, Backend::Cpu);
+    validate_execution(linear_none, true, Backend::Cpu);
+    rejects_setup([] { validate_execution(linear_none, false, Backend::Gpu); });
     validate_execution(linear_vdw, false, Backend::Gpu);
     validate_execution(linear_vdw, true, Backend::Cpu);
     validate_execution(wada, false, Backend::Cpu);

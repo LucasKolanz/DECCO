@@ -103,6 +103,10 @@ void parse_interactions(const json& inputs, Ball_group_attributes& attrs)
     linear.stiffness_prefactor = inputs.at("kConsts").get<double>() *
                                  (attrs.fourThirdsPiRho / (fraction * fraction));
 
+    if (params.models.dry_linear()) {
+        params.vdw = {0.0, 0.0};
+        return;
+    }
     inputs.at("Ha").get_to(params.vdw.hamaker_constant);
     params.vdw.min_effective_separation = inputs.at("h_min").get<double>() * attrs.scaleBalls;
 }
@@ -295,7 +299,7 @@ void simulation_config::validate_state(Ball_group& O)
         MPIsafe_exit(EXIT_FAILURE);
     }
 
-    if (O.attrs.v_collapse <= 0) {
+    if (O.attrs.interactions.models.dry_linear() ? O.attrs.v_collapse != 0 : O.attrs.v_collapse <= 0) {
         fprintf(stderr, "\nv_collapse NOT SET for rank %1d\n",getRank());
         MPIsafe_exit(EXIT_FAILURE);
     }
@@ -396,7 +400,7 @@ void simulation_config::validate_state(Ball_group& O)
             MPIsafe_exit(EXIT_FAILURE);
         }
 
-        if (O.acc[Ball].norm() < vec3(1e-10, 1e-10, 1e-10).norm() && !O.attrs.weld)//In the case of weld, if there is only one group there will be no forces.
+        if (!O.attrs.interactions.models.dry_linear() && O.acc[Ball].norm() < vec3(1e-10, 1e-10, 1e-10).norm() && !O.attrs.weld)//In the case of weld, if there is only one group there will be no forces.
         {
             fprintf(stderr, "\nA balls acc is [0,0,0]. Possibly didn't initialize acceleration properly for rank %1d\n",getRank());
         }

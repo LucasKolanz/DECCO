@@ -40,7 +40,11 @@ void initial_forces::init_conditions(Ball_group& state)
         state.aacc[i] = {0.0,0.0,0.0};
     }
 
-    pair_interactions::accumulate<ContactModel::LinearHysteretic, true>(state, 0, 1, 0, true);
+    if (state.attrs.interactions.models.dry_linear())
+        pair_interactions::accumulate<ContactModel::LinearHysteretic, true, AttractionModel::None>(
+            state, 0, 1, 0, true);
+    else
+        pair_interactions::accumulate<ContactModel::LinearHysteretic, true>(state, 0, 1, 0, true);
 
     if (state.attrs.weld)
     {

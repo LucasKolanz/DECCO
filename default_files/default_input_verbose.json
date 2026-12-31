@@ -3,7 +3,7 @@
 ////////////////////////////////////
 // Initialization (Units are CGS) //
 ////////////////////////////////////
-    //Select linearHysteretic with vdw, or wada with none.
+    //Select linearHysteretic with vdw or none, or wada with none.
     //Wada includes JKR normal adhesion even without additional attraction.
     "contactModel": "linearHysteretic",
     "attractionModel": "vdw",

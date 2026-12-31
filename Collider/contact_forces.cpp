@@ -6,7 +6,11 @@
 void contact_forces::accumulate(Ball_group& state, bool write_step,
                                 int world_rank, int world_size)
 {
-    pair_interactions::accumulate<ContactModel::LinearHysteretic, false>(
-        state, world_rank, world_size, 0, write_step);
+    if (state.attrs.interactions.models.dry_linear())
+        pair_interactions::accumulate<ContactModel::LinearHysteretic, false, AttractionModel::None>(
+            state, world_rank, world_size, 0, write_step);
+    else
+        pair_interactions::accumulate<ContactModel::LinearHysteretic, false>(
+            state, world_rank, world_size, 0, write_step);
 }
 #endif

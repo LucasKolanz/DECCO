@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
-#include "contact_forces.hpp"
+#include "interactions/pair_interactions.hpp"
 #include "../utilities/formatting.hpp"
 #include "../utilities/MPI_utilities.hpp"
 #include "../utilities/connectivity.hpp"
@@ -18,7 +18,8 @@
 #include <sstream>
 #include <vector>
 
-void simulation_runner::step(Ball_group& state, int step, bool write_step)
+template<AttractionModel Attraction>
+static void linear_step(Ball_group& state, int step, bool write_step)
 {
 
     int world_rank = getRank();
@@ -32,7 +33,8 @@ void simulation_runner::step(Ball_group& state, int step, bool write_step)
 
     // t.end_event("UpdateKinPar");
 
-    contact_forces::accumulate(state, write_step, world_rank, world_size);
+    pair_interactions::accumulate<ContactModel::LinearHysteretic, false, Attraction>(
+        state, world_rank, world_size, step, write_step);
 
     #ifdef MPI_ENABLE
         MPI_Allreduce(MPI_IN_PLACE,state.acc,state.attrs.num_particles*3,MPI_DOUBLE,MPI_SUM,MPI_COMM_WORLD);
@@ -58,6 +60,14 @@ void simulation_runner::step(Ball_group& state, int step, bool write_step)
 
 }
 
+void simulation_runner::step(Ball_group& state, int step, bool write_step)
+{
+    if (state.attrs.interactions.models.dry_linear())
+        linear_step<AttractionModel::None>(state, step, write_step);
+    else
+        linear_step<AttractionModel::VanDerWaals>(state, step, write_step);
+}
+
 namespace {
 using Counter = unsigned long long;
 
@@ -76,7 +86,8 @@ void progress(Ball_group& s, Counter current)
 
 using simulation_io::Output;
 
-Counter integrate(Ball_group& s, Counter first, Output output, decco::io::Writer* writer)
+template<ContactModel Model, AttractionModel Attraction>
+Counter integrate_impl(Ball_group& s, Counter first, Output output, decco::io::Writer* writer)
 {
     auto& a = s.attrs;
     const bool v2 = output == Output::v2;
@@ -96,14 +107,24 @@ Counter integrate(Ball_group& s, Counter first, Output output, decco::io::Writer
 
         const int diagnostic = static_cast<int>(
             std::min<Counter>(current, std::numeric_limits<int>::max()));
-        if (a.interactions.models.uses_wada()) s.sim_one_step_JKR(diagnostic, save);
-        else simulation_runner::step(s, diagnostic, save);
+        if constexpr (Model == ContactModel::Wada) s.sim_one_step_JKR(diagnostic, save);
+        else linear_step<Attraction>(s, diagnostic, save);
 
         if (v2) a.simTimeElapsed += dt;
         if (interval && !a.world_rank) progress(s, current);
         if (save) simulation_io::record_frame(s, current, output, buffer);
     }
     return current;
+}
+
+Counter integrate(Ball_group& s, Counter first, Output output, decco::io::Writer* writer)
+{
+    const auto models = s.attrs.interactions.models;
+    if (models.uses_wada())
+        return integrate_impl<ContactModel::Wada, AttractionModel::None>(s, first, output, writer);
+    if (models.dry_linear())
+        return integrate_impl<ContactModel::LinearHysteretic, AttractionModel::None>(s, first, output, writer);
+    return integrate_impl<ContactModel::LinearHysteretic, AttractionModel::VanDerWaals>(s, first, output, writer);
 }
 } // namespace
 

@@ -80,6 +80,39 @@ void setup(Ball_group& b)
     }
     for (int e = 0; e < b.attrs.num_pairs; ++e) b.distances[e] = 99;
 }
+void dry_contacts()
+{
+    Ball_group b(2, interactions::linear_none);
+    setup(b);
+    b.attrs.OMPthreads = 2;
+    b.attrs.interactions.vdw = {10, 0};
+    b.pos[1].x = 3;
+    initial_forces::init_conditions(b);
+    near(b.acc[0], {0,0,0});
+    near(b.PE, 5);
+    near(b.distances[0], 3);
+    b.pos[1].x = 2;
+    contact_forces::accumulate(b, true, 0, 1);
+    near(b.acc[1], {0,0,0});
+    near(b.PE, 5);
+    near(b.distances[0], 2);
+    b.pos[1].x = 1.5;
+    contact_forces::accumulate(b, true, 0, 1);
+    near(b.acc[0], {-2,0,0});
+    near(b.acc[1], {2,0,0});
+    near(b.PE, 6);
+    b.pos[1].x = 1.75;
+    contact_forces::accumulate(b, false, 0, 1);
+    near(b.acc[1], {2.5,0,0});
+    near(b.PE, 6);
+    b.attrs.weld = true;
+    b.group[1] = b.group[0];
+    contact_forces::accumulate(b, true, 0, 1);
+    near(b.acc[1], {2.5,0,0});
+    near(b.PE, 6);
+    b.freeMemory();
+}
+
 void recording_unchanged(const Ball_group& b)
 {
     near(b.KE, 10);
@@ -366,6 +399,7 @@ void wrapper_and_single_particle()
 
 int main()
 {
+    dry_contacts();
     device_parameters();
     loading_and_unloading();
     unequal_contact();

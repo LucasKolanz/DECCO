@@ -175,10 +175,12 @@ void compatibility(const std::string& base, bool wada)
     if (wada) assert(upgraded.wada.q[1].y == 0.5 && upgraded.wada.n_hats[1].z == -0.75);
 }
 
-void round_trip(const std::string& base, bool h5, std::size_t capacity)
+void round_trip(const std::string& base, bool h5, std::size_t capacity,
+                InteractionModels models = interactions::linear_vdw)
 {
     const auto path = base + (h5 ? "data.h5" : "trajectory.csv");
-    Ball_group original(2, interactions::linear_vdw), restored;
+    Ball_group original(2, models), restored;
+    restored.attrs.interactions.models = models;
     configure(original);
     original.attrs.interactions.linear.max_overlap_fraction = 0.015625;
     original.attrs.interactions.linear.stiffness_prefactor = 123.5;
@@ -220,6 +222,7 @@ void round_trip(const std::string& base, bool h5, std::size_t capacity)
     MPIsafe_barrier();
     random_engine::seed_generators(999);
     writer = resume(restored, path);
+    assert(restored.attrs.interactions.models.attraction_model == models.attraction_model);
     assert(random_engine::random_gaussian() == expected);
     const auto& linear = restored.attrs.interactions.linear;
     assert(linear.max_overlap_fraction == 0.015625 && linear.stiffness_prefactor == 123.5);
@@ -404,6 +407,7 @@ int main(int argc, char** argv)
     assert(argc == 2);
     const auto dir = std::string(argv[1]) + "/";
     round_trip(dir+"2_",false,0);
+    round_trip(dir+"dry_2_",false,0,interactions::linear_none);
     compatibility(dir+"linear_2_", false);
     compatibility(dir+"wada_2_", true);
     contact_history(dir+"3_trajectory.csv");

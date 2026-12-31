@@ -61,6 +61,8 @@ void all_pairs_and_small_groups()
     near(b.calc_noncontact_PE(),expected);
     b.move({3,-2,1});
     near(b.calc_noncontact_PE(),expected);
+    b.attrs.interactions.models = interactions::linear_none;
+    near(b.calc_noncontact_PE(),0);
     untouched(b);
     b.freeMemory();
     for (int count : {0,1}) {
@@ -88,6 +90,12 @@ void effective_spheres_and_eta()
     near(projectile.PE,77); near(target.PE,77);
     near(collision_setup::calc_eta_velocity(projectile.attrs,2,projectile,target),std::sqrt(8*std::abs(expected)));
     near(projectile.attrs.v_custom,std::sqrt(8*std::abs(expected)));
+    projectile.attrs.interactions.models = interactions::linear_none;
+    near(collision_setup::calc_group_noncontact_PE(projectile.attrs,projectile,target),0);
+    try {
+        collision_setup::calc_eta_velocity(projectile.attrs,2,projectile,target);
+        assert(false);
+    } catch (const std::invalid_argument&) {}
     untouched(projectile); untouched(target);
     projectile.freeMemory(); target.freeMemory();
 }

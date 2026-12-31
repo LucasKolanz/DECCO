@@ -23,7 +23,7 @@ void interactions::validate_execution(InteractionModels models, bool welded, Bac
         throw std::invalid_argument("Wada contacts do not support welded groups");
     if (backend == Backend::Gpu) {
         if (!capabilities.gpu)
-            throw std::invalid_argument("Wada contacts require the CPU build");
+            throw std::invalid_argument("The selected interaction models require the CPU build");
         if (welded)
             throw std::invalid_argument("Welded groups require the CPU build");
     }
@@ -47,7 +47,8 @@ void interactions::validate_settings(const Ball_group_attributes& attrs)
     if (params.models.uses_wada() && params.wada.material != quartz && params.wada.material != amorphousCarbon)
         throw std::invalid_argument("Unsupported Wada material");
 
-    // Collapse-speed setup still reads the gap and Hamaker constant for both models.
+    // Wada retains the historical collapse-speed estimate.
+    if (params.models.dry_linear()) return;
     nonnegative(params.vdw.hamaker_constant, "Ha");
     nonnegative(params.vdw.min_effective_separation, "Scaled h_min");
 }

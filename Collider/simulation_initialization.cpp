@@ -358,7 +358,7 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
 
     Ball_group projectile;
     projectile.parse_input_file(projectilePath);
-    if (state.attrs.v2 || state.attrs.interactions.models.uses_wada()) {
+    if (state.attrs.v2 || state.attrs.interactions.models.uses_wada() || state.attrs.interactions.models.dry_linear()) {
         projectile.attrs.v2 = state.attrs.v2;
         projectile.attrs.interactions.models = state.attrs.interactions.models;
         projectile.attrs.interactions.wada.material = state.attrs.interactions.wada.material;
@@ -369,7 +369,7 @@ void simulation_initialization::sim_init_two_cluster(Ball_group& state,
 
     Ball_group target;
     target.parse_input_file(targetPath);
-    if (state.attrs.v2 || state.attrs.interactions.models.uses_wada()) {
+    if (state.attrs.v2 || state.attrs.interactions.models.uses_wada() || state.attrs.interactions.models.dry_linear()) {
         target.attrs.v2 = state.attrs.v2;
         target.attrs.interactions.models = state.attrs.interactions.models;
         target.attrs.interactions.wada.material = state.attrs.interactions.wada.material;

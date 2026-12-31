@@ -12,6 +12,7 @@
 
 void timestep_control::calibrate_dt(Ball_group& state, int Step, const double& customSpeed)
 {
+    if (state.attrs.interactions.models.dry_linear()) state.attrs.v_collapse = 0.0;
     const double dtOld = state.attrs.dt;
 
     std::string message = "";
@@ -34,7 +35,9 @@ void timestep_control::calibrate_dt(Ball_group& state, int Step, const double& c
         message += formatting::scientific(state.attrs.v_collapse, 6) + " = vCollapse | vMax = " + formatting::scientific(state.attrs.v_max, 6);
         if (state.attrs.v_max < state.attrs.v_collapse) { state.attrs.v_max = state.attrs.v_collapse; }
 
-        // if (attrs.v_max < 1.0) { attrs.v_max = 1.0; }
+        // A stationary dry group has no collapse speed to set the stiffness scale.
+        if (state.attrs.interactions.models.dry_linear() && state.attrs.v_max == 0.0)
+            state.attrs.v_max = 1.0; // cm/s for calibration only
 
         if (state.attrs.v_max < state.attrs.v_max_prev) {
             updateDTK(state, state.attrs.v_max);
@@ -111,7 +114,10 @@ void timestep_control::updateDTK(Ball_group& state, const double& velocity)
         // peak overlap gives W_out / W_in = kout / kin = cor^2 for dry impact.
         const double restitution = linear.coefficient_of_restitution;
         linear.unloading_stiffness = restitution * restitution * linear.loading_stiffness;
-        const double vdw_force_max = interactions::vdw::initial_force(
+        const bool dry = state.attrs.interactions.models.dry_linear();
+        if (dry && (!std::isfinite(linear.loading_stiffness) || linear.loading_stiffness <= 0))
+            throw std::invalid_argument("Dry contact requires finite positive loading stiffness");
+        const double vdw_force_max = dry ? 0.0 : interactions::vdw::initial_force(
             vdw, state.attrs.r_max, state.attrs.r_min, vdw.min_effective_separation);
 
         // // todo is it rmin*rmin or rmin*rmax
@@ -135,8 +141,10 @@ void timestep_control::updateDTK(Ball_group& state, const double& velocity)
     {
         message << "kin set to: " << linear.loading_stiffness << '\n';
         message << "kout set to: " << linear.unloading_stiffness << '\n';
-        message << "h_min set to: " << vdw.min_effective_separation << '\n';
-        message << "Ha set to: " << vdw.hamaker_constant << '\n';
+        if (!state.attrs.interactions.models.dry_linear()) {
+            message << "h_min set to: " << vdw.min_effective_separation << '\n';
+            message << "Ha set to: " << vdw.hamaker_constant << '\n';
+        }
         message << "u_s set to: " << linear.sliding_friction << '\n';
         message << "u_r set to: " << linear.rolling_friction << '\n';
     }
@@ -154,6 +162,10 @@ void timestep_control::updateDTK(Ball_group& state, const double& velocity)
 
 void timestep_control::calc_v_collapse(Ball_group& state)
 {
+    if (state.attrs.interactions.models.dry_linear()) {
+        state.attrs.v_collapse = 0.0;
+        return;
+    }
     const auto& vdw = state.attrs.interactions.vdw;
     // Sim fall velocity onto cluster:
     // vCollapse shrinks if a ball escapes but velMax should take over at that point, unless it is

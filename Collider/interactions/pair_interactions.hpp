@@ -68,9 +68,11 @@ struct Output {
 
 /// Apply one CPU pair. The Wada kernel owns adhesive contact lifetime,
 /// including the negative-overlap portion of an existing contact.
-template<ContactModel Model, bool Initial>
+template<ContactModel Model, bool Initial,
+         AttractionModel Attraction = Model == ContactModel::Wada ? AttractionModel::None : AttractionModel::VanDerWaals>
 inline void apply(Ball_group& s, Output out, int a, int b, int e, int step, bool record)
 {
+    static_assert(Model != ContactModel::Wada || Attraction == AttractionModel::None);
     static_assert(Model == ContactModel::LinearHysteretic || Model == ContactModel::Wada);
     if constexpr (Model == ContactModel::LinearHysteretic) {
         if (s.attrs.weld && s.group[a] == s.group[b]) return;
@@ -93,26 +95,38 @@ inline void apply(Ball_group& s, Output out, int a, int b, int e, int step, bool
     } else {
         const auto& linear = s.attrs.interactions.linear;
         const auto& vdw = s.attrs.interactions.vdw;
-        double h = vdw.min_effective_separation;
-        if (overlap <= 0) {
-            h = std::fabs(overlap);
-            if (h < vdw.min_effective_separation) h = vdw.min_effective_separation;
+        double h = 0;
+        vec3 attraction{0,0,0};
+        if constexpr (Attraction == AttractionModel::VanDerWaals) {
+            h = vdw.min_effective_separation;
+            if (overlap <= 0) {
+                h = std::fabs(overlap);
+                if (h < vdw.min_effective_separation) h = vdw.min_effective_separation;
+            }
+            const double magnitude = Initial ? interactions::vdw::initial_force(vdw, ra, rb, h)
+                                             : interactions::vdw::step_force(vdw, ra, rb, h);
+            attraction = magnitude * ab.normalized();
+        } else if (overlap <= 0) {
+            // Keep loading history across separation and recontact.
+            s.distances[e] = distance;
+            return;
         }
-        const double magnitude = Initial ? interactions::vdw::initial_force(vdw, ra, rb, h)
-                                         : interactions::vdw::step_force(vdw, ra, rb, h);
-        const vec3 attraction = magnitude * ab.normalized();
         vec3 force = attraction;
         if (overlap > 0) {
             const double k = Initial ? linear.loading_stiffness
                 : interactions::linear_hysteretic::step_stiffness(linear, distance, s.distances[e]);
             const auto c = interactions::linear_hysteretic::evaluate(
                 linear, k, ab, distance, overlap, ra, rb, s.vel[a], s.vel[b], s.w[a], s.w[b]);
-            force = c.force_a + attraction;
+            if constexpr (Attraction == AttractionModel::None) force = c.force_a;
+            else force = c.force_a + attraction;
             out.aacc[a] += c.torque_a / s.moi[a];
             out.aacc[b] += c.torque_b / s.moi[b];
-            if (record) out.energy += interactions::vdw::potential(vdw, ra, rb, h)
-                                    + interactions::linear_hysteretic::potential(k, overlap);
-        } else {
+            if (record) {
+                const double elastic = interactions::linear_hysteretic::potential(k, overlap);
+                if constexpr (Attraction == AttractionModel::None) out.energy += elastic;
+                else out.energy += interactions::vdw::potential(vdw, ra, rb, h) + elastic;
+            }
+        } else if constexpr (Attraction == AttractionModel::VanDerWaals) {
             if constexpr (!Initial) force = attraction + vec3{0,0,0};
             if (record) out.energy += interactions::vdw::potential(vdw, ra, rb, h);
         }
@@ -126,7 +140,8 @@ inline void apply(Ball_group& s, Output out, int a, int b, int e, int step, bool
 
 /// Initialization visits all pairs on every rank. Integration partitions
 /// by rank and uses OpenMP only for the existing linear CPU force stage.
-template<ContactModel Model, bool Initial>
+template<ContactModel Model, bool Initial,
+         AttractionModel Attraction = Model == ContactModel::Wada ? AttractionModel::None : AttractionModel::VanDerWaals>
 inline void accumulate(Ball_group& s, int rank, int ranks, int step, bool record)
 {
     const int n = s.attrs.num_particles;
@@ -143,14 +158,14 @@ inline void accumulate(Ball_group& s, int rank, int ranks, int step, bool record
         {
             const Output out{acc, aacc, energy};
             for_each(n, rank, ranks, omp_get_thread_num(), omp_get_num_threads(),
-                     [&](int a, int b, int e) { apply<Model, Initial>(s, out, a, b, e, step, record); });
+                     [&](int a, int b, int e) { apply<Model, Initial, Attraction>(s, out, a, b, e, step, record); });
         }
         return;
     }
 #endif
     const Output out{s.acc, s.aacc, s.PE};
     for_each(n, rank, ranks, 0, 1,
-             [&](int a, int b, int e) { apply<Model, Initial>(s, out, a, b, e, step, record); });
+             [&](int a, int b, int e) { apply<Model, Initial, Attraction>(s, out, a, b, e, step, record); });
 }
 
 } // namespace pair_interactions

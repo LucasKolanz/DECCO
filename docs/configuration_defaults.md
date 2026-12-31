@@ -92,6 +92,7 @@ defaults file. The supplied defaults select the first row.
 | contactModel | attractionModel | Physics |
 |---|---|---|
 | `linearHysteretic` | `vdw` | Linear hysteretic spring, rolling and sliding friction, and van der Waals attraction |
+| `linearHysteretic` | `none` | Linear hysteretic contact with rolling and sliding friction only |
 | `wada` | `none` | JKR normal adhesion and Wada tangential forces, without additional attraction |
 
 Other combinations currently raise an input error. For Wada, also specify
@@ -139,12 +140,20 @@ implementation, which storage they need and where they can run.
 | Model pair | CPU particles | CPU welded groups | GPU particles |
 |---|---|---|---|
 | Linear hysteretic with vdW | Yes | Yes | Yes |
+| Linear hysteretic without attraction | Yes | Yes | No |
 | Wada without additional attraction | Yes | No | No |
 
 The GPU path also requires legacy output and does not support welded motion.
 A positive `eta` sets the collision speed using long-range potential energy.
 Wada's intrinsic adhesion cannot supply that energy scale. With
 `attractionModel = none`, leave `eta` disabled and use `v_custom` or temperature.
+
+For dry linear contact, Collider ignores `Ha` and `h_min`. Nonoverlapping
+pairs exert no force and contribute no energy. Overlapping pairs retain the
+existing linear spring energy and friction laws. The collapse speed is zero
+and only the elastic force sets the timestep. For automatic calibration at
+rest, a reference speed of 1 cm/s sets the stiffness without changing particle
+velocities. Wada retains its existing collapse-speed estimate.
 
 Collider checks a top-level job before creating the simulation. It reads
 source aggregate metadata separately because the new job can use a different

@@ -7,6 +7,7 @@
 
 double potential_energy::calc_noncontact_PE(Ball_group& state)
 {
+    if (state.attrs.interactions.models.dry_linear()) return 0.0;
     double PotE = 0;
 
     if (state.attrs.num_particles > 1)  // Code below only necessary for effects between balls.
@@ -36,6 +37,7 @@ double potential_energy::calc_noncontact_PE(Ball_group& state)
 
 double potential_energy::calc_group_noncontact_PE(const Ball_group_attributes& attrs, Ball_group& projectile, Ball_group& target)
 {
+    if (attrs.interactions.models.dry_linear()) return 0.0;
     double PotE = 0;
     const double Ra = projectile.getRadius(projectile.getCOM()) + projectile.getRmax()*2;
     const double Rb = target.getRadius(target.getCOM()) + target.getRmax()*2;

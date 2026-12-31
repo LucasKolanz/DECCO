@@ -29,13 +29,19 @@ struct InteractionModels {
     /// Whether this model needs the JKR material and contact history arrays.
     constexpr bool uses_wada() const noexcept { return contact_model == ContactModel::Wada; }
 
+    constexpr bool dry_linear() const noexcept
+    {
+        return contact_model == ContactModel::LinearHysteretic && attraction_model == AttractionModel::None;
+    }
+
     /// Return the requirements for a supported combination, or reject it.
     InteractionCapabilities capabilities() const
     {
         switch (contact_model) {
         case ContactModel::LinearHysteretic:
             if (attraction_model == AttractionModel::VanDerWaals) return {false, true, true};
-            throw std::invalid_argument("linearHysteretic currently requires attractionModel=vdw");
+            if (dry_linear()) return {false, true, false};
+            throw std::invalid_argument("Unsupported linear attraction model");
         case ContactModel::Wada:
             if (attraction_model == AttractionModel::None) return {true, false, false};
             throw std::invalid_argument("wada requires attractionModel=none");
@@ -50,5 +56,6 @@ struct InteractionModels {
 /// Explicit model pairs for constructing groups without an input file.
 namespace interactions {
 inline constexpr InteractionModels linear_vdw{ContactModel::LinearHysteretic, AttractionModel::VanDerWaals};
+inline constexpr InteractionModels linear_none{ContactModel::LinearHysteretic, AttractionModel::None};
 inline constexpr InteractionModels wada{ContactModel::Wada, AttractionModel::None};
 }
