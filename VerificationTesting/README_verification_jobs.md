@@ -217,3 +217,66 @@ Use the full physics regressions for longer trajectories.
 The driver uses temporary job directories and separate CSV-only builds under
 `Collider/objs/check-*`. Remove the corresponding build directory after
 changing compilers. The driver leaves `Collider.x` and existing attempts alone.
+
+## Full interaction regression (35.81)
+
+Run from the repository root. First inspect the available attempts.
+
+```bash
+python3 VerificationTesting/full_regression.py --list
+```
+
+Choose trusted post-restitution, pre-refactor attempts. The inventory checks
+completeness and format. It cannot establish which binary produced an old
+attempt. Supply the two IDs only when the provenance is known.
+
+```bash
+python3 VerificationTesting/full_regression.py -j all \
+    --legacy-baseline LEGACY_ID --v2-baseline V2_ID
+```
+
+If either reference is missing or uncertain, generate both with the corrected
+restitution implementation at commit `a80e68c`.
+
+```bash
+python3 VerificationTesting/full_regression.py -j all --fresh-baselines
+```
+
+This second route runs 40 jobs in four suites, including two full runs per
+JKR material. The script exports the pinned commit from local Git history,
+copies the checkout's nlohmann JSON headers, and compiles in a temporary
+directory. The old job generators use the old defaults. The temporary source
+and build disappear on exit. Generated jobs remain in the data directory.
+The current checkout builds separately under `Collider/objs/full-regression`
+with CSV output and HDF5 disabled. Use `--executable PATH` for a prebuilt
+candidate. Use `--data-dir PATH` to point to the directory containing
+`testData` and `testJobs`.
+
+Each candidate uses a fresh ID printed before launch. The default is one
+above the highest existing ID, then the next ID. Override with `--legacy-id`
+and `--v2-id`. Run one driver per data directory at a time. The job limit
+applies within each suite. Each simulation uses one thread.
+
+| Comparison | Stages | Coverage |
+|---|---:|---|
+| Legacy reference vs current legacy | 15 | Seven 15+15 collision and recording runs, six BPCA and two BCCA stages |
+| v2 reference vs current v2 | 17 | Same cases plus 15+15 quartz and amorphous carbon JKR runs for 80 microseconds |
+| Current legacy vs current v2 | 15 | Shared stages and frames, allowing one additional final v2 frame |
+
+The driver checks inputs, timings, checkpoint markers, stage sets, frame counts,
+finite values, expected end times within 0.1%, and v2 restart boundaries.
+The existing comparator checks matching inputs and field deltas, including
+random engine state for v2 pairs. New dry contact has no pre-refactor
+counterpart and stays in the separate interaction backend checks.
+Each comparison writes `errors.csv` and `failures.txt` under
+`testJobs/comparison_LEFT_RIGHT`. Plots are generated for the two same-schema
+comparisons unless `--no-plots` is selected. Review the plots for physical
+behavior. Matching a reference can reproduce an existing physics issue.
+
+To repeat comparisons only, pass all four IDs.
+
+```bash
+python3 VerificationTesting/full_regression.py --compare-only \
+    --legacy-baseline LEGACY_ID --v2-baseline V2_ID \
+    --legacy-id NEW_LEGACY_ID --v2-id NEW_V2_ID
+```
