@@ -280,3 +280,76 @@ python3 VerificationTesting/full_regression.py --compare-only \
     --legacy-baseline LEGACY_ID --v2-baseline V2_ID \
     --legacy-id NEW_LEGACY_ID --v2-id NEW_V2_ID
 ```
+
+## CPU interaction benchmarks (35.82)
+
+Wait until verification jobs and other CPU-intensive tasks finish. Run the
+following commands from the repository root on an otherwise idle machine.
+Choose a new directory for each run.
+
+```bash
+python3 VerificationTesting/benchmark_interactions.py -j 8 \
+    --threads 1 2 4 8 14 28 --output benchmark-ziggy
+python3 VerificationTesting/plot_interaction_benchmark.py benchmark-ziggy
+```
+
+The driver needs Git history including `a80e68c`, the initialized
+`external/json` submodule, Linux taskset, GNU Make, g++ with OpenMP, Python
+and NumPy. Plotting also requires Matplotlib. The driver exports the
+corrected-restitution reference and the committed candidate (default HEAD)
+into separate temporary directories and uses the same JSON headers and
+`-std=c++17 -O2 -fopenmp` flags. Local uncommitted physics edits are excluded.
+Use `--candidate REV` to select another compatible revision with the 35.76
+runner interface. The benchmark files themselves run from the working tree.
+The driver leaves Collider.x and verification job folders alone.
+
+- `-j` controls compilation only. One sample runs at a time.
+- Without `--threads`, the driver uses the counts above that fit the CPU
+  affinity mask. It always includes one thread, selects one logical CPU per
+  physical core, fills one socket first, and uses the same OpenMP placement
+  for both revisions. An explicit oversize request fails.
+- The defaults are `--sizes 30 300 1000 --repeats 5 --pair-budget 4000000`.
+  Use even counts. For each N, the driver divides the visit budget by
+  N(N−1)/2, rounds up and limits the result to 20–10,000 timed steps.
+  Both builds and every thread count use the same step count at a given N.
+  Wada storage grows quadratically with N. Start small on limited memory.
+- Each sample starts a fresh process with two facing sheets of equal spheres.
+  There are N/2 initial contacts. Welded cases treat each sheet as one body.
+  The benchmark uses fixed timesteps of 1e-13 s for linear contacts and
+  1e-15 s for Wada to keep the workload near contact. It measures a short
+  controlled integration workload. Full verification collisions have
+  different contact frequencies, timesteps and output costs.
+- The benchmark translation unit includes the revision's own CPU runner so
+  it can call the internal integration loop. Four warm-up steps precede the
+  steady-clock timer. The timed loop includes motion, traversal, force and
+  torque accumulation, OpenMP reductions and applicable rigid-body updates.
+  Initialization, model selection at job entry, recording and I/O are excluded.
+  Wada is serial within a rank, so only one thread is measured for each
+  material. There is no pre-refactor dry model.
+- Each paired repetition alternates build order. Every sample must return
+  finite final positions, velocities and spins. Maximum absolute differences
+  must be at most 1e-7 times the largest absolute component of the corresponding
+  field in the first single-thread reference (candidate for dry cases).
+  This is a consistency check for timings. Use 35.81 for physics regression.
+
+### Reading the results
+
+`run.json` records hardware, CPU IDs, compiler, revisions and settings.
+Use results only when `complete` is true. `samples.csv` records every timed
+run. `summary.csv` contains medians and median absolute deviations (MAD).
+A large MAD relative to the median warrants another run on a quieter host.
+The plotting command creates `benchmark.png`.
+
+| Field | Interpretation |
+|---|---|
+| median_seconds | Median wall time for the timed steps |
+| steps_per_s | Timed steps divided by median wall time |
+| pair_visits_per_s | All packed pairs visited per second, including welded skips |
+| eligible_pairs_per_s | Pairs remaining after same-body filtering per second, including separated pairs |
+| refactor_speedup | Reference time divided by candidate time at the same thread count |
+| thread_speedup | One-thread time divided by time at the selected thread count within one revision |
+| efficiency_pct | 100 times thread speedup divided by thread count |
+
+A speedup below one indicates a slowdown. The comparison measures the combined
+effect of changes between commits. It cannot assign individual gains to pair
+traversal, dispatch or another specific change.
