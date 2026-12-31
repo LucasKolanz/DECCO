@@ -29,11 +29,9 @@ during time integration remains in ball_group.cpp.
   model restrictions are retained. This includes the existing treatment of
   gravity and potential energy; this extraction is not a physics correction.
 
-**Existing JKR limitation:** the initializer explicitly exits when both
-`attrs.JKR` and `attrs.weld` are true. The recently supplied welded JKR
-verification configurations therefore cannot complete on this base. They are
-not evidence that welded JKR is supported. This patch preserves that restriction;
-implementing and verifying welded JKR is separate work.
+**Current execution support.** Wada requires unwelded CPU particles.
+The model validator rejects welding before the initial force evaluation.
+Use @ref decco_jkr_verification for the supported particle cases.
 
 ## Regression tests
 

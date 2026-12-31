@@ -162,6 +162,9 @@ two sliding forces.
 
 ### Pair properties and contact lifetime
 
+See @ref decco_contact_reference for a numerical check of both materials
+and the distinction between the stored reference radius and zero normal load.
+
 `jkr_initialization.cpp` reads Young's modulus @f$E_i@f$, shear modulus
 @f$G_i@f$ (both dyn/cm²), Poisson ratio @f$\nu_i@f$ and surface energy
 @f$\gamma_i@f$ (erg/cm²) for the selected material. Sums run over A and B.

@@ -3,15 +3,17 @@
 Base: master `bd06d27` (particle initialization extraction).
 
 `JKRpropertiesInit()` and `JKRreducedInit()` now delegate to the
-`jkr_initialization` namespace. The material enum, property struct and existing
-quartz/amorphous-carbon constants move to jkr_initialization.hpp. Their names,
+`jkr_initialization` namespace. The material enum now lives in
+`interactions/interaction_parameters.hpp`. The property struct and two presets
+live in `jkr_initialization.hpp`. See @ref decco_contact_reference for values,
+units and a check of the two radius conventions. Their names,
 values and global scope remain unchanged; ball_group.hpp includes the new header
 so existing callers continue to see them.
 
 The module populates already-allocated particle and pair arrays. It owns no
 storage and changes no force law. Material assignment, packed-pair indexing,
 reduced elastic/shear moduli, effective radii, summed surface energies and
-zero-load contact radii retain their original arithmetic and loop order.
+reference contact radii retain their original arithmetic and loop order.
 The unsupported-material error path is unchanged. Allocation, material selection
 policy, initial force calculations, contact evolution and timestep selection
 remain in their existing modules.

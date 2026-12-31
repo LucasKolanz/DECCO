@@ -10,6 +10,9 @@
 #include "interaction_parameters.hpp"
 #include <cmath>
 
+/// @brief Surface attraction evaluated at a caller-supplied gap.
+/// @ingroup decco_interactions
+/// @see @ref decco_math_vdw
 namespace interactions::vdw {
 
 /// Force magnitude [dyn] at initialization and during timestep calibration.

@@ -1,3 +1,9 @@
+/**
+ * @file potential_energy.cpp
+ * @brief Estimate noncontact energies for collision setup.
+ * @ingroup decco_interactions
+ * @see @ref decco_contact_reference
+ */
 // Extracted from ball_group.cpp/collision_setup.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "interactions/van_der_waals.hpp"
 #include "potential_energy.hpp"

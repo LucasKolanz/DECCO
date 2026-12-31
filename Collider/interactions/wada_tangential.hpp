@@ -13,6 +13,9 @@
 #include <iostream>
 #include <limits>
 
+/// @brief Evolve sliding and rolling history and compute incremental twist.
+/// @ingroup decco_interactions
+/// @see @ref decco_math_wada
 namespace interactions::tangential {
 
 /// One mutable history slot and the two orientations that define its local frames.

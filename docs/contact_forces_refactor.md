@@ -1,5 +1,8 @@
 # CPU contact force extraction
 
+For the current typed runner and its direct call to `pair_interactions::accumulate`,
+see @ref decco_interaction_guide. The following describes the earlier extraction.
+
 Base: master `f46a647` (aggregate transformation extraction).
 
 The CPU spring/van der Waals pair-force phase moves from

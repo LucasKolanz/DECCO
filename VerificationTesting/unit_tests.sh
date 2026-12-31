@@ -55,7 +55,7 @@ esac
 
 if (( ${#cpp_tests[@]} )); then
     printf '\nRunning C++ unit/regression tests (%s)...\n' "$suite"
-    make -C "$project_dir/Collider" "${cpp_tests[@]}"
+    make -C "$project_dir/Collider" -j12 "${cpp_tests[@]}"
 fi
 
 if [[ ${suite,,} == all || ${suite,,} == python ]]; then

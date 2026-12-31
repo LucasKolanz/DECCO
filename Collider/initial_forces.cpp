@@ -1,3 +1,9 @@
+/**
+ * @file initial_forces.cpp
+ * @brief Evaluate forces, contact history and diagnostics for a fresh stage.
+ * @ingroup decco_interactions
+ * @see @ref decco_contact_reference
+ */
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "interactions/pair_interactions.hpp"
 #include "interactions/interaction_validation.hpp"

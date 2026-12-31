@@ -103,7 +103,8 @@ defaults file. The supplied defaults select the first row.
 Other combinations currently raise an input error. For Wada, also specify
 `"material": "quartz"` or `"material": "amorphousCarbon"`. Use unwelded CPU
 particles. Existing JKR verification job names and command-line options remain
-available for comparing results with previous runs.
+available for comparing results with previous runs. See @ref decco_contact_reference
+for preset values and @ref decco_jkr_verification for the supported test profiles.
 
 Remove the retired `JKR` key when preparing new jobs. An old false value is
 inert. An old true value raises an error to prevent accidental spring runs.

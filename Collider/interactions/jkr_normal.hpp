@@ -10,6 +10,9 @@
 #include "../../utilities/math_constants.hpp"
 #include <cmath>
 
+/// @brief Normal force and recorded energy of an engaged adhesive pair.
+/// @ingroup decco_interactions
+/// @see @ref decco_math_jkr
 namespace interactions::jkr {
 
 /// Reduced radius [cm], Young's modulus [dyn/cm²] and combined surface energy [erg/cm²].
@@ -17,7 +20,8 @@ struct Pair {
     double radius, young, gamma;
 };
 
-/// Use a compile-time phase to keep the original division and reciprocal orders.
+/// Return the JKR coefficient alpha [cm³] from reduced properties.
+/// The two phases retain their original division and reciprocal orders.
 template<bool Initial>
 inline double coefficient(const Pair& p)
 {
@@ -32,7 +36,9 @@ inline double break_overlap(double alpha, double radius)
     return -0.75 * std::cbrt(0.25) * std::pow(alpha, 2.0/3.0) / radius;
 }
 
-/// Solve only for active contacts on the stable branch.
+/// Return the instantaneous contact radius [cm] on the stable branch.
+/// @pre The contact passed the engagement test. Supply reduced radius [cm],
+/// alpha [cm³] and signed overlap [cm]. This value varies with separation.
 template<bool Initial>
 inline double contact_radius(double radius, double alpha, double overlap)
 {

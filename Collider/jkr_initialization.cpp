@@ -1,3 +1,9 @@
+/**
+ * @file jkr_initialization.cpp
+ * @brief Assign material constants and derive packed Wada pair properties.
+ * @ingroup decco_interactions
+ * @see @ref decco_contact_reference
+ */
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "jkr_initialization.hpp"
 #include "ball_group.hpp"
@@ -34,9 +40,9 @@ void jkr_initialization::JKRpropertiesInit(Ball_group& state, const materials ma
 
 void jkr_initialization::JKRreducedInit(Ball_group& state)
 {
-    for (int A = 1; A < state.attrs.num_particles; A++)  // cuda
+    // Row zero has no predecessor. Row A holds the A pairs with B < A.
+    for (int A = 1; A < state.attrs.num_particles; A++)
     {
-        // DONT DO ANYTHING HERE. A STARTS AT 1.
         for (int B = 0; B < A; B++)
         {
             int e = static_cast<int>(A * (A - 1) * .5) + B;  // a^2-a is always even, so this works.
@@ -45,7 +51,8 @@ void jkr_initialization::JKRreducedInit(Ball_group& state)
             state.wada.reducedG[e] = 1.0/(1.0/state.wada.G[A] + 1.0/state.wada.G[B]);
             state.wada.reducedGstar[e] = 1.0/((2.0-state.wada.nu[A])/state.wada.G[A] + (2.0-state.wada.nu[B])/state.wada.G[B]);
             state.wada.reducedR[e] = 1.0/(1.0/state.R[A] + 1.0/state.R[B]);
-            state.wada.reducedGamma[e] = state.wada.gamma[A] + state.wada.gamma[B];// - 2*gamma_ab; add this term in for different surface energies. need to find gamma_ab (interface energy) for the different materials
+            // Sum the two single-surface values. No interface correction is applied.
+            state.wada.reducedGamma[e] = state.wada.gamma[A] + state.wada.gamma[B];
             state.wada.a0[e] = std::pow(9.0*pi*state.wada.reducedGamma[e]*state.wada.reducedR[e]*state.wada.reducedR[e]/state.wada.reducedE[e],1.0/3.0);
         }
     }

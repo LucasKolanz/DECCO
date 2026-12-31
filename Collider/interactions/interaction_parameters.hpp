@@ -10,7 +10,10 @@
 #include "interaction_models.hpp"
 
 /// Material identifiers retain their numeric values in V1 restart files.
-enum materials { amorphousCarbon = 0, quartz = 1 };
+enum materials {
+    amorphousCarbon = 0, ///< Select aCarbon_mat for every monomer.
+    quartz = 1 ///< Select quartz_mat for every monomer.
+};
 
 /// Linear hysteretic normal force and kinetic friction.
 struct LinearHystereticParameters {

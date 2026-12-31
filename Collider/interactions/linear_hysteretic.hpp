@@ -9,6 +9,9 @@
 #include "interaction_parameters.hpp"
 #include "../../utilities/vec3.hpp"
 
+/// @brief Linear contact with kinetic sliding and rolling resistance.
+/// @ingroup decco_interactions
+/// @see @ref decco_math_linear
 namespace interactions::linear_hysteretic {
 
 /// Contact contribution only. Particle B receives the opposite force.

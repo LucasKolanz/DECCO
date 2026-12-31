@@ -18,7 +18,7 @@ struct WadaState {
     std::vector<double> E; ///< Per-particle Young's modulus [dyn/cm²].
     std::vector<double> gamma; ///< Single-surface energy per area [erg/cm²].
     std::vector<double> density; ///< Per-particle material density [g/cm³].
-    std::vector<double> a0; ///< Equilibrium contact radius per pair [cm].
+    std::vector<double> a0; ///< Reference contact radius used for stiffness and timestep per pair [cm].
     std::vector<double> reducedE; ///< Reduced Young's modulus per pair [dyn/cm²].
     std::vector<double> reducedG; ///< Reduced shear modulus per pair [dyn/cm²].
     std::vector<double> reducedGstar; ///< Effective shear modulus per pair [dyn/cm²].

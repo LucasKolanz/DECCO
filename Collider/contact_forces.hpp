@@ -1,8 +1,15 @@
+/**
+ * @file contact_forces.hpp
+ * @brief Accumulate a rank of linear CPU contacts for standalone callers.
+ * @ingroup decco_interactions
+ * @see @ref decco_contact_reference
+ */
 #pragma once
 class Ball_group;
 
 /// Standalone CPU linear force wrapper with optional van der Waals attraction.
 /// The typed runner calls pair_interactions::accumulate directly.
+/// @ingroup decco_interactions
 namespace contact_forces {
 #ifndef GPU_ENABLE
 /// Accumulate monomer accelerations and update pair-distance history.

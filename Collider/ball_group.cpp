@@ -358,9 +358,7 @@ Ball_group Ball_group::add_projectile(const simType simtype)
     return aggregate_growth::append_projectile(*this, simtype);
 }
 
-//This function initializes linear and angular accelerations for 
-//each ball for a JKR simulation. Does not work for JKR=true and 
-//weld=true together yet.
+// The Wada initializer validates execution support before clearing accelerations.
 void Ball_group::init_conditions_JKR()
 {
     initial_forces::init_conditions_JKR(*this);
