@@ -161,3 +161,59 @@ A saved overlap is evidence of contact, not a measurement of its exact onset.
 A brief collision entirely between saves can fail this check. Inspect the
 reported minimum surface gap and trajectory before accepting a new baseline.
 For full-duration evolution use `--include-jkr`.
+
+## Interaction backend checks
+
+Run the short integration checks from the repository root.
+
+```bash
+python3 VerificationTesting/verify_interactions.py -j 4
+```
+
+Here `-j` controls compilation. The driver builds a serial reference without
+OpenMP and compares it with OpenMP builds using 1, 2 and 4 threads. Each
+configuration runs six cases with six spheres for eight steps.
+
+| Contact and attraction | Configuration |
+|---|---|
+| Linear with vdW | Free particles and three welded pairs |
+| Linear without attraction | Free particles and three welded pairs |
+| Wada without additional attraction | Quartz and amorphous carbon particles |
+
+The linear pair loop uses OpenMP. The Wada loop remains serial within each
+rank. Every CPU case also checks pair ownership and summed accelerations,
+angular accelerations and energy for 2, 3 and 17 emulated ranks. The last
+case has more ranks than pairs. These local checks exercise no MPI collectives.
+
+### Testing additional backends
+
+Run the following commands separately on machines with the relevant tools.
+Each requested backend must build and run successfully for the command to pass.
+
+```bash
+python3 VerificationTesting/verify_interactions.py --mpi
+python3 VerificationTesting/verify_interactions.py --gpu
+```
+
+- MPI uses `mpic++` and `mpirun`. Set `MPICXX` and `MPIEXEC` to override
+  them. For example, use `MPIEXEC=srun` within a suitable allocation.
+  Provide at least three ranks and two cores per rank. The driver runs
+  2 and 3 ranks with one thread each and 2 ranks with two threads each.
+  It also checks that final particle states agree across ranks. The probe
+  initializes MPI and calls the stage runner directly. The MPI startup guard
+  in `Collider.x` remains in place.
+- GPU uses NVIDIA HPC SDK `nvc++` (override with `NVCXX`) and requires an
+  NVIDIA device. A device check rejects host fallback. This covers only
+  unwelded linear particles with vdW and legacy output.
+
+The probe checks all 16 combinations of contact, attraction, welding and
+CPU/GPU capability flags. It compares four recorded frames of time, potential,
+kinetic and total energy and momentum magnitudes, plus final positions,
+velocities and spins. Each field uses a relative tolerance and an absolute
+tolerance scaled by that column's largest serial magnitude. The factor is
+1e-11 on CPU and 1e-8 on GPU. These are cross-backend consistency checks.
+Use the full physics regressions for longer trajectories.
+
+The driver uses temporary job directories and separate CSV-only builds under
+`Collider/objs/check-*`. Remove the corresponding build directory after
+changing compilers. The driver leaves `Collider.x` and existing attempts alone.

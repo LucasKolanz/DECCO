@@ -365,3 +365,9 @@ $(OBJDIR)/decco_convert: ../data/convert.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJ
 
 check-conversion: $(OBJDIR)/decco_convert
 	python3 ../VerificationTesting/check_conversion.py $< $(HDF5_TEST)
+
+# Separate object directories keep verification builds independent of Collider.x.
+.PHONY: interaction-probe
+interaction-probe: $(OBJDIR)/interaction_probe
+$(OBJDIR)/interaction_probe: ../VerificationTesting/interaction_probe.cpp $(CONFIG_IO_OBJECTS) $(HPP) | $(OBJDIR)
+	$(CXX) $(CXXFLAGS) -o $@ $< $(CONFIG_IO_OBJECTS) $(LIBS)
