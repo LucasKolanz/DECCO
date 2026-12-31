@@ -1,3 +1,9 @@
+/**
+ * @file rigid_body_dynamics.cpp
+ * @brief Convert particle motion and contact loads to rigid-body state.
+ * @ingroup decco_rigid_body
+ * @see @ref decco_rigid_guide
+ */
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "rigid_body_dynamics.hpp"
 #include "ball_group.hpp"
@@ -142,7 +148,7 @@ void rigid_body_dynamics::group_accs_from_monomer(Ball_group& state, int step, b
             {
                 rho_world = state.rigid.q[currgroup].localToWorld(state.rigid.offset_body[Ball]);
                 group_force_world += state.acc[Ball]*state.m[Ball];
-                //Make sure to include monomer friction torque (second term)
+                // Restore force and intrinsic torque from the two particle accelerations.
                 group_torque_world += rho_world.cross(state.acc[Ball]*state.m[Ball]) + state.aacc[Ball]*state.moi[Ball];
             }
         }
@@ -182,7 +188,7 @@ void rigid_body_dynamics::group_accs_from_monomer(Ball_group& state, int step, b
             const vec3 omega_pred =
                 state.rigid.wh[currgroup] + 0.5 * state.attrs.dt * alpha_pred;
 
-            // Calculate acceleration using predicted end-of-step velocity
+            // Reuse the same pose and torque. Only the gyroscopic term changes.
             state.rigid.aacc[currgroup] = calc_alpha(omega_pred);
         }
         else

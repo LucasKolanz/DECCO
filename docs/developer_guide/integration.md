@@ -81,7 +81,7 @@ particle diagnostics on requested rank-zero saves.
 | CPU path | Where to follow the update | Distinct behavior |
 | --- | --- | --- |
 | Linear, free | `simulation_runner.cpp` and `motion_integration.cpp` | Each monomer receives both kicks. Attraction is selected at compile time. |
-| Linear, welded | `motion_integration.cpp` and `rigid_body_state.cpp` | Advance each body, rotate its fixed offsets and reconstruct monomer motion. Reduce particle loads to the bodies before the final kick. |
+| Linear, welded | `motion_integration.cpp` and `rigid_body_state.cpp` | Advance each body, rotate its fixed offsets and reconstruct monomer motion. Reduce particle loads to the bodies before the final kick. See @ref decco_rigid_guide. |
 | Wada | `Ball_group::sim_one_step_JKR` in `ball_group.cpp` | Advance each orientation with the body-frame half-step spin before evaluating history. Complete the velocity update for every particle, including index zero. |
 
 For a welded particle at world offset @f$\vec\rho@f$ from the

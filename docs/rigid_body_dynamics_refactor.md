@@ -1,5 +1,7 @@
 # Rigid-body dynamics extraction
 
+See @ref decco_rigid_guide for the current implementation and worked examples.
+
 Based on master at `6ddea74`.
 
 `rigid_body_dynamics.hpp/.cpp` now handles the conversion from monomer state

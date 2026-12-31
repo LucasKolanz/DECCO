@@ -1,5 +1,7 @@
 # Welded rigid-body state extraction
 
+See @ref decco_rigid_guide for the current implementation and worked examples.
+
 Base commit: `a669b34b592923499a1e83d802b0a394a707cd0c` (includes the merged configuration/IO refactor).
 
 `Ball_group` now owns one `RigidBodyState rigid` value instead of maintaining

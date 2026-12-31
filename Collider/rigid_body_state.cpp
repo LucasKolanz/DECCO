@@ -1,3 +1,9 @@
+/**
+ * @file rigid_body_state.cpp
+ * @brief Store welded geometry and advance group motion.
+ * @ingroup decco_rigid_body
+ * @see @ref decco_rigid_guide
+ */
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "rigid_body_state.hpp"
 #include "../utilities/matrix3.hpp"
@@ -46,6 +52,7 @@ void RigidBodyState::half_step(double dt)
         aacc[g] = {0,0,0};
         acc[g] = {0,0,0};
 
+        // The quaternion update multiplies a body-frame increment on the right.
         vec3 omega_local = q[g].worldToLocal(wh[g]);
 
 

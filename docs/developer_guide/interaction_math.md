@@ -402,6 +402,8 @@ the recorded frame potential can therefore give a different speed.
 
 ## Welded particles {#decco_math_weld}
 
+See @ref decco_rigid_guide for initialization, frame changes and numerical checks.
+
 P (3)–(6) describe the reduction in `rigid_body_dynamics.cpp`. Omit
 intra-body pairs. For a body of mass @f$M@f$ and center @f$\mathbf X@f$,
 sum the external particle contributions in the world frame.
