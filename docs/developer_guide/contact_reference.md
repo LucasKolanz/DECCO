@@ -125,6 +125,9 @@ It does not prescribe a replacement coefficient or establish which
 physical convention should be used. A physics review should examine the
 surface-energy convention across radius, force and energy together.
 
+Track this radius discrepancy and the separate sliding-torque investigation
+in @ref decco_jkr_followups.
+
 ## Trace a contact across saved frames
 
 | Observation | Check in the implementation |

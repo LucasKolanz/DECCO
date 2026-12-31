@@ -117,6 +117,9 @@ compatibility rules and @ref decco_data_guide for the output lifecycle.
 
 ## Follow one integration step
 
+See @ref decco_integration_guide for the array values at each half kick
+and @ref decco_schedule for the last update and recorded timestamp.
+
 @dot
 digraph cpu_step {
   graph [bgcolor="transparent", nodesep=0.23, ranksep=0.35, pad=0.1];

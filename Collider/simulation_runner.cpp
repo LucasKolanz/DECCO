@@ -1,3 +1,9 @@
+/**
+ * @file simulation_runner.cpp
+ * @brief Advance CPU trajectories and coordinate saving and completion.
+ * @ingroup decco_integration
+ * @see @ref decco_integration_guide
+ */
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "interactions/interaction_dispatch.hpp"
 #include "simulation_runner.hpp"

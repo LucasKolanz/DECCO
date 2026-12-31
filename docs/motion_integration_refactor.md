@@ -1,5 +1,8 @@
 # Motion integration extraction
 
+See @ref decco_integration_guide for the current CPU implementation.
+The notes below describe the original extraction.
+
 Base: master `47517c5` (initial force extraction).
 
 `Ball_group::half_step_updates()` and `Ball_group::advance_velocities()` now

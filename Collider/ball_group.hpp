@@ -150,7 +150,7 @@ struct Ball_group_attributes
     double soc = -1; ///< Cached initial radius plus four maximum monomer radii [cm].
 
     ///none of these should be negative so verify they were set before using
-    bool dynamicTime = false; ///< Preserved timestep option for branches with adaptive updates. Inactive on master.
+    bool dynamicTime = false; ///< Saved for compatibility. The CPU loop does not recalibrate between updates.
     double G = 0.0; ///< Legacy gravitational constant [cm³/(g s²)]. Self-gravity is disabled.
     double density = -1.0; ///< Bulk material density [g/cm³].
     double simTimeSeconds = -1.0; ///< Requested duration [s].
@@ -605,6 +605,7 @@ public:
     inline double calc_VDW_force_mag(const double Ra, const double Rb, const double h);
     /**
      * @brief Recalculates the timestep and recording schedule.
+     * @see @ref decco_schedule
      * @param[in] Step Current integration index.
      * @param[in] customSpeed Positive speed override [cm/s] for the spring model. JKR uses its own
      * criterion.

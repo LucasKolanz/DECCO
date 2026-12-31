@@ -146,6 +146,8 @@ earlier.
 
 ## Check the order of calibration and force evaluation
 
+See @ref decco_schedule to translate the calibrated step into updates and saved frames.
+
 The common helper `simInit_cond_and_center` prints the current timestep
 and scheduling values, moves a multi-particle center of mass to the
 origin and evaluates initial forces even for a single particle.

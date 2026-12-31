@@ -1,3 +1,9 @@
+/**
+ * @file timestep_control.cpp
+ * @brief Calibrate the physical step, spring coefficients and recording schedule.
+ * @ingroup decco_integration
+ * @see @ref decco_integration_guide
+ */
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "interactions/van_der_waals.hpp"
 #include "timestep_control.hpp"

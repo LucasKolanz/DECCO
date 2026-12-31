@@ -1,5 +1,8 @@
 # Timestep control extraction
 
+See @ref decco_integration_guide for the current CPU implementation.
+The notes below describe the original extraction.
+
 Base: master at `1caa5eb`, including the rigid-body dynamics extraction.
 This replaces the earlier, unmerged timestep-control patch; apply only this version.
 

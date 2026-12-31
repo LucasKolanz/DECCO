@@ -1,3 +1,9 @@
+/**
+ * @file motion_integration.cpp
+ * @brief Predict particle positions and complete velocities for the linear CPU path.
+ * @ingroup decco_integration
+ * @see @ref decco_integration_guide
+ */
 // Extracted from ball_group.cpp; original authors: Job Guidos and Lucas Kolanz.
 #include "motion_integration.hpp"
 #include "ball_group.hpp"

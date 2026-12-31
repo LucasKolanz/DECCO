@@ -1,29 +1,47 @@
+/**
+ * @file simulation_runner.hpp
+ * @brief Advance CPU trajectories and coordinate saving and completion.
+ * @ingroup decco_integration
+ * @see @ref decco_integration_guide
+ */
 #pragma once
 class Ball_group;
 namespace decco::io { class Writer; }
 
-/// CPU run orchestration, progress, recording cadence, and completion checks.
+/// @brief Advance CPU trajectories and coordinate saving and completion.
+/// @ingroup decco_integration
 namespace simulation_runner {
 #ifndef GPU_ENABLE
-/// Standalone linear step. The typed runner selects attraction once per job.
-/// This wrapper selects it per call and performs motion prediction, pair forces,
-/// MPI reduction, optional welded-group reduction, velocity completion, recording.
-/// Requires initialized motion/pair history, positive OMPthreads, and rigid state
-/// when welded. Legacy recording requires an initialized buffer. The v2 runner
-/// saves arrays directly and uses this step for energy and momentum totals. Increments num_writes only on requested rank-zero recordings; does not
-/// advance simTimeElapsed, record energy rows, flush output, or reset diagnostics.
+/**
+ * @brief Advance one standalone CPU linear step with the configured attraction.
+ * @param[in,out] state Group with prepared pair history and optional rigid state.
+ * @param[in] step Diagnostic step number.
+ * @param[in] write_step Accumulate energy and collect particle diagnostics on rank zero.
+ * @pre All ranks enter with a positive thread count. Prepare legacy buffers before saving.
+ * @details This call leaves the simulation clock, frame output and diagnostic resets
+ * to the caller. Production trajectories call the specialized linear step directly.
+ */
 void step(Ball_group& state, int step, bool write_step);
-/// Advance a validated v2 stage. All ranks participate. Only rank zero owns
-/// the writer. Save step zero on fresh starts and resume at attrs.start_step
-/// otherwise. The caller closes the writer and decides stage completion.
+
+/**
+ * @brief Integrate a v2 stage from start_step up to the exclusive steps bound.
+ * @param[in,out] state Validated stage with positive save stride.
+ * @param[in] writer Borrowed output writer on rank zero, null on other ranks.
+ * @details A fresh run saves step zero. A resumed run omits that initial frame.
+ * The loop requests the last update even between regular saves. The caller owns completion.
+ */
 void run_v2(Ball_group& state, decco::io::Writer* writer);
 /// Production overload for a job with its physics already selected.
 template<class Physics>
 void run_v2(Physics, Ball_group& state, decco::io::Writer* writer);
-/// Run start_step <= Step < attrs.steps using initialized physics and IO state.
-/// Requires positive skip/OMPthreads and sufficiently sized output buffers.
-/// Returns false for a retryable disconnected aggregate; writes a checkpoint
-/// and returns true on success. Existing fatal-exit paths are preserved.
+
+/**
+ * @brief Integrate a legacy stage and check completion.
+ * @param[in,out] state Initialized stage with recording buffers and positive save stride.
+ * @param[in] start_step First update to execute, usually one on a fresh trajectory.
+ * @return False for a retryable disconnected aggregate, true on successful completion.
+ * @details The upper bound is exclusive. Only regular intervals advance the legacy clock.
+ */
 bool run(Ball_group& state, unsigned long long start_step = 1);
 /// Production overload for a job with its physics already selected.
 template<class Physics>

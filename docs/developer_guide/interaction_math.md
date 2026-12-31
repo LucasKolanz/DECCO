@@ -329,6 +329,9 @@ and does not include a running total of energy lost at the limits.
 
 ## Timestep and collision speed {#decco_math_dt}
 
+For the integration sequence, save stride and step-count rounding, see
+@ref decco_integration_guide.
+
 ### Linear calibration
 
 In `simulation_config.cpp` and `timestep_control.cpp`, let @f$f@f$ be
